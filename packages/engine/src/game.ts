@@ -305,6 +305,18 @@ function makeShape(s: GameState, allowNonPositive: boolean): Shape {
   return { kind: 'num', a: n, b: 0, value: n, label: String(n) };
 }
 
+/**
+ * Trampa y toques necesarios de un bloque normal: es trampa si es roja o si su resultado es ≤ 0
+ * (restas); los toques son el resultado (0 en una trampa de resta). Lo usa `spawn` y el campo de
+ * práctica del tutorial, para que la regla viva en un solo lugar.
+ */
+export function blockCount(value: number, red: boolean): { trap: boolean; total: number } {
+  return { trap: red || value <= 0, total: Math.max(value, 0) };
+}
+
+/** Color del corazón de recuperación. */
+export const HEART_COLOR = '#ff4d8d';
+
 function spawn(s: GameState): boolean {
   const t = difficultyTime(s);
   let trapCount = 0;
@@ -325,8 +337,7 @@ function spawn(s: GameState): boolean {
     shape.kind === 'num' ? COLORS[(shape.value - 1) % COLORS.length] : COLORS[Math.floor(nextRandom(s) * COLORS.length)];
   // la trampa roja usa los mismos colores; si el suyo es rojizo (el texto rojo no se vería), usa otro
   if (red && REDDISH.includes(color)) color = SAFE[Math.floor(nextRandom(s) * SAFE.length)];
-  const trap = red || shape.value <= 0;
-  const total = Math.max(shape.value, 0);
+  const { trap, total } = blockCount(shape.value, red);
   const block: Block = {
     id: s.nextId++,
     ...shape,
@@ -371,7 +382,7 @@ function spawnHeart(s: GameState) {
     y: spot.y,
     w: h,
     h,
-    color: '#ff4d8d',
+    color: HEART_COLOR,
   };
   s.blocks.push(block);
   s.events.push({ type: 'spawn', block });

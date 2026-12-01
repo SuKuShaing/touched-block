@@ -20,6 +20,7 @@ import {
 import { MainButton } from '@/components/ui';
 import { features } from '@/config';
 import { type OnbLevel, markViewSeen, parseView, requestStart } from '@/lib/onboarding';
+import { escapePenaltyFor, gainFor } from '@/lib/tutorialSandbox';
 import { HEART } from '@/components/heart';
 import { C } from '@/theme';
 import {
@@ -78,6 +79,7 @@ const ALL_SLIDES: Slide[] = [
         Empiezas con <B>{START_TIME} s</B>. Completar un bloque te <B>suma</B> su número en segundos.
       </>
     ),
+    note: `Un 4 completado = +${gainFor(4)} s.`,
   },
   {
     key: 'escapa',
@@ -88,7 +90,7 @@ const ALL_SLIDES: Slide[] = [
         Si un bloque se escapa, te <B>resta</B> su número ×{MISS_MULT_NUM_STAGE}.
       </>
     ),
-    note: `Un 3 que se escapa = −${3 * MISS_MULT_NUM_STAGE} s. Cuando llegan las sumas y restas, cualquier bloque que se escape resta ×${MISS_MULT_ADD_STAGE}; con las multiplicaciones y divisiones, ×${MISS_MULT_MUL_STAGE}.`,
+    note: `Un 3 que se escapa = −${escapePenaltyFor(3)} s. Cuando llegan las sumas y restas, cualquier bloque que se escape resta ×${MISS_MULT_ADD_STAGE}; con las multiplicaciones y divisiones, ×${MISS_MULT_MUL_STAGE}.`,
   },
   {
     key: 'vidas',

@@ -520,6 +520,12 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 - La barra de etapas de la pantalla de resultado no se entendía sola. La primera vez que aparece esa pantalla se muestra la tarjeta "¿Qué es esta barra?" (`components/StageGuide.tsx`, textos sacados de `MILESTONES` y constantes del motor en `lib/stageGuide.ts`), con el tramo al que llegó resaltado. No bloquea y se reabre tocando la barra.
 - Se muestra una vez a **todos**, también a quien ya tenía partidas (la barra es nueva para todos). Clave local nueva `tb_resexp1`, que cuenta como vista apenas se muestra (si no, volvería a salir al cerrar sin tocar "Entendido"). Se suma a la mudanza de la web vieja.
 
+### Tutorial interactivo sobre el motor real (1 dic 2026; sin desplegar)
+
+- Cada pantalla del tutorial muestra su animación y, al primer toque, pasa a una práctica. La práctica es una partida del **motor de verdad** (`createGame` con `spawnCd = Infinity`, así `step()` nunca genera bloques; los pone el tutorial con `putBlock`): toques, tiempo ganado, castigos, trampas, vidas, combos y corazón los decide el motor, y los textos ("+4 s", "−N") salen de él. Así el tutorial no puede contradecir las reglas.
+- La 2.ª pantalla muestra "+4 s" grande con una barra de tiempo; la 3.ª, el escape con un "−N" rojo. Nada es obligatorio: se puede pasar de pantalla sin practicar. Un toque cuenta al levantar el dedo y solo si casi no se movió (10 px), para que deslizar entre pantallas no toque bloques ni cueste vidas.
+- El motor exporta `blockCount` (trampa y toques de un bloque, la misma función que usa `spawn`) y `HEART_COLOR`. Refactor puro: no cambian las reglas ni el replay.
+
 ---
 
 ## Cómo se trabajó
