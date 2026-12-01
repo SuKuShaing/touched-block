@@ -54,7 +54,7 @@
         // Claves locales del juego, en orden de prioridad (si no caben todas, se cortan las últimas).
         // Lista completa en apps/client/src: api/session.ts (tb_rt1, tb_me2), lib/historyKeys.ts,
         // lib/stats.ts, lib/onboarding.ts, lib/daily.ts, lib/settings.ts, lib/missions.ts,
-        // lib/challenge.ts y game/celebrationQueue.ts. Debe coincidir con las reglas del script
+        // lib/challenge.ts, lib/stageGuide.ts y game/celebrationQueue.ts. Debe coincidir con las reglas del script
         // tb-mudanza de apps/client/public/index.html.
         var CLAVES = [
           'tb_rt1', 'tb_me2', // sesión (refresh token + copia del usuario)
@@ -62,6 +62,7 @@
           'tb_onb1', 'tb_onb_adv1', 'tb_visits1', 'tb_last1', // tutoriales vistos y visitas
           'tb_unlock1', 'tb_set1', 'tb_miss2', 'tb_daily2', 'tb_reto1', // desbloqueo, ajustes, misiones, reto diario, reto pendiente
           'tb_cele2', // logros ya celebrados (game/celebrationQueue.ts)
+          'tb_resexp1', // explicación del camino de etapas ya vista (lib/stageGuide.ts)
         ];
         var MAX = 200000; // tope del JSON (el real ronda unos pocos KB)
 

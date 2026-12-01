@@ -90,6 +90,7 @@ function oldStorage() {
   ls.setItem('tb_visits1', '7');
   ls.setItem('tb_last1', String(d(3)));
   ls.setItem('tb_unlock1', '1');
+  ls.setItem('tb_resexp1', '1');
   ls.setItem('tb_miss2', JSON.stringify({ '2026-11-10': ['a', 'b'] }));
   ls.setItem('tb_cele2', JSON.stringify(['tier:0', 'tier:1']));
   ls.setItem(
@@ -121,7 +122,7 @@ describe('página vieja (GitHub Pages)', () => {
     const json = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))));
     expect(json.v).toBe(1);
     expect(json.d.otro_proyecto).toBeUndefined();
-    expect(Object.keys(json.d)).toHaveLength(14); // todas las sembradas (no hay tb_reto1)
+    expect(Object.keys(json.d)).toHaveLength(15); // todas las sembradas (no hay tb_reto1)
   });
 
   it('sin datos no agrega fragmento; las páginas legales van a la landing', () => {

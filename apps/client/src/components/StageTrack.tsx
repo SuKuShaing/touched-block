@@ -1,10 +1,12 @@
-import { useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { MILESTONES } from '@tb/engine';
 import { fmtTime } from '@/lib/format';
+import { markStageGuideSeen, stageGuideSeen } from '@/lib/stageGuide';
 import { milestonePos, nextMilestonePhrase, stagePhrase, ticksToSeconds, trackPos } from '@/lib/stagePath';
 import { C } from '@/theme';
+import { StageGuide } from './StageGuide';
 
 const KNOB = 12;
 const ICON_W = 30;
@@ -21,6 +23,9 @@ const fmtPlayed = (s: number) => fmtTime(Math.floor(s));
  * así que no hay marca "tu mejor" ni "¡Llegaste a…!"; solo hasta dónde llegó y cuánto faltó para
  * el siguiente hito. Con `startAt` (segundos, modificador del reto diario) el camino usa la
  * dificultad alcanzada: el llenado parte en ese punto y llega a `startAt` + lo jugado.
+ *
+ * Tocar el camino abre o cierra su explicación (`StageGuide`); la primera vez que aparece en el
+ * dispositivo se abre sola (marca `tb_resexp1`, que se guarda al mostrarla).
  */
 export function StageTrack({
   todayTicks,
@@ -39,7 +44,8 @@ export function StageTrack({
   const reached = startAt + today;
   const startP = trackPos(startAt);
   const todayP = trackPos(reached);
-  const bestP = prev > 0 ? trackPos(prev) : null;
+  // sin mejor anterior (o de menos de 1 s, que se vería "0:00"): sin marca ni leyenda
+  const bestP = Math.floor(prev) >= 1 ? trackPos(prev) : null;
   const phrase = challenge ? nextMilestonePhrase(reached) : stagePhrase(todayTicks, prevBestTicks);
   const reachedNew = !challenge && phrase.startsWith('¡');
 
@@ -57,60 +63,93 @@ export function StageTrack({
 
   const bestLabel = bestP === null ? null : today > prev ? 'Tu mejor anterior' : 'Tu mejor';
 
+  // la primera vez en el dispositivo, abierta; se marca al mostrarla (no hace falta tocar "Entendido")
+  const [guide, setGuide] = useState(() => !stageGuideSeen());
+  useEffect(() => {
+    if (guide) markStageGuideSeen();
+  }, [guide]);
+
   return (
-    <View
-      style={styles.wrap}
-      accessible
-      accessibilityLabel={`Camino de etapas. Hoy: ${fmtPlayed(today)}.${bestLabel ? ` ${bestLabel}: ${fmtPlayed(prev)}.` : ''} ${phrase}`}
-    >
-      <View style={styles.trackBox}>
-        <View style={styles.track}>
-          <Animated.View style={[styles.fill, fillStyle]} />
-          {MILESTONES.slice(0, -1).map((m, i) => (
-            <View key={m.at} style={[styles.sep, { left: `${milestonePos(i) * 100}%` }]} />
-          ))}
+    <View style={styles.wrap}>
+      <Pressable
+        style={({ pressed }) => [styles.group, pressed && styles.pressed]}
+        onPress={() => setGuide((g) => !g)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: guide }}
+        accessibilityLabel={`Camino de etapas. Hoy: ${fmtPlayed(today)}.${bestLabel ? ` ${bestLabel}: ${fmtPlayed(prev)}.` : ''} ${phrase}`}
+        accessibilityHint="Muestra qué significa cada tramo"
+      >
+        <View style={styles.trackBox}>
+          <View style={styles.track}>
+            <Animated.View style={[styles.fill, fillStyle]} />
+            {MILESTONES.slice(0, -1).map((m, i) => (
+              <View key={m.at} style={[styles.sep, { left: `${milestonePos(i) * 100}%` }]} />
+            ))}
+          </View>
+          {bestP !== null ? <View style={[styles.best, { left: `${bestP * 100}%` }]} /> : null}
+          <Animated.View style={[styles.knob, knobStyle]} />
+          {MILESTONES.map((m, i) => {
+            const pos = milestonePos(i);
+            return (
+              <Text
+                key={m.at}
+                style={[styles.icon, { left: `${pos * 100}%` }, pos <= todayP + 1e-9 && styles.iconOn]}
+                selectable={false}
+                numberOfLines={1}
+              >
+                {m.icon}
+              </Text>
+            );
+          })}
         </View>
-        {bestP !== null ? <View style={[styles.best, { left: `${bestP * 100}%` }]} /> : null}
-        <Animated.View style={[styles.knob, knobStyle]} />
-        {MILESTONES.map((m, i) => {
-          const pos = milestonePos(i);
-          return (
-            <Text
-              key={m.at}
-              style={[styles.icon, { left: `${pos * 100}%` }, pos <= todayP + 1e-9 && styles.iconOn]}
-              selectable={false}
-              numberOfLines={1}
-            >
-              {m.icon}
-            </Text>
-          );
-        })}
-      </View>
-      <View style={styles.legend}>
-        <View style={styles.legendItem}>
-          <View style={styles.dotToday} />
-          <Text style={styles.legendT} selectable={false}>
-            Hoy {fmtPlayed(today)}
-          </Text>
-        </View>
-        {bestLabel ? (
+        <View style={styles.legend}>
           <View style={styles.legendItem}>
-            <View style={styles.dotBest} />
+            <View style={styles.dotToday} />
             <Text style={styles.legendT} selectable={false}>
-              {bestLabel} {fmtPlayed(prev)}
+              Hoy {fmtPlayed(today)}
             </Text>
           </View>
-        ) : null}
-      </View>
-      <Text style={[styles.phrase, reachedNew && styles.phraseNew]} selectable={false}>
-        {phrase}
-      </Text>
+          {bestLabel ? (
+            <View style={styles.legendItem}>
+              <View style={styles.dotBest} />
+              <Text style={styles.legendT} selectable={false}>
+                {bestLabel} {fmtPlayed(prev)}
+              </Text>
+            </View>
+          ) : null}
+          <View style={[styles.help, guide && styles.helpOn]}>
+            <Text style={[styles.helpT, guide && styles.helpTOn]} selectable={false}>
+              ?
+            </Text>
+          </View>
+        </View>
+        <Text style={[styles.phrase, reachedNew && styles.phraseNew]} selectable={false}>
+          {phrase}
+        </Text>
+      </Pressable>
+      {guide ? <StageGuide reached={reached} onClose={() => setGuide(false)} /> : null}
     </View>
   );
 }
 
+const HELP = 18;
+
 const styles = StyleSheet.create({
   wrap: { width: '100%', maxWidth: 340, gap: 6, alignItems: 'center' },
+  group: { alignSelf: 'stretch', gap: 6, alignItems: 'center', borderRadius: 10 },
+  pressed: { opacity: 0.7 },
+  help: {
+    width: HELP,
+    height: HELP,
+    borderRadius: HELP / 2,
+    borderWidth: 1,
+    borderColor: C.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  helpOn: { backgroundColor: C.accent },
+  helpT: { color: C.accent, fontSize: 12, lineHeight: 14, fontWeight: '800' },
+  helpTOn: { color: C.bg },
   trackBox: { alignSelf: 'stretch', marginHorizontal: ICON_W / 2 + 2, height: 32 },
   track: { position: 'absolute', left: 0, right: 0, top: 3, height: 8, borderRadius: 4, backgroundColor: C.barBg, overflow: 'hidden' },
   fill: { position: 'absolute', top: 0, bottom: 0, backgroundColor: C.accent },

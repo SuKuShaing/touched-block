@@ -515,6 +515,11 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 - `GET /users/:username` agrega `achievements: {racha, partidas, diasReto, mejorReto}` con los **valores crudos** (`mejorReto` null si nunca jugó un reto diario); el nivel lo calcula el cliente con `achievementLevel` del motor, como en la Colección. Así la regla de niveles vive en un solo lugar y la API no se ata a sus umbrales.
 - Solo salen esos 4 valores, que ya se lucen en el juego; el resto de las estadísticas sigue privado. No se guarda la fecha de cada logro (no hacía falta y exigiría una migración); no hay migración. Con una API anterior el campo no viene y el cliente oculta la sección.
 
+### Explicación del camino de etapas en la pantalla final (1 dic 2026; sin desplegar)
+
+- La barra de etapas de la pantalla de resultado no se entendía sola. La primera vez que aparece esa pantalla se muestra la tarjeta "¿Qué es esta barra?" (`components/StageGuide.tsx`, textos sacados de `MILESTONES` y constantes del motor en `lib/stageGuide.ts`), con el tramo al que llegó resaltado. No bloquea y se reabre tocando la barra.
+- Se muestra una vez a **todos**, también a quien ya tenía partidas (la barra es nueva para todos). Clave local nueva `tb_resexp1`, que cuenta como vista apenas se muestra (si no, volvería a salir al cerrar sin tocar "Entendido"). Se suma a la mudanza de la web vieja.
+
 ---
 
 ## Cómo se trabajó
