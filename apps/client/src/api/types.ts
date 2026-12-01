@@ -1,5 +1,5 @@
 /** Tipos de la API (ver docs/api.md). */
-import type { GameMods, TierRef } from '@tb/engine';
+import type { AchievementId, GameMods, TierRef } from '@tb/engine';
 
 export type { GameMods, TierRef };
 
@@ -261,6 +261,12 @@ export interface PublicProfile {
   /** Con sesión (API con moderación): lo bloqueé. */
   isBlocked?: boolean;
   tier?: TierRef | null;
+  /**
+   * Valor de cada logro (mejor racha, partidas, días seguidos y mejor % del reto diario; `mejorReto`
+   * null si nunca participó). Desde la API con logros públicos: una anterior no lo manda y el perfil
+   * oculta la sección (`lib/publicAchievements.ts`).
+   */
+  achievements?: Partial<Record<AchievementId, number | null>>;
 }
 
 export interface SearchUser {

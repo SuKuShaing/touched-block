@@ -509,6 +509,12 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 - **Cómo se calcula**: nueva fila `day` en `BestScore` (el mejor de cada día UTC, clave `"AAAA-MM-DD"`, por eso `varchar(10)`). Una ventana junta, en una consulta, las filas `day` de los días completos y las partidas de `Run` del día cortado en que empieza (índice nuevo `Run[status, mode, finishedAt]`): exacta sin recorrer todas las partidas del año.
 - **Sin pérdida y reversible**: no cambia `RULES_VERSION` ni se borra nada. Dos migraciones que solo agregan (enum + `varchar(10)` + índice; y el relleno de las filas `day` con las partidas ya jugadas, aparte porque Postgres no deja usar un valor de enum nuevo en la misma transacción). Las filas de semana, mes y año de calendario se siguen escribiendo aunque ya no se leen, para poder volver a la API anterior sin perder récords.
 
+### Logros en el perfil público (1 dic 2026; sin desplegar)
+
+- `PublicProfileScreen` rediseñado: insignia grande, usuario, tipo de insignia, país y logros.
+- `GET /users/:username` agrega `achievements: {racha, partidas, diasReto, mejorReto}` con los **valores crudos** (`mejorReto` null si nunca jugó un reto diario); el nivel lo calcula el cliente con `achievementLevel` del motor, como en la Colección. Así la regla de niveles vive en un solo lugar y la API no se ata a sus umbrales.
+- Solo salen esos 4 valores, que ya se lucen en el juego; el resto de las estadísticas sigue privado. No se guarda la fecha de cada logro (no hacía falta y exigiría una migración); no hay migración. Con una API anterior el campo no viene y el cliente oculta la sección.
+
 ---
 
 ## Cómo se trabajó

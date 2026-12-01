@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { blockBetween } from '../moderation/blocks';
 import { StatsService } from '../stats/stats.service';
 import type { MeDto, PublicUserDto, UpdateMeDto } from './dto';
+import { publicAchievements } from './public-achievements';
 import { normalizeUsername, searchKey, usernameBase, usernameCandidates, usernameProblem } from './username';
 import { truncateChars } from '../common/text';
 
@@ -210,7 +211,8 @@ export class UsersService {
             where: { followerId_followeeId: { followerId: viewerId, followeeId: u.id } },
           }))
         : undefined;
-    const tier = (await this.stats.tiersFor([u.id])).get(u.id) ?? null;
+    // una sola lectura de las estadísticas: de ahí salen la insignia y los logros
+    const { stats, tier } = await this.stats.withTier(u.id);
     return {
       id: u.id,
       username: u.username,
@@ -221,6 +223,7 @@ export class UsersService {
       followersCount: u._count.followers,
       followingCount: u._count.following,
       createdAt: u.createdAt.toISOString(),
+      achievements: publicAchievements(stats),
       ...(viewerId ? { isMe: viewerId === u.id, isFollowing: isFollowing ?? false, isBlocked: blocks?.iBlocked ?? false } : {}),
     };
   }

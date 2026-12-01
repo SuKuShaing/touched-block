@@ -116,7 +116,7 @@ Con el reset de la v6 las claves de progreso cambiaron (`tb_best5`, `tb_hist5`, 
 | Módulo | Qué hace |
 |---|---|
 | `auth` | `POST /auth/google` y `/auth/apple` (verificadores en `verifiers.ts`), `/auth/apple/notifications` (avisos de Apple), `/auth/refresh`, `/auth/logout`. `apple-tokens.ts`: canje del `authorizationCode` de Apple, refresh token de Apple cifrado y su revocación al eliminar la cuenta. JWT de acceso de 15 min y *refresh token* rotativo (hash sha256 en la base). Con `AUTH_DEV_FAKE=1` acepta `dev:<sub>:<nombre>`, solo fuera de producción |
-| `users` | `/me` (ver, editar nombre y país, eliminar), disponibilidad del nombre de usuario, búsqueda, perfil público |
+| `users` | `/me` (ver, editar nombre y país, eliminar), disponibilidad del nombre de usuario, búsqueda, perfil público (`public-achievements.ts`: los 4 valores de logros que se exponen) |
 | `social` | "¿Quién te invitó?" (`POST /me/inviter`), seguir y dejar de seguir |
 | `runs` | Crear partida (semilla) en modo `normal`, `duel` o `daily`, terminarla (`run-verification.ts` repite la partida con el motor, con la semilla, vidas, campo y `mods` guardados), reclamar partida de invitado, historial propio (solo modo normal). `common-field.service.ts`: campo común de los retos (percentil 5 de los campos reales de los últimos 30 días, con límites; en memoria 1 h). `runs-cleanup.service.ts` borra las partidas de invitado sin reclamar a las 24 h y los intentos diarios abandonados de las cuentas a las 72 h |
 | `stats` | `UserStats` por cuenta (mejor duración y racha solo de partidas normales; bloques y partidas de todos los modos), con una sola sentencia atómica. `backfill-streaks.ts` + `scripts/backfill-streaks.mjs` rellenan la mejor racha repitiendo partidas guardadas |

@@ -361,6 +361,7 @@ Busca el texto en **cualquier parte** del nombre de usuario. Antes de comparar, 
   "followersCount": 5,
   "followingCount": 3,
   "createdAt": "2026-11-01T10:00:00.000Z",
+  "achievements": { "racha": 57, "partidas": 212, "diasReto": 3, "mejorReto": null },
   "isMe": false,
   "isFollowing": true,
   "isBlocked": false
@@ -369,6 +370,7 @@ Busca el texto en **cualquier parte** del nombre de usuario. Antes de comparar, 
 
 - `tier` es su insignia (`TierRef`), o `null` si todavía no tiene (menos de 20 s o sin partidas válidas). La insignia es pública.
 - `best` es el récord histórico con la versión de reglas actual, o `null`.
+- `achievements` (desde `v0.8.0`): el valor **crudo** de cada logro: `racha` (`stats.bestStreak`), `partidas` (`stats.totalRuns`), `diasReto` (`stats.dailyStreakBest`) y `mejorReto` (`stats.bestDailyPct`; `null` si nunca participó en un reto diario). El nivel (Papel … Diamante) lo calcula el cliente con `achievementLevel` del motor, igual que en la Colección propia. No se expone ninguna otra estadística, ni la fecha de cada logro (no se guarda). Una API anterior no lo manda y el cliente oculta la sección.
 - `isMe`, `isFollowing` e `isBlocked` (lo bloqueé) solo vienen con sesión.
 - Si ese usuario **te bloqueó**, responde `404 user_not_found` como si no existiera.
 

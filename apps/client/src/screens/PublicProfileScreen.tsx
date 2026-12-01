@@ -1,30 +1,172 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, type LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ACHIEVEMENT_MATERIALS } from '@tb/engine';
 import { errorMessage, isApiError } from '@/api/client';
 import { follow, unblockUser, unfollow } from '@/api/endpoints';
 import { useInvalidate, useProfile, useViewer } from '@/api/hooks';
+import type { PublicProfile } from '@/api/types';
+import { AchievementIcon } from '@/components/AchievementIcon';
 import { SmallButton } from '@/components/form';
 import { PlayerHoverArea, usePlayerMenu } from '@/components/PlayerMenu';
-import { ProfileName } from '@/components/ProfileName';
+import { TierBadge } from '@/components/TierBadge';
 import { toast } from '@/components/Toast';
+import { fmtCount } from '@/cosmetics/catalog';
+import { MATERIAL_COLOR, tierColor, tierStepOf } from '@/cosmetics/tiers';
 import { countryName, flag } from '@/lib/countries';
 import { MODERATION_SOON, moderationUnavailable } from '@/lib/moderation';
+import { type PublicAchievement, publicAchievements } from '@/lib/publicAchievements';
 import { C } from '@/theme';
 
-function Stat({ value, label }: { value: string | number; label: string }) {
+/** Lado de la insignia grande de la cabecera. */
+const BADGE = 84;
+/** Lado del icono de cada logro. */
+const ACH_PX = 60;
+/** Tamaño del nombre: parte en `NAME_MAX` y se achica hasta `NAME_MIN` si no cabe (después, "…"). */
+const NAME_MAX = 24;
+const NAME_MIN = 15;
+/** Margen para que la medida no quede justa (redondeos y la última letra en negrita). */
+const SLACK = 4;
+/** Ancho de las tarjetas (igual que la Colección). */
+const MAX_W = 480;
+
+function Stat({ value, label }: { value: number; label: string }) {
   return (
     <View style={styles.stat}>
-      <Text style={styles.statN}>{value}</Text>
+      <Text style={styles.statN}>{fmtCount(value)}</Text>
       <Text style={styles.statL}>{label}</Text>
     </View>
   );
 }
 
 /**
- * Perfil público `/u/[username]`: récord, invitados, seguidores y botón para seguir. Pasando el
- * mouse por la cabecera (botón "⋯") o con un toque sostenido: reportar o bloquear (PlayerMenu).
+ * `@usuario` en una línea: mide su ancho natural (con un `Text` invisible, igual en la web y en la
+ * app) y achica la letra hasta que quepa al lado de la insignia; si ni así cabe, lo corta con "…".
+ */
+function FitName({ username }: { username: string }) {
+  const [avail, setAvail] = useState(0);
+  const [natural, setNatural] = useState(0);
+  const measured = avail > 0 && natural > 0;
+  const fit = measured && natural + SLACK > avail ? Math.floor((NAME_MAX * (avail - SLACK)) / natural) : NAME_MAX;
+  const size = Math.max(NAME_MIN, Math.min(NAME_MAX, fit));
+  const text = '@' + username;
+  return (
+    <View style={styles.nameBox} onLayout={(e: LayoutChangeEvent) => setAvail(Math.floor(e.nativeEvent.layout.width))}>
+      <View style={styles.measureBox} pointerEvents="none" aria-hidden>
+        <Text style={[styles.name, { fontSize: NAME_MAX }]} numberOfLines={1} onLayout={(e) => setNatural(Math.ceil(e.nativeEvent.layout.width))}>
+          {text}
+        </Text>
+      </View>
+      <Text
+        style={[styles.name, { fontSize: size }, !measured && styles.hidden]}
+        accessibilityRole="header"
+        numberOfLines={1}
+        ellipsizeMode="tail"
+      >
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+/** Cabecera: insignia en grande a la izquierda; a la derecha el usuario, su insignia y su país. */
+function Header({ p }: { p: PublicProfile }) {
+  const step = tierStepOf(p.tier);
+  return (
+    <View style={styles.headRow}>
+      {step ? (
+        <TierBadge tier={step} size={BADGE} />
+      ) : (
+        <View style={styles.noBadge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Text style={styles.noBadgeT}>?</Text>
+        </View>
+      )}
+      <View style={styles.info}>
+        <FitName username={p.username} />
+        <Text style={[styles.tierT, step ? { color: tierColor(step) } : styles.dimText]} numberOfLines={1}>
+          {step ? `Insignia ${step.name}` : p.isMe ? 'Aún no tienes insignia' : 'Aún no tiene insignia'}
+        </Text>
+        {p.country ? (
+          <Text style={styles.country} numberOfLines={1}>
+            {flag(p.country)} {countryName(p.country)}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** Siete puntos: los materiales alcanzados, del color del material actual. */
+function Pips({ level, color }: { level: number; color: string }) {
+  return (
+    <View style={styles.pips} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {ACHIEVEMENT_MATERIALS.map((m, i) => (
+        <View key={m} style={[styles.pip, i < level && { backgroundColor: color, borderColor: color }]} />
+      ))}
+    </View>
+  );
+}
+
+function AchievementTile({ a }: { a: PublicAchievement }) {
+  const got = a.level > 0;
+  const color = a.material ? MATERIAL_COLOR[a.material] : C.panelBorder;
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${a.name}: ${got ? `${a.material}, ${a.detail}` : 'aún sin conseguir'}`}
+      style={[styles.tile, got ? { borderColor: color + '55' } : styles.tileOff]}
+    >
+      <View style={!got && styles.dim}>
+        <AchievementIcon id={a.id} level={a.level} size={ACH_PX} />
+      </View>
+      <Text style={[styles.tileName, !got && styles.dimText]} numberOfLines={2}>
+        {a.name}
+      </Text>
+      {got ? (
+        <>
+          <Text style={[styles.mat, { color }]}>{a.material}</Text>
+          <Pips level={a.level} color={color} />
+          <Text style={styles.tileDetail} numberOfLines={2}>
+            {a.detail}
+          </Text>
+        </>
+      ) : (
+        <Text style={[styles.tileDetail, styles.dimText]}>{a.detail}</Text>
+      )}
+    </View>
+  );
+}
+
+/** Logros del jugador. Sin el campo en la API (versión anterior) no se muestra. */
+function Achievements({ raw, isMe }: { raw: PublicProfile['achievements']; isMe: boolean }) {
+  const data = publicAchievements(raw);
+  if (!data) return null;
+  const total = data.list.length;
+  return (
+    <View style={styles.card}>
+      <View style={styles.capRow}>
+        <Text style={styles.cap} accessibilityRole="header">
+          Logros
+        </Text>
+        <Text style={[styles.count, data.unlocked === 0 && styles.dimText]}>
+          {data.unlocked} de {total}
+        </Text>
+      </View>
+      {data.unlocked === 0 ? <Text style={styles.muted}>{isMe ? 'Todavía no consigues ningún logro.' : 'Todavía no consigue ningún logro.'}</Text> : null}
+      <View style={styles.grid}>
+        {data.list.map((a) => (
+          <AchievementTile key={a.id} a={a} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Perfil público `/u/[username]`: insignia en grande con el usuario y su país, récord, seguidores,
+ * botón para seguir y sus logros. Pasando el mouse por la cabecera (botón "⋯") o con un toque
+ * sostenido: reportar o bloquear (PlayerMenu).
  */
 export function PublicProfileScreen() {
   const router = useRouter();
@@ -82,29 +224,11 @@ export function PublicProfileScreen() {
     const p = q.data;
     body = (
       <>
-        <PlayerHoverArea menu={menu} user={p.isMe ? null : p} style={styles.head} moreStyle={styles.more} a11yLabel={`Perfil de @${p.username}`}>
-          <ProfileName username={p.username} tier={p.tier} fontSize={26} isMe={p.isMe === true} />
-          {p.country ? (
-            <Text style={styles.sub}>
-              {flag(p.country)} {countryName(p.country)}
-            </Text>
-          ) : null}
-        </PlayerHoverArea>
-
-        <View style={styles.card}>
-          <Text style={styles.cap}>Récord histórico</Text>
-          {p.best ? (
-            <Text style={styles.best}>
-              {p.best.killed} <Text style={styles.bestU}>bloques</Text>
-            </Text>
-          ) : (
-            <Text style={styles.muted}>Todavía no tiene puntaje.</Text>
-          )}
-          <View style={styles.stats}>
-            <Stat value={p.followersCount} label={p.followersCount === 1 ? 'seguidor' : 'seguidores'} />
-            <Stat value={p.followingCount} label="siguiendo" />
-            <Stat value={p.invitedCount} label={p.invitedCount === 1 ? 'invitado' : 'invitados'} />
-          </View>
+        {/* caja del ancho de las tarjetas: así el "⋯" del menú queda dentro de la cabecera también en pantallas anchas */}
+        <View style={styles.headBox}>
+          <PlayerHoverArea menu={menu} user={p.isMe ? null : p} style={styles.head} moreStyle={styles.more} a11yLabel={`Perfil de @${p.username}`}>
+            <Header p={p} />
+          </PlayerHoverArea>
         </View>
 
         {p.isMe ? (
@@ -125,6 +249,25 @@ export function PublicProfileScreen() {
         ) : (
           <Text style={styles.muted}>Inicia sesión en tu perfil para seguir a @{p.username}.</Text>
         )}
+
+        <View style={styles.card}>
+          <Text style={[styles.cap, styles.capCenter]}>Récord histórico</Text>
+          {p.best ? (
+            <Text style={styles.best}>
+              {fmtCount(p.best.killed)} <Text style={styles.bestU}>{p.best.killed === 1 ? 'bloque' : 'bloques'}</Text>
+            </Text>
+          ) : (
+            <Text style={styles.muted}>{p.isMe ? 'Todavía no tienes puntaje.' : 'Todavía no tiene puntaje.'}</Text>
+          )}
+          <View style={styles.divider} />
+          <View style={styles.stats}>
+            <Stat value={p.followersCount} label={p.followersCount === 1 ? 'seguidor' : 'seguidores'} />
+            <Stat value={p.followingCount} label="siguiendo" />
+            <Stat value={p.invitedCount} label={p.invitedCount === 1 ? 'invitado' : 'invitados'} />
+          </View>
+        </View>
+
+        <Achievements raw={p.achievements} isMe={!!p.isMe} />
       </>
     );
   }
@@ -132,11 +275,17 @@ export function PublicProfileScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={styles.top}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Volver" hitSlop={10} onPress={back} style={styles.backBtn}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Volver"
+          hitSlop={10}
+          onPress={back}
+          style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+        >
           <Text style={styles.backT}>‹ Volver</Text>
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 24 + insets.bottom }]}>{body}</ScrollView>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 28 + insets.bottom }]}>{body}</ScrollView>
       {menu.node}
     </View>
   );
@@ -144,24 +293,74 @@ export function PublicProfileScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
-  top: { height: 52, justifyContent: 'center', paddingHorizontal: 12 },
-  backBtn: { alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 6 },
+  top: { height: 52, justifyContent: 'center', paddingHorizontal: 10 },
+  backBtn: { alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 8, borderRadius: 10 },
+  pressed: { opacity: 0.6 },
   backT: { color: C.accent, fontSize: 17, fontWeight: '600' },
-  content: { alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingTop: 8 },
+  content: { alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingTop: 4 },
   pad: { marginTop: 40 },
-  // cabecera (zona del menú reportar/bloquear): ocupa el ancho para que el "⋯" quede a la derecha
-  head: { alignSelf: 'stretch', alignItems: 'center', gap: 14, paddingHorizontal: 44 },
-  more: { top: 0, marginTop: 0, right: 0 },
   center: { alignItems: 'center', gap: 12, marginTop: 40 },
-  title: { color: C.text, fontSize: 26, fontWeight: '800' },
-  sub: { color: C.text, opacity: 0.75, fontSize: 15 },
   muted: { color: C.text, opacity: 0.65, fontSize: 14, textAlign: 'center' },
-  card: { width: '100%', maxWidth: 360, backgroundColor: C.panel, borderRadius: 16, padding: 16, gap: 10, alignItems: 'center' },
+  dim: { opacity: 0.4 },
+  dimText: { color: C.text, opacity: 0.5 },
+  hidden: { opacity: 0 },
+
+  // cabecera (zona del menú reportar/bloquear): el "⋯" queda a la derecha, a media altura
+  headBox: { width: '100%', maxWidth: MAX_W },
+  head: { backgroundColor: C.panel, borderRadius: 16, padding: 16 },
+  more: { right: 10 },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  noBadge: {
+    width: BADGE,
+    height: BADGE,
+    borderRadius: BADGE / 2,
+    borderWidth: 2,
+    borderColor: C.panelBorder,
+    borderStyle: 'dashed',
+    backgroundColor: C.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noBadgeT: { color: C.text, opacity: 0.3, fontSize: 30, fontWeight: '800' },
+  // minWidth 0: en la web, sin esto el texto no se encoge y empuja la tarjeta
+  info: { flex: 1, minWidth: 0, gap: 4 },
+  nameBox: { alignSelf: 'stretch', overflow: 'hidden' },
+  // fuera de la vista y muy ancha para que el texto no se ajuste al medir
+  measureBox: { position: 'absolute', left: 0, top: 0, width: 4000, opacity: 0, flexDirection: 'row', alignItems: 'flex-start' },
+  name: { color: C.text, fontWeight: '800' },
+  tierT: { fontSize: 15, fontWeight: '700' },
+  country: { color: C.text, opacity: 0.75, fontSize: 14 },
+
+  card: { width: '100%', maxWidth: MAX_W, backgroundColor: C.panel, borderRadius: 16, padding: 16, gap: 10 },
+  capRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cap: { color: C.text, opacity: 0.6, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.9 },
-  best: { color: C.gold, fontSize: 34, fontWeight: '800' },
+  capCenter: { textAlign: 'center' },
+  count: { color: C.gold, fontSize: 13, fontWeight: '800' },
+  best: { color: C.gold, fontSize: 34, fontWeight: '800', textAlign: 'center' },
   bestU: { fontSize: 16, fontWeight: '600' },
-  stats: { flexDirection: 'row', justifyContent: 'space-around', alignSelf: 'stretch', marginTop: 4 },
-  stat: { alignItems: 'center' },
+  divider: { height: 1, backgroundColor: C.rowBorder, alignSelf: 'stretch' },
+  stats: { flexDirection: 'row', justifyContent: 'space-around', alignSelf: 'stretch' },
+  stat: { alignItems: 'center', flex: 1 },
   statN: { color: C.text, fontSize: 20, fontWeight: '800' },
   statL: { color: C.text, opacity: 0.6, fontSize: 12 },
+
+  // logros: dos columnas en el celular
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tile: {
+    flexGrow: 1,
+    flexBasis: '45%',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    backgroundColor: C.bg,
+  },
+  tileOff: { borderColor: C.rowBorder, borderStyle: 'dashed' },
+  tileName: { color: C.text, fontSize: 13, fontWeight: '700', textAlign: 'center', lineHeight: 17, marginTop: 2 },
+  mat: { fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.8 },
+  pips: { flexDirection: 'row', gap: 3 },
+  pip: { width: 6, height: 6, borderRadius: 3, borderWidth: 1, borderColor: C.panelBorder, backgroundColor: 'transparent' },
+  tileDetail: { color: C.text, opacity: 0.75, fontSize: 12, textAlign: 'center' },
 });

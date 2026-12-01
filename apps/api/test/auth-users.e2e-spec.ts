@@ -121,6 +121,15 @@ describe('usuarios', () => {
     const res = await t.http().get(`/users/${u.username}`).expect(200);
     expect(res.body).toMatchObject({ username: 'zoe.busca', country: 'MX', invitedCount: 0, best: { killed: 4 } });
     expect(res.body.isFollowing).toBeUndefined();
+    // logros públicos: los valores con que el cliente calcula el material de cada uno
+    const st = await t.prisma.userStats.findUniqueOrThrow({ where: { userId: u.id } });
+    expect(res.body.achievements).toEqual({ racha: st.bestStreak, partidas: 1, diasReto: 0, mejorReto: null });
+    await t.prisma.userStats.update({ where: { userId: u.id }, data: { bestStreak: 57, bestDailyPct: 81 } });
+    const res2 = await t.http().get(`/users/${u.username}`).expect(200);
+    expect(res2.body.achievements).toEqual({ racha: 57, partidas: 1, diasReto: 0, mejorReto: 81 });
+    // las demás estadísticas no se exponen
+    expect(res2.body.stats).toBeUndefined();
+    expect(res2.body.achievements.totalKilled).toBeUndefined();
     await t.http().get('/users/no.existe').expect(404);
 
     const s = await t.http().get('/users/search').query({ q: 'ZOE' }).expect(200);
