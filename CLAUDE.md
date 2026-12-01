@@ -22,6 +22,7 @@ La documentación completa está en `docs/` (índice en `docs/README.md`). Es la
 - La verificación la hace un subagente posterior, distinto, que revisa el trabajo del anterior.
 - Todos los subagentes reportan a Claude (el orquestador), que le resume al usuario.
 - Claude puede hacer commit, tags y push sin preguntar. Despliega (tags `v*.*.*` de la API, push a `main` que dispare el deploy web, APK, etc.) cuando el usuario lo pida o cuando el cambio claramente lo amerite. Ojo: un push a `main` que toque el cliente o el motor **ya despliega la web** (ver "Despliegue"); ese push equivale a desplegar.
+- Claude puede guardar y actualizar este `CLAUDE.md` cuando lo necesite (instrucciones, estado, preferencias del usuario, cosas aprendidas) sin pedir permiso. Mantenerlo conciso y al día, sin duplicar `docs/`: aquí solo lo esencial y punteros.
 
 ## Estructura (monorepo pnpm)
 
