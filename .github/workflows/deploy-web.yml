@@ -6,12 +6,17 @@ on:
   push:
     branches: [main]
     # la API se despliega aparte (deploy-api.yml, por tag); la landing y la redirección de Pages
-    # tienen su propio workflow; los docs no cambian la web
+    # tienen su propio workflow; los docs no cambian la web. config_logros/ (maqueta; solo la lee
+    # un test del cliente que este workflow no corre) y legacy/ (juego viejo) tampoco entran al build
     paths-ignore:
       - 'apps/api/**'
       - 'apps/landing/**'
       - 'deploy/**'
       - 'docs/**'
+      - 'CLAUDE.md'
+      - 'README.md'
+      - 'config_logros/**'
+      - 'legacy/**'
       - '.github/workflows/deploy-api.yml'
       - '.github/workflows/deploy-landing.yml'
       - '.github/workflows/deploy-pages.yml'
