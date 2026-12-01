@@ -1,6 +1,16 @@
 # Pendientes, riesgos e ideas
 
-Estado al **27 nov 2026**.
+Estado al **1 dic 2026**.
+
+## Rankings de 7/30/365 días, perfil público, explicación de etapas y tutorial interactivo (1 dic 2026)
+
+Hecho y commiteado en `main` (1 dic 2026), **sin push ni desplegar**. Qué cambia y por qué: `historia-y-decisiones.md` (entradas del 1 dic); contratos en `api.md`.
+
+**Falta:**
+
+- **Desplegar la API `v0.8.0`** (tag; aplica sola las 2 migraciones no destructivas: enum `day` + `varchar(10)` + índice, y el relleno de las filas `day`) y después la **web** (push a `main`). La web nueva funciona con la API vieja (sin logros en el perfil), pero sus pestañas "7 días"/"30 días"/"365 días" mostrarían semana/mes/año de calendario hasta que salga la API.
+- **Probar el tutorial en Android** (emulador y teléfono): sonido y vibración de la práctica, y que deslizar entre pantallas no cuente como toque.
+- **Ranking de 365 días**: medir su tiempo de respuesta y, si crece mucho la cantidad de jugadores, cachearlo o precalcularlo (hoy junta hasta 365 filas `day` por jugador en cada consulta).
 
 ## Premios, logros y reinicio de registros (reglas v6)
 
