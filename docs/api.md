@@ -1,6 +1,6 @@
 # API de Touched Block
 
-> **Versión descrita**: API `v0.7.0` (reglas v6), en producción desde el 27 nov 2026. Publicación y reinicio de datos: `despliegue.md`, sección 8.
+> **Versión descrita**: API `v0.8.0` (reglas v6), en producción desde el 1 dic 2026. Publicación y reinicio de datos: `despliegue.md`, sección 8.
 
 NestJS + Prisma + PostgreSQL. Todas las peticiones y respuestas son JSON (`Content-Type: application/json`). Las fechas van en ISO 8601 UTC (`"2026-11-09T14:13:54.449Z"`). Los mensajes de error (`message`) vienen en español y se pueden mostrar tal cual al usuario.
 
@@ -219,7 +219,7 @@ Todos opcionales. Es el tipo `GameMods` del motor y se pasa tal cual a `createGa
 `200`:
 
 ```json
-{ "status": "ok", "db": "ok", "rulesVersion": 6, "version": "v0.7.0", "features": ["moderation"], "time": "2026-11-09T14:13:54.353Z" }
+{ "status": "ok", "db": "ok", "rulesVersion": 6, "version": "v0.8.0", "features": ["moderation"], "time": "2026-11-09T14:13:54.353Z" }
 ```
 
 `features` lista funciones opcionales de esta versión de la API (desde la versión con moderación; v0.4.0 no lo manda). La web se publica antes que la API, así que el cliente solo muestra lo que depende de ellas si aparecen aquí: con `moderation`, el menú para reportar y bloquear.

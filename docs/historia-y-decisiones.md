@@ -502,28 +502,29 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 - Pedido del usuario: Claude solo orquesta y delega en subagentes (planean y después ejecutan; lo independiente en paralelo; otro subagente verifica), y puede hacer commit, tags y push sin preguntar; despliega cuando se lo piden o el cambio lo amerita. Quedó en `CLAUDE.md` ("Forma de trabajo").
 - Las migraciones de Prisma deben ser no destructivas porque ya hay usuarios reales y la API las aplica sola al arrancar en producción: solo agregar (columnas opcionales o con valor por defecto), renombrar con `RENAME` y nada destructivo sin preguntar ni respaldar antes. Regla en `CLAUDE.md` ("Reglas importantes al tocar código").
 
-### Rankings de 7, 30 y 365 días en vez de semana, mes y año (1 dic 2026; sin desplegar)
+### Rankings de 7, 30 y 365 días en vez de semana, mes y año (1 dic 2026; desplegado ese día)
 
 - **Motivo**: con períodos de calendario el ranking quedaba vacío cada lunes (semana), cada día 1 (mes) y cada 1 de enero (año). Con pocos jugadores eso se nota y desanima. Ahora `week`, `month` y `year` son **ventanas móviles** de los últimos 7, 30 y 365 días (`now − N × 24 h`, UTC, a la hora exacta), en `GET /leaderboards` y `GET /me/runs`. `newBestPeriods` se calcula igual, por ventana.
 - **Compatibilidad**: los nombres de los períodos no cambian, así que los APK viejos siguen funcionando (con sus etiquetas "Semana", "Mes", "Año", que ahora muestran ventanas). `periodKey` pasa a `"7d"`, `"30d"`, `"365d"` o `"all"` y se agrega `from` (inicio de la ventana o null). Pestañas nuevas del cliente: "7 días", "30 días", "365 días", "Histórico".
 - **Cómo se calcula**: nueva fila `day` en `BestScore` (el mejor de cada día UTC, clave `"AAAA-MM-DD"`, por eso `varchar(10)`). Una ventana junta, en una consulta, las filas `day` de los días completos y las partidas de `Run` del día cortado en que empieza (índice nuevo `Run[status, mode, finishedAt]`): exacta sin recorrer todas las partidas del año.
 - **Sin pérdida y reversible**: no cambia `RULES_VERSION` ni se borra nada. Dos migraciones que solo agregan (enum + `varchar(10)` + índice; y el relleno de las filas `day` con las partidas ya jugadas, aparte porque Postgres no deja usar un valor de enum nuevo en la misma transacción). Las filas de semana, mes y año de calendario se siguen escribiendo aunque ya no se leen, para poder volver a la API anterior sin perder récords.
 
-### Logros en el perfil público (1 dic 2026; sin desplegar)
+### Logros en el perfil público (1 dic 2026; desplegado ese día)
 
 - `PublicProfileScreen` rediseñado: insignia grande, usuario, tipo de insignia, país y logros.
 - `GET /users/:username` agrega `achievements: {racha, partidas, diasReto, mejorReto}` con los **valores crudos** (`mejorReto` null si nunca jugó un reto diario); el nivel lo calcula el cliente con `achievementLevel` del motor, como en la Colección. Así la regla de niveles vive en un solo lugar y la API no se ata a sus umbrales.
 - Solo salen esos 4 valores, que ya se lucen en el juego; el resto de las estadísticas sigue privado. No se guarda la fecha de cada logro (no hacía falta y exigiría una migración); no hay migración. Con una API anterior el campo no viene y el cliente oculta la sección.
 
-### Explicación del camino de etapas en la pantalla final (1 dic 2026; sin desplegar)
+### Explicación del camino de etapas en la pantalla final (1 dic 2026; desplegado ese día)
 
 - La barra de etapas de la pantalla de resultado no se entendía sola. La primera vez que aparece esa pantalla se muestra la tarjeta "¿Qué es esta barra?" (`components/StageGuide.tsx`, textos sacados de `MILESTONES` y constantes del motor en `lib/stageGuide.ts`), con el tramo al que llegó resaltado. No bloquea y se reabre tocando la barra.
 - Se muestra una vez a **todos**, también a quien ya tenía partidas (la barra es nueva para todos). Clave local nueva `tb_resexp1`, que cuenta como vista apenas se muestra (si no, volvería a salir al cerrar sin tocar "Entendido"). Se suma a la mudanza de la web vieja.
 
-### Tutorial interactivo sobre el motor real (1 dic 2026; sin desplegar)
+### Tutorial interactivo sobre el motor real (1 dic 2026; desplegado ese día)
 
 - Cada pantalla del tutorial muestra su animación y, al primer toque, pasa a una práctica. La práctica es una partida del **motor de verdad** (`createGame` con `spawnCd = Infinity`, así `step()` nunca genera bloques; los pone el tutorial con `putBlock`): toques, tiempo ganado, castigos, trampas, vidas, combos y corazón los decide el motor, y los textos ("+4 s", "−N") salen de él. Así el tutorial no puede contradecir las reglas.
 - La 2.ª pantalla muestra "+4 s" grande con una barra de tiempo; la 3.ª, el escape con un "−N" rojo. Nada es obligatorio: se puede pasar de pantalla sin practicar. Un toque cuenta al levantar el dedo y solo si casi no se movió (10 px), para que deslizar entre pantallas no toque bloques ni cueste vidas.
+- **Despliegue (1 dic 2026, 23:30 UTC)**: primero respaldo manual de la base, después solo el tag `v0.8.0` (sin empujar `main`, para que la web no saliera antes que la API) y, comprobada la API, `git push origin main`. Orden elegido porque la web nueva con la API vieja mostraría semana/mes/año de calendario bajo las etiquetas "7/30/365 días".
 - El motor exporta `blockCount` (trampa y toques de un bloque, la misma función que usa `spawn`) y `HEART_COLOR`. Refactor puro: no cambian las reglas ni el replay.
 
 ---
