@@ -105,7 +105,7 @@ describe('usuarios', () => {
     expect(res.body.country).toBe('CL');
     expect(res.body.nextCountryChangeAt).not.toBeNull();
     const rows = await t.prisma.bestScore.findMany({ where: { userId: u.id } });
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(5); // día, semana, mes y año de calendario, histórico
     expect(rows.every((r) => r.country === 'CL')).toBe(true);
 
     res = await t.http().patch('/me').set(bearer(u)).send({ country: 'PE' }).expect(409);

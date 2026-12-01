@@ -44,7 +44,7 @@ describe('rankings', () => {
     }
     const anon = await t.http().get('/leaderboards').query({ scope: 'world', period: 'week' }).expect(200);
     expect(anon.body.me).toBeUndefined();
-    expect(anon.body.periodKey).toMatch(/^\d{4}-W\d{2}$/);
+    expect(anon.body.periodKey).toBe('7d'); // ventana móvil de 7 días
     const none = await t.http().get('/leaderboards').query({ scope: 'world' }).set(bearer(dani)).expect(200);
     expect(none.body.me).toBeNull();
   });

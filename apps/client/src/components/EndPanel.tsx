@@ -10,6 +10,7 @@ import type { RunResult } from '@/api/types';
 import { type RunMode, type RunOptions, submitRun } from '@/game/rankedRun';
 import type { GameResult } from '@/game/types';
 import { outdatedText } from '@/lib/challenge';
+import { PERIOD_EMPTY } from '@/lib/periods';
 import { countryName, flag } from '@/lib/countries';
 import { markDailyClaimed } from '@/lib/daily';
 import { SITE_URL, inviteText, resultText, stageText } from '@/lib/shareText';
@@ -265,7 +266,7 @@ export function EndPanel({
           {phase.res.isNewBest ? (
             <Text style={styles.best}>★ ¡Nuevo récord personal en el ranking!</Text>
           ) : phase.res.newBestPeriods?.includes('week') ? (
-            <Text style={styles.best}>★ ¡Tu mejor puntaje de la semana!</Text>
+            <Text style={styles.best}>★ ¡Tu mejor puntaje {PERIOD_EMPTY.week}!</Text>
           ) : null}
           {phase.res.ranks ? (
             <>

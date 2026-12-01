@@ -96,7 +96,7 @@ export function recordGapText(killed: number, bestBefore: number): string | null
 
 // ---------------------------------------------------------------- amigos
 
-/** Puntaje semanal de alguien del ranking de amigos (GET /leaderboards?scope=friends&period=week). */
+/** Puntaje de los últimos 7 días de alguien del ranking de amigos (GET /leaderboards?scope=friends&period=week). */
 export interface FriendScore {
   userId: string;
   username: string;
@@ -107,8 +107,8 @@ export interface FriendScore {
 const isMine = (e: FriendScore, meId: string | null) => !!e.isMe || (!!meId && e.userId === meId);
 
 /**
- * El amigo más cercano por encima de `ref` (el mayor entre esta partida y mi mejor de la
- * semana), o null. `diff` = cuántos bloques más tiene.
+ * El amigo más cercano por encima de `ref` (el mayor entre esta partida y mi mejor de los
+ * últimos 7 días), o null. `diff` = cuántos bloques más tiene.
  */
 export function friendAhead(entries: readonly FriendScore[], meId: string | null, ref: number): { username: string; diff: number } | null {
   let best: FriendScore | null = null;
@@ -120,11 +120,11 @@ export function friendAhead(entries: readonly FriendScore[], meId: string | null
 }
 
 export const friendAheadText = (f: { username: string; diff: number }) =>
-  f.diff === 1 ? `Estás a 1 bloque de @${f.username} esta semana` : `Estás a ${f.diff} bloques de @${f.username} esta semana`;
+  f.diff === 1 ? `Estás a 1 bloque de @${f.username} en los últimos 7\u00a0días` : `Estás a ${f.diff} bloques de @${f.username} en los últimos 7\u00a0días`;
 
 /**
- * Amigos que vale la pena avisar al superarlos en plena partida: los que todavía no superé esta
- * semana (puntaje ≥ mi mejor de la semana), de menor a mayor.
+ * Amigos que vale la pena avisar al superarlos en plena partida: los que todavía no superé en los
+ * últimos 7 días (puntaje ≥ mi mejor de esos 7 días), de menor a mayor.
  */
 export function friendTargets(entries: readonly FriendScore[], meId: string | null, myWeekBest: number): FriendScore[] {
   return entries.filter((e) => !isMine(e, meId) && e.killed > 0 && e.killed >= myWeekBest).sort((a, b) => a.killed - b.killed);

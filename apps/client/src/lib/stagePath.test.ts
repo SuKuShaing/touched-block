@@ -129,8 +129,8 @@ describe('amigos', () => {
     expect(friendAhead([{ userId: 'me', username: 'yo', killed: 90 }], 'me', 10)).toBeNull();
   });
   it('texto', () => {
-    expect(friendAheadText({ username: 'jose', diff: 3 })).toBe('Estás a 3 bloques de @jose esta semana');
-    expect(friendAheadText({ username: 'jose', diff: 1 })).toBe('Estás a 1 bloque de @jose esta semana');
+    expect(friendAheadText({ username: 'jose', diff: 3 })).toBe('Estás a 3 bloques de @jose en los últimos 7\u00a0días');
+    expect(friendAheadText({ username: 'jose', diff: 1 })).toBe('Estás a 1 bloque de @jose en los últimos 7\u00a0días');
   });
   it('objetivos: los que aún no superé esta semana, de menor a mayor', () => {
     expect(friendTargets(lb, 'me', 45).map((f) => f.username)).toEqual(['jose', 'ana']);

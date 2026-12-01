@@ -686,7 +686,7 @@ Partida **normal** válida **con sesión**, `200`:
 ```
 
 - `isNewBest` indica si es récord histórico.
-- `newBestPeriods` lista los períodos donde mejoró el récord.
+- `newBestPeriods` lista los períodos donde mejoró el récord: `week`/`month`/`year` si ninguna otra partida de los últimos 7/30/365 días (ventanas móviles, ver Rankings) es igual o mejor; `all` si es récord histórico.
 - `ranks` es la posición del **mejor puntaje histórico** del usuario, en el mundo y en su país. `country` es `null` si el usuario no tiene país, y `ranks` es `null` si el usuario aún no tiene récord.
 - `stats`: las estadísticas del usuario **después** de esta partida (`Stats`). Comparándolas con las de antes (`GET /me`) el cliente sabe si subió de insignia o desbloqueó algo.
 
@@ -794,7 +794,7 @@ Las partidas de invitado sin reclamar, y las que nunca se terminaron, se borran 
 
 ### `GET /me/runs?period=week|month|year|all&limit=50` (requiere sesión)
 
-Devuelve el historial de partidas **válidas de modo normal** del período actual, de la más reciente a la más antigua. Las partidas de reto (`duel`, `daily`) no aparecen (D6).
+Devuelve el historial de partidas **válidas de modo normal** de la ventana pedida (últimos 7, 30 o 365 días contados desde ahora, o todo; ver Rankings), de la más reciente a la más antigua. Las partidas de reto (`duel`, `daily`) no aparecen (D6).
 
 - `period`: por defecto `all`.
 - `limit`: entre 1 y 100; por defecto 50.
@@ -804,13 +804,16 @@ Devuelve el historial de partidas **válidas de modo normal** del período actua
 ```json
 {
   "period": "week",
-  "periodKey": "2026-W46",
-  "best": { "runId": "…", "killed": 42, "missed": 3, "achievedAt": "2026-11-09T14:13:54.449Z" },
+  "periodKey": "7d",
+  "from": "2026-11-24T15:30:00.000Z",
+  "best": { "runId": "…", "killed": 42, "missed": 3, "achievedAt": "2026-11-29T14:13:54.449Z" },
   "runs": [
-    { "id": "…", "killed": 42, "missed": 3, "durationMs": 95000, "maxLives": 6, "finishedAt": "2026-11-09T14:13:54.449Z", "isBest": true }
+    { "id": "…", "killed": 42, "missed": 3, "durationMs": 95000, "maxLives": 6, "finishedAt": "2026-11-29T14:13:54.449Z", "isBest": true }
   ]
 }
 ```
+
+- `periodKey` y `from` funcionan igual que en `GET /leaderboards`. `best` es la mejor partida de la ventana (en `all`, el récord histórico).
 
 ---
 
@@ -825,7 +828,9 @@ Devuelve el historial de partidas **válidas de modo normal** del período actua
 | `country` | código ISO-2 | el país del usuario (solo para `scope=country`) |
 | `limit` | 1 a 100 | 50 |
 
-- **Períodos (UTC)**: `week` es la semana ISO actual, de lunes a domingo (`"2026-W46"`); `month` es el mes actual (`"2026-11"`); `year` es el año actual (`"2026"`); `all` es el histórico (`"all"`).
+- **Períodos (ventanas móviles, desde `v0.8.0`)**: `week`, `month` y `year` son los últimos **7, 30 y 365 días** contados desde el momento de la consulta (`now − N × 24 h`, en UTC, a la hora exacta), no la semana, el mes ni el año del calendario; `all` es el histórico. Los nombres se mantienen para no romper los clientes instalados (los APK viejos siguen funcionando, con sus etiquetas "Semana", "Mes", "Año"). Hasta `v0.7.0` eran de calendario (`"2026-W46"`, `"2026-11"`, `"2026"`).
+- `periodKey`: `"7d"`, `"30d"`, `"365d"` o `"all"`. `from`: comienzo de la ventana (ISO, inclusive), o `null` en `all`.
+- En las ventanas, el país de cada fila (y el filtro de `scope=country`) es el país **actual** del jugador.
 - **Orden**: más `killed`; a igualdad, menos `missed`; si sigue el empate, gana quien lo logró antes (`achievedAt`).
 - Cada usuario aparece una vez por período, con su mejor partida.
 - Solo cuentan las partidas de modo `normal` (los retos no entran, D6).
@@ -839,7 +844,8 @@ Devuelve el historial de partidas **válidas de modo normal** del período actua
 {
   "scope": "country",
   "period": "week",
-  "periodKey": "2026-W46",
+  "periodKey": "7d",
+  "from": "2026-11-24T15:30:00.000Z",
   "country": "CL",
   "total": 3,
   "entries": [

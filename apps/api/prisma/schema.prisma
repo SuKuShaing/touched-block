@@ -16,7 +16,10 @@ enum RunStatus {
   rejected
 }
 
+/// `day`: el mejor puntaje de cada día UTC (de ahí salen las ventanas móviles de 7/30/365 días).
+/// `week`/`month`/`year` son de calendario: ya no se leen; se siguen escribiendo para poder volver atrás.
 enum PeriodType {
+  day
   week
   month
   year
@@ -148,6 +151,8 @@ model Run {
   @@index([status, startedAt])
   @@index([startedAt])
   @@index([userId, dailyDate])
+  /// Rankings de ventana móvil: partidas válidas de modo normal terminadas desde una hora dada.
+  @@index([status, mode, finishedAt])
 }
 
 /// Reto diario (fase 4): se crea con la primera partida de esa fecha y fija el campo del día
@@ -256,8 +261,8 @@ model BestScore {
   /// Se guarda la versión de reglas: al subir RULES_VERSION los rankings parten de cero.
   rulesVersion Int
   periodType   PeriodType
-  /// "2026-W45", "2026-11", "2026" o "all" (UTC).
-  periodKey    String     @db.VarChar(8)
+  /// "2026-12-01" (day), "2026-W45", "2026-11", "2026" o "all" (UTC).
+  periodKey    String     @db.VarChar(10)
   /// País del usuario, denormalizado (se actualiza al cambiar de país).
   country      String?    @db.Char(2)
   killed       Int

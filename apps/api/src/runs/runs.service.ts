@@ -16,8 +16,8 @@ import { isWithinDateWindow } from '../common/dates';
 import { ApiError, badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { DailyService, attemptsExhausted, dailyDateInvalid, guestClaimNotAllowed } from '../daily/daily.service';
 import { Prisma, type Run } from '../generated/prisma/client';
-import { BestScoresService } from '../leaderboards/best-scores.service';
-import { type Period, periodKey, periodStart } from '../leaderboards/periods';
+import { BestScoresService, RANKED_RUN } from '../leaderboards/best-scores.service';
+import { type Period, windowKey, windowStart } from '../leaderboards/periods';
 import { PrismaService } from '../prisma/prisma.service';
 import { type RunModeName, StatsService } from '../stats/stats.service';
 import { UsersService } from '../users/users.service';
@@ -337,37 +337,38 @@ export class RunsService {
 
   private async recordBest(userId: string, runId: string, killed: number, missed: number, achievedAt: Date) {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { country: true } });
-    const improved = await this.best.record(userId, runId, { killed, missed, achievedAt }, user?.country ?? null);
-    return {
-      isNewBest: improved.includes('all'),
-      newBestPeriods: improved,
-      ranks: await this.best.ranksOf(userId, 'all'),
-    };
+    const score = { killed, missed, achievedAt };
+    const improved = await this.best.record(userId, runId, score, user?.country ?? null);
+    // semana/mes/año = ventanas móviles de 7/30/365 días (no las filas de calendario de BestScore)
+    const windows = await this.best.improvedWindows(userId, runId, score, new Date());
+    const isNewBest = improved.includes('all');
+    const newBestPeriods: Period[] = [...windows, ...(isNewBest ? (['all'] as const) : [])];
+    return { isNewBest, newBestPeriods, ranks: await this.best.ranksOf(userId) };
   }
 
-  /** Historial de partidas válidas de modo normal del usuario en el período actual (sin retos, D6). */
-  async history(userId: string, period: Period, limit: number) {
-    const now = new Date();
-    const key = periodKey(period, now);
-    const from = periodStart(period, now);
+  /**
+   * Historial de partidas válidas de modo normal del usuario en la ventana móvil `period`
+   * (últimos 7/30/365 días contados desde `now`, o todo; sin retos, D6).
+   */
+  async history(userId: string, period: Period, limit: number, now = new Date()) {
+    const from = windowStart(period, now);
     const [runs, best] = await Promise.all([
       this.prisma.run.findMany({
         where: {
           userId,
-          status: 'valid',
-          mode: 'normal',
-          rulesVersion: RULES_VERSION,
+          ...RANKED_RUN,
           ...(from ? { finishedAt: { gte: from } } : {}),
         },
         orderBy: { finishedAt: 'desc' },
         take: limit,
         select: { id: true, killed: true, missed: true, durationMs: true, finishedAt: true, maxLives: true },
       }),
-      this.best.best(userId, period, key),
+      period === 'all' ? this.best.bestAll(userId) : this.best.windowBest(userId, period, now),
     ]);
     return {
       period,
-      periodKey: key,
+      periodKey: windowKey(period),
+      from: from ? from.toISOString() : null,
       best: best
         ? { runId: best.runId, killed: best.killed, missed: best.missed, achievedAt: best.achievedAt.toISOString() }
         : null,

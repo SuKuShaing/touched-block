@@ -130,7 +130,7 @@ interface EndInfo {
   prevBestTicks: number;
   /** "Te faltaron N bloques para tu récord" (null si fue récord, si no había o si no es normal). */
   recordGap: string | null;
-  /** "Estás a N bloques de @x esta semana" (null sin sesión, sin datos, si nadie está arriba o si no es normal). */
+  /** "Estás a N bloques de @x en los últimos 7 días" (null sin sesión, sin datos, si nadie está arriba o si no es normal). */
   friendGap: string | null;
   /** Insignia nueva y premios desbloqueados por esta partida (null si nada). */
   prize: EndPrize | null;

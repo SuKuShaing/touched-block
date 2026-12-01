@@ -502,6 +502,13 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 - Pedido del usuario: Claude solo orquesta y delega en subagentes (planean y después ejecutan; lo independiente en paralelo; otro subagente verifica), y puede hacer commit, tags y push sin preguntar; despliega cuando se lo piden o el cambio lo amerita. Quedó en `CLAUDE.md` ("Forma de trabajo").
 - Las migraciones de Prisma deben ser no destructivas porque ya hay usuarios reales y la API las aplica sola al arrancar en producción: solo agregar (columnas opcionales o con valor por defecto), renombrar con `RENAME` y nada destructivo sin preguntar ni respaldar antes. Regla en `CLAUDE.md` ("Reglas importantes al tocar código").
 
+### Rankings de 7, 30 y 365 días en vez de semana, mes y año (1 dic 2026; sin desplegar)
+
+- **Motivo**: con períodos de calendario el ranking quedaba vacío cada lunes (semana), cada día 1 (mes) y cada 1 de enero (año). Con pocos jugadores eso se nota y desanima. Ahora `week`, `month` y `year` son **ventanas móviles** de los últimos 7, 30 y 365 días (`now − N × 24 h`, UTC, a la hora exacta), en `GET /leaderboards` y `GET /me/runs`. `newBestPeriods` se calcula igual, por ventana.
+- **Compatibilidad**: los nombres de los períodos no cambian, así que los APK viejos siguen funcionando (con sus etiquetas "Semana", "Mes", "Año", que ahora muestran ventanas). `periodKey` pasa a `"7d"`, `"30d"`, `"365d"` o `"all"` y se agrega `from` (inicio de la ventana o null). Pestañas nuevas del cliente: "7 días", "30 días", "365 días", "Histórico".
+- **Cómo se calcula**: nueva fila `day` en `BestScore` (el mejor de cada día UTC, clave `"AAAA-MM-DD"`, por eso `varchar(10)`). Una ventana junta, en una consulta, las filas `day` de los días completos y las partidas de `Run` del día cortado en que empieza (índice nuevo `Run[status, mode, finishedAt]`): exacta sin recorrer todas las partidas del año.
+- **Sin pérdida y reversible**: no cambia `RULES_VERSION` ni se borra nada. Dos migraciones que solo agregan (enum + `varchar(10)` + índice; y el relleno de las filas `day` con las partidas ya jugadas, aparte porque Postgres no deja usar un valor de enum nuevo en la misma transacción). Las filas de semana, mes y año de calendario se siguen escribiendo aunque ya no se leen, para poder volver a la API anterior sin perder récords.
+
 ---
 
 ## Cómo se trabajó

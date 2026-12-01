@@ -116,7 +116,7 @@ function MyHistory({ period, refreshKey }: { period: Period; refreshKey: number 
   if (!list.length)
     return (
       <Center>
-        <Text style={styles.muted}>No tienes partidas en el ranking {PERIOD_EMPTY[period]}.</Text>
+        <Text style={styles.muted}>No tienes partidas del ranking {PERIOD_EMPTY[period]}.</Text>
       </Center>
     );
   return (
@@ -203,7 +203,7 @@ function MeRow({
   data: MeData | undefined;
   loggedIn: boolean;
   onLogin: () => void;
-  /** "Sin puntaje esta semana.", "Todavía no juegas el reto de hoy." */
+  /** "Sin puntaje en los últimos 7 días.", "Todavía no juegas el reto de hoy." */
   noScoreText: string;
 }) {
   if (!loggedIn) {
