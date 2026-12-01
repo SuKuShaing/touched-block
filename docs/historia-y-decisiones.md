@@ -497,6 +497,11 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 - **Sin SSH**: el script se corrió con tareas temporales del servidor en Dokploy (tipo `dokploy-server`), borradas al terminar. Es la misma vía que el cortafuegos y no exige abrir otro acceso al VPS.
 - APK de release `0.4.0` generado y probado en el emulador; se reparte después de probar en un teléfono su login con Google.
 
+**Forma de trabajo y migraciones no destructivas (1 dic 2026)**
+
+- Pedido del usuario: Claude solo orquesta y delega en subagentes (planean y después ejecutan; lo independiente en paralelo; otro subagente verifica), y puede hacer commit, tags y push sin preguntar; despliega cuando se lo piden o el cambio lo amerita. Quedó en `CLAUDE.md` ("Forma de trabajo").
+- Las migraciones de Prisma deben ser no destructivas porque ya hay usuarios reales y la API las aplica sola al arrancar en producción: solo agregar (columnas opcionales o con valor por defecto), renombrar con `RENAME` y nada destructivo sin preguntar ni respaldar antes. Regla en `CLAUDE.md` ("Reglas importantes al tocar código").
+
 ---
 
 ## Cómo se trabajó

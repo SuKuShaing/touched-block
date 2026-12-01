@@ -14,6 +14,15 @@ La documentación completa está en `docs/` (índice en `docs/README.md`). Es la
 - `docs/arquitectura.md`, `docs/api.md` (contrato de la API), `docs/despliegue.md`, `docs/desarrollo.md`, `docs/pendientes.md`.
 - Al tomar una decisión no obvia, anótala con su motivo en `docs/historia-y-decisiones.md`; al terminar o dejar algo a medias, actualiza `docs/pendientes.md`.
 
+## Forma de trabajo
+
+- Claude solo orquesta: delega todo el trabajo en subagentes.
+- Cada subagente primero planea y después ejecuta.
+- Lo independiente va en paralelo (varios subagentes a la vez); lo dependiente, en secuencia (también con subagentes).
+- La verificación la hace un subagente posterior, distinto, que revisa el trabajo del anterior.
+- Todos los subagentes reportan a Claude (el orquestador), que le resume al usuario.
+- Claude puede hacer commit, tags y push sin preguntar. Despliega (tags `v*.*.*` de la API, push a `main` que dispare el deploy web, APK, etc.) cuando el usuario lo pida o cuando el cambio claramente lo amerite. Ojo: un push a `main` que toque el cliente o el motor **ya despliega la web** (ver "Despliegue"); ese push equivale a desplegar.
+
 ## Estructura (monorepo pnpm)
 
 - `packages/engine` (`@tb/engine`): motor del juego en TypeScript puro y **determinista** (PRNG mulberry32 con semilla, paso fijo de 1/60 s). Lo usan el cliente y la API (que repite cada partida con `replay()` para validar el puntaje). **Todas las reglas y constantes de balance viven en `src/constants.ts`.**
@@ -49,6 +58,7 @@ No hay npm en esta máquina: usar `pnpm`, `pnpm exec` (en vez de npx) y `pnpm dl
 
 - **Las reglas viven solo en el motor.** El cliente dibuja a partir de los eventos (`drainEvents`) y nunca decide reglas; la API valida repitiendo la partida.
 - **No romper los registros de los jugadores.** Ya hay gente jugando y habrá app móvil: los rankings, récords e historiales **no se reinician** salvo un cambio muy grande que lo amerite y que el usuario apruebe expresamente (preguntar antes). Subir `RULES_VERSION` o cambiar las claves locales (`tb_best6`/`tb_hist6`) **reinicia** rankings y récord local: no se hace por ajustes menores (duración de un bloque, textos, interfaz, valores que apenas alteran los puntajes). Antes de tocar reglas, evalúa si el cambio es compatible; si no lo es, propón alternativas (p. ej. temporadas con rankings archivados, o migrar el récord local en vez de cambiar la clave). El reinicio de la v6 fue una excepción aprobada; no autoriza otros. Si de verdad hay reinicio: subir `RULES_VERSION`, cambiar las claves locales (siguiente número) y avisarlo con claridad.
+- **Las migraciones de la base de datos no deben ser destructivas: ya hay usuarios.** La API aplica `prisma migrate deploy` al arrancar, así que cada migración llega sola a producción con el tag. Nada de `DROP` de tablas o columnas con datos; nada de renombrar columnas o tablas como borrar + agregar (Prisma lo genera así: editar el SQL para usar `RENAME` o hacerlo en pasos, *expand/contract*); nada de cambiar tipos con pérdida ni de poner `NOT NULL` sin valor por defecto o relleno previo en tablas con filas. Las columnas nuevas van opcionales o con valor por defecto. Revisar siempre el `migration.sql` generado antes de commitear. Si algo destructivo es inevitable, preguntar antes al usuario y planear el respaldo (backup de `tb-db`) y los pasos en varias versiones. Nunca `prisma migrate reset` ni `prisma db push --accept-data-loss` contra producción; `reset-progress.mjs` tampoco, salvo confirmación expresa del usuario.
 - El motor no puede usar `Math.random`, `Date`, ni funciones de `Math` cuyo resultado pueda variar entre motores JS (sin, cos, pow…): el replay del servidor debe dar exactamente lo mismo que el navegador.
 - El texto del onboarding toma los números de las constantes del motor; no escribirlos a mano.
 - Trampas: internamente `trap` (cualquier trampa) y `red` (trampa roja, texto `#ff2a2a`). Las restas con resultado ≤ 0 también son trampa y se ven normales. Si el color de fondo es rojizo (`REDDISH`), una trampa roja usa la paleta `SAFE`.
