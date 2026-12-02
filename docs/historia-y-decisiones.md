@@ -533,6 +533,7 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 - Con `owner` es de **solo lectura**: sin "Compartir" (la tarjeta lleva el usuario de quien mira, no del dueño) y sin el avance de este dispositivo ("Tu partida más larga"), que no corresponde al perfil mirado; bajo el nombre dice "de @usuario" y la meta va en tercera persona ("Llegó a…"). En el propio perfil público, igual de solo lectura pero en segunda persona ("Tu insignia", "Llegaste…"): compartir ya está en la Colección.
 - Sin insignia, el "?" también se abre: muestra la silueta vacía, "@usuario todavía no tiene insignia" y cómo se gana la primera, como hace la Colección con su estado vacío (un botón que no hace nada confundiría).
 - El toque sostenido sobre la insignia sigue abriendo "Reportar o bloquear" (`playerLongPress`).
+- Lo mismo con cada **logro** de la sección "Logros" (`Pressable`, "Ver logro en grande"): `owner.values` lleva los valores que manda la API (`publicAchievements(...).values`) y la ventana muestra los de ESE jugador, nunca los del dispositivo: material, "Nivel 4 de 7", "Su máximo combo: 137", la barra y "Siguiente: Plata, con una racha de 200 (le faltan 63)" (sin "le faltan" en el reto diario, donde cuenta el mejor día). Bloqueado: "@x todavía no lo consigue" y "El primer material, Papel, se gana con…". Sin imperativos ("Juega 500 partidas") porque habla de otro; en el propio perfil, "Tu…", "te faltan" y "Todavía no lo tienes".
 
 ---
 

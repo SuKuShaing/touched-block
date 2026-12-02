@@ -1,4 +1,6 @@
 import {
+  ACHIEVEMENT_MATERIALS,
+  type AchievementId,
   MILESTONES,
   type Milestone,
   TICKS_PER_SECOND,
@@ -154,6 +156,11 @@ export interface PrizeDetail {
 export interface PrizeOwner {
   username: string;
   isMe: boolean;
+  /**
+   * Valores de sus logros según la API (`publicAchievements(...).values`). Con ellos, un logro
+   * muestra el avance de ESE jugador (nunca el de este dispositivo); sin ellos, ningún avance.
+   */
+  values?: Partial<Record<AchievementId, number | null>> | null;
 }
 
 const NOT_YET = 'Todavía no lo tienes';
@@ -184,12 +191,86 @@ function ownerTierDetail(index: number, owner: PrizeOwner): PrizeDetail {
   };
 }
 
+/** Cómo se gana un material (1–7), sin imperativo, para hablar de otro jugador: "con una racha de 200". */
+function earnedBy(id: AchievementId, level: number): string {
+  const t = achievementById(id).thresholds[level - 1];
+  switch (id) {
+    case 'racha':
+      return `con una racha de ${fmtCount(t)}`;
+    case 'partidas':
+      return `con ${fmtCount(t)} partidas jugadas`;
+    case 'diasReto':
+      return `con ${fmtCount(t)} días seguidos de reto diario`;
+    case 'mejorReto':
+      return level === 1 ? 'al participar en un reto diario' : `con un resultado mejor que el ${t}\u00a0% en un reto diario`;
+  }
+}
+
+/** Lo que lleva el dueño del perfil, en segunda ("Tu máximo combo") o tercera persona ("Su máximo combo"). */
+function ownerProgress(id: AchievementId, value: number | null, me: boolean): string {
+  const v = value ?? 0;
+  const su = me ? 'Tu' : 'Su';
+  switch (id) {
+    case 'racha':
+      return `${su} máximo combo: ${fmtCount(v)}`;
+    case 'partidas':
+      return `Partidas jugadas: ${fmtCount(v)}`;
+    case 'diasReto':
+      return `${su} mejor racha en el reto: ${fmtCount(v)} ${v === 1 ? 'día' : 'días'}`;
+    case 'mejorReto':
+      if (value === null) return me ? 'Aún no participas en un reto diario' : 'Aún no participa en un reto diario';
+      return `${su} mejor resultado: mejor que el ${v}\u00a0%`;
+  }
+}
+
 /**
- * Contenido de la ventana. Con `owner` (perfil público) es de solo lectura: sin compartir y, si es
- * de otro jugador, sin el avance de este dispositivo y en tercera persona.
+ * Logro visto desde un perfil público, con los valores del dueño que manda la API: lo que logró
+ * (material, nivel y su valor) y lo que le falta para el siguiente material. Solo lectura.
+ */
+function ownerAchievementDetail(id: AchievementId, owner: PrizeOwner, values: Partial<Record<AchievementId, number | null>>): PrizeDetail {
+  const me = owner.isMe;
+  const raw = values[id];
+  const value = typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : null;
+  const level = achievementLevel(id, value);
+  const material = achievementMaterial(level);
+  const next = achievementNext(id, value);
+  const v = value ?? 0;
+  const prev = level > 0 ? achievementById(id).thresholds[level - 1] : 0;
+  const ratio = next === null ? 1 : Math.max(0, Math.min(1, (v - prev) / Math.max(1, next - prev)));
+  const total = ACHIEVEMENT_MATERIALS.length;
+  let nextText: string | null = null;
+  if (material) {
+    if (next === null) nextText = me ? '¡Tienes el material más alto!' : '¡Tiene el material más alto!';
+    else {
+      // en el reto diario cuenta el mejor resultado de un día, no se suma: no se dice cuánto falta
+      const left = next - v;
+      const missing = id === 'mejorReto' ? '' : ` (${me ? 'te' : 'le'} ${left === 1 ? 'falta' : 'faltan'}\u00a0${fmtCount(left)})`;
+      nextText = `Siguiente: ${achievementMaterial(level + 1)}, ${earnedBy(id, level + 1)}${missing}`;
+    }
+  }
+  return {
+    kicker: 'Logro',
+    title: achievementById(id).name,
+    material,
+    status: material ? null : me ? NOT_YET : `@${owner.username} todavía no lo consigue`,
+    goal: material ? `Nivel ${level} de ${total}.` : `El primer material, ${achievementMaterial(1)}, se gana ${earnedBy(id, 1)}.`,
+    progress: ownerProgress(id, value, me),
+    ratio,
+    next: nextText,
+    color: material ? MATERIAL_COLOR[material] : null,
+    share: null,
+    whose: me ? 'Tu logro' : `de @${owner.username}`,
+  };
+}
+
+/**
+ * Contenido de la ventana. Con `owner` (perfil público) es de solo lectura: sin compartir y sin el
+ * avance de este dispositivo; si es de otro jugador, en tercera persona. Un logro con
+ * `owner.values` muestra lo que lleva el dueño del perfil (el nivel sale de su valor).
  */
 export function prizeDetail(prize: PrizeRef, stats: CatalogStats, owner?: PrizeOwner | null): PrizeDetail {
   if (prize.kind === 'tier' && owner) return ownerTierDetail(prize.index, owner);
+  if (prize.kind === 'achievement' && owner?.values) return ownerAchievementDetail(prize.id, owner, owner.values);
   if (prize.kind === 'tier') {
     const t = TIERS[prize.index] ?? null;
     const best = stats.bestTicks / TICKS_PER_SECOND;

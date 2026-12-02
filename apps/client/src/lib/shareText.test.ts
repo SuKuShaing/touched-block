@@ -195,6 +195,109 @@ describe('prizeDetail (ventana en grande)', () => {
         share: null,
       });
     });
+
+    describe('logros con los valores del perfil (API)', () => {
+      const values = { racha: 137, partidas: 212, diasReto: 9, mejorReto: null };
+      const anaV = { ...ana, values };
+      const meV = { ...me, values };
+
+      it('conseguido por otro: su material, nivel y avance, y lo que le falta, sin datos de este dispositivo', () => {
+        // estadísticas locales muy distintas: no deben influir
+        const local = { ...stats, bestStreak: 900, runs: 9000 };
+        expect(prizeDetail({ kind: 'achievement', id: 'racha', level: 4 }, local, anaV)).toEqual({
+          kicker: 'Logro',
+          title: 'Máximo combo',
+          whose: 'de @ana',
+          material: 'Bronce',
+          status: null,
+          goal: 'Nivel 4 de 7.',
+          progress: 'Su máximo combo: 137',
+          ratio: 0.37,
+          next: 'Siguiente: Plata, con una racha de 200 (le faltan\u00a063)',
+          color: expect.any(String),
+          share: null,
+        });
+        expect(prizeDetail({ kind: 'achievement', id: 'partidas', level: 3 }, local, anaV)).toMatchObject({
+          material: 'Madera',
+          progress: 'Partidas jugadas: 212',
+          next: 'Siguiente: Bronce, con 500 partidas jugadas (le faltan\u00a0288)',
+        });
+        expect(prizeDetail({ kind: 'achievement', id: 'diasReto', level: 2 }, local, anaV)).toMatchObject({
+          progress: 'Su mejor racha en el reto: 9 días',
+          next: 'Siguiente: Madera, con 14 días seguidos de reto diario (le faltan\u00a05)',
+        });
+      });
+
+      it('reto diario: sin "le faltan" (cuenta el mejor día); con Diamante, que tiene el más alto', () => {
+        const v = { ...ana, values: { mejorReto: 92, racha: 500 } };
+        expect(prizeDetail({ kind: 'achievement', id: 'mejorReto', level: 5 }, stats, v)).toMatchObject({
+          material: 'Plata',
+          progress: 'Su mejor resultado: mejor que el 92\u00a0%',
+          next: 'Siguiente: Oro, con un resultado mejor que el 95\u00a0% en un reto diario',
+        });
+        expect(prizeDetail({ kind: 'achievement', id: 'racha', level: 7 }, stats, v)).toMatchObject({
+          material: 'Diamante',
+          goal: 'Nivel 7 de 7.',
+          ratio: 1,
+          next: '¡Tiene el material más alto!',
+        });
+      });
+
+      it('bloqueado de otro: todavía no lo consigue y cómo se gana el primero', () => {
+        expect(prizeDetail({ kind: 'achievement', id: 'mejorReto', level: 0 }, stats, anaV)).toEqual({
+          kicker: 'Logro',
+          title: 'Mejor resultado en un reto diario',
+          whose: 'de @ana',
+          material: null,
+          status: '@ana todavía no lo consigue',
+          goal: 'El primer material, Papel, se gana al participar en un reto diario.',
+          progress: 'Aún no participa en un reto diario',
+          ratio: 0,
+          next: null,
+          color: null,
+          share: null,
+        });
+        expect(prizeDetail({ kind: 'achievement', id: 'racha', level: 0 }, stats, { ...ana, values: { racha: 7 } })).toMatchObject({
+          status: '@ana todavía no lo consigue',
+          goal: 'El primer material, Papel, se gana con una racha de 10.',
+          progress: 'Su máximo combo: 7',
+          ratio: 0.7,
+          next: null,
+        });
+      });
+
+      it('"le falta" en singular cuando falta 1', () => {
+        expect(prizeDetail({ kind: 'achievement', id: 'racha', level: 4 }, stats, { ...ana, values: { racha: 199 } }).next).toBe(
+          'Siguiente: Plata, con una racha de 200 (le falta\u00a01)',
+        );
+      });
+
+      it('un valor ausente o inválido cuenta como 0', () => {
+        expect(prizeDetail({ kind: 'achievement', id: 'partidas', level: 0 }, stats, { ...ana, values: { partidas: Number.NaN } })).toMatchObject({
+          material: null,
+          progress: 'Partidas jugadas: 0',
+          goal: 'El primer material, Papel, se gana con 10 partidas jugadas.',
+        });
+      });
+
+      it('el propio: segunda persona y solo lectura', () => {
+        expect(prizeDetail({ kind: 'achievement', id: 'racha', level: 4 }, stats, meV)).toMatchObject({
+          whose: 'Tu logro',
+          material: 'Bronce',
+          progress: 'Tu máximo combo: 137',
+          next: 'Siguiente: Plata, con una racha de 200 (te faltan\u00a063)',
+          share: null,
+        });
+        expect(prizeDetail({ kind: 'achievement', id: 'mejorReto', level: 0 }, stats, meV)).toMatchObject({
+          status: 'Todavía no lo tienes',
+          progress: 'Aún no participas en un reto diario',
+          share: null,
+        });
+        expect(prizeDetail({ kind: 'achievement', id: 'racha', level: 7 }, stats, { ...me, values: { racha: 600 } }).next).toBe(
+          '¡Tienes el material más alto!',
+        );
+      });
+    });
   });
 });
 

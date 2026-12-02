@@ -48,4 +48,13 @@ describe('publicAchievements', () => {
     expect(by.diasReto).toBe('3 días seguidos');
     expect(publicAchievements({ partidas: 10 })!.list[0].detail).toBe('10 partidas');
   });
+
+  it('devuelve los valores saneados para verlos en grande', () => {
+    expect(publicAchievements({ racha: 137.8, partidas: -3, diasReto: 'x', mejorReto: 0 })!.values).toEqual({
+      racha: 137,
+      partidas: null,
+      diasReto: null,
+      mejorReto: 0,
+    });
+  });
 });

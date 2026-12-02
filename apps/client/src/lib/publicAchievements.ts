@@ -17,6 +17,8 @@ export interface PublicAchievements {
   list: PublicAchievement[];
   /** Cuántos tienen al menos Papel. */
   unlocked: number;
+  /** Valor de cada logro ya saneado (null = falta o no es un número), para verlo en grande (`PrizeModal`). */
+  values: Record<AchievementId, number | null>;
 }
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
@@ -42,9 +44,11 @@ function detailOf(id: AchievementId, v: number): string {
  */
 export function publicAchievements(raw: unknown): PublicAchievements | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const values = raw as Partial<Record<string, unknown>>;
+  const input = raw as Partial<Record<string, unknown>>;
+  const values = {} as Record<AchievementId, number | null>;
   const list = ACHIEVEMENTS.map((a, order) => {
-    const v = num(values[a.id]);
+    const v = num(input[a.id]);
+    values[a.id] = v;
     const level = achievementLevel(a.id, v);
     const item: PublicAchievement = {
       id: a.id,
@@ -57,5 +61,5 @@ export function publicAchievements(raw: unknown): PublicAchievements | null {
   })
     .sort((x, y) => y.item.level - x.item.level || x.order - y.order)
     .map((x) => x.item);
-  return { list, unlocked: list.filter((a) => a.level > 0).length };
+  return { list, unlocked: list.filter((a) => a.level > 0).length, values };
 }

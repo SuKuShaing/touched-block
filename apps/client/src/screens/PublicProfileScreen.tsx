@@ -17,7 +17,7 @@ import { EMPTY_CATALOG_STATS, fmtCount } from '@/cosmetics/catalog';
 import { MATERIAL_COLOR, tierColor, tierStepOf } from '@/cosmetics/tiers';
 import { countryName, flag } from '@/lib/countries';
 import { MODERATION_SOON, moderationUnavailable } from '@/lib/moderation';
-import { type PublicAchievement, publicAchievements } from '@/lib/publicAchievements';
+import { type PublicAchievement, type PublicAchievements, publicAchievements } from '@/lib/publicAchievements';
 import { C } from '@/theme';
 
 /** Lado de la insignia grande de la cabecera. */
@@ -124,14 +124,16 @@ function Pips({ level, color }: { level: number; color: string }) {
   );
 }
 
-function AchievementTile({ a }: { a: PublicAchievement }) {
+/** Tarjeta de un logro; al tocarla se ve en grande (como en la Colección), con los datos de este jugador. */
+function AchievementTile({ a, onOpen }: { a: PublicAchievement; onOpen(prize: PrizeRef): void }) {
   const got = a.level > 0;
   const color = a.material ? MATERIAL_COLOR[a.material] : C.panelBorder;
   return (
-    <View
-      accessible
-      accessibilityLabel={`${a.name}: ${got ? `${a.material}, ${a.detail}` : 'aún sin conseguir'}`}
-      style={[styles.tile, got ? { borderColor: color + '55' } : styles.tileOff]}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${a.name}: ${got ? `${a.material}, ${a.detail}` : 'aún sin conseguir'}. Ver logro en grande`}
+      onPress={() => onOpen({ kind: 'achievement', id: a.id, level: a.level })}
+      style={({ pressed }) => [styles.tile, got ? { borderColor: color + '55' } : styles.tileOff, pressed && styles.badgePressed]}
     >
       <View style={!got && styles.dim}>
         <AchievementIcon id={a.id} level={a.level} size={ACH_PX} />
@@ -150,13 +152,12 @@ function AchievementTile({ a }: { a: PublicAchievement }) {
       ) : (
         <Text style={[styles.tileDetail, styles.dimText]}>{a.detail}</Text>
       )}
-    </View>
+    </Pressable>
   );
 }
 
 /** Logros del jugador. Sin el campo en la API (versión anterior) no se muestra. */
-function Achievements({ raw, isMe }: { raw: PublicProfile['achievements']; isMe: boolean }) {
-  const data = publicAchievements(raw);
+function Achievements({ data, isMe, onOpen }: { data: PublicAchievements | null; isMe: boolean; onOpen(prize: PrizeRef): void }) {
   if (!data) return null;
   const total = data.list.length;
   return (
@@ -172,7 +173,7 @@ function Achievements({ raw, isMe }: { raw: PublicProfile['achievements']; isMe:
       {data.unlocked === 0 ? <Text style={styles.muted}>{isMe ? 'Todavía no consigues ningún logro.' : 'Todavía no consigue ningún logro.'}</Text> : null}
       <View style={styles.grid}>
         {data.list.map((a) => (
-          <AchievementTile key={a.id} a={a} />
+          <AchievementTile key={a.id} a={a} onOpen={onOpen} />
         ))}
       </View>
     </View>
@@ -181,7 +182,7 @@ function Achievements({ raw, isMe }: { raw: PublicProfile['achievements']; isMe:
 
 /**
  * Perfil público `/u/[username]`: insignia en grande con el usuario y su país, récord, seguidores,
- * botón para seguir y sus logros. Pasando el mouse por la cabecera (botón "⋯") o con un toque
+ * botón para seguir y sus logros (tocar uno lo muestra en grande). Pasando el mouse por la cabecera (botón "⋯") o con un toque
  * sostenido: reportar o bloquear (PlayerMenu).
  */
 export function PublicProfileScreen() {
@@ -194,7 +195,7 @@ export function PublicProfileScreen() {
   const invalidate = useInvalidate();
   const [busy, setBusy] = useState(false);
   const menu = usePlayerMenu();
-  // insignia que se está viendo en grande (null = ventana cerrada)
+  // insignia o logro que se está viendo en grande (null = ventana cerrada)
   const [shown, setShown] = useState<PrizeRef | null>(null);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -240,6 +241,7 @@ export function PublicProfileScreen() {
     );
   else {
     const p = q.data;
+    const achievements = publicAchievements(p.achievements);
     body = (
       <>
         {/* caja del ancho de las tarjetas: así el "⋯" del menú queda dentro de la cabecera también en pantallas anchas */}
@@ -285,10 +287,16 @@ export function PublicProfileScreen() {
           </View>
         </View>
 
-        <Achievements raw={p.achievements} isMe={!!p.isMe} />
+        <Achievements data={achievements} isMe={!!p.isMe} onOpen={setShown} />
 
-        {/* la ventana de la Colección, de solo lectura: sin compartir ni las estadísticas de este dispositivo */}
-        <PrizeModal prize={shown} stats={EMPTY_CATALOG_STATS} owner={{ username: p.username, isMe: !!p.isMe }} onClose={() => setShown(null)} />
+        {/* la ventana de la Colección, de solo lectura: sin compartir ni las estadísticas de este dispositivo;
+            los logros muestran los valores de este jugador que manda la API */}
+        <PrizeModal
+          prize={shown}
+          stats={EMPTY_CATALOG_STATS}
+          owner={{ username: p.username, isMe: !!p.isMe, values: achievements?.values ?? null }}
+          onClose={() => setShown(null)}
+        />
       </>
     );
   }
@@ -317,7 +325,7 @@ const styles = StyleSheet.create({
   top: { height: 52, justifyContent: 'center', paddingHorizontal: 10 },
   backBtn: { alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 8, borderRadius: 10 },
   pressed: { opacity: 0.6 },
-  // como la insignia de la Colección al tocarla
+  // como la insignia de la Colección al tocarla (también los logros)
   badgePressed: { opacity: 0.7 },
   backT: { color: C.accent, fontSize: 17, fontWeight: '600' },
   content: { alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingTop: 4 },
