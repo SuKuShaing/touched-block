@@ -527,6 +527,13 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 - **Despliegue (1 dic 2026, 23:30 UTC)**: primero respaldo manual de la base, después solo el tag `v0.8.0` (sin empujar `main`, para que la web no saliera antes que la API) y, comprobada la API, `git push origin main`. Orden elegido porque la web nueva con la API vieja mostraría semana/mes/año de calendario bajo las etiquetas "7/30/365 días".
 - El motor exporta `blockCount` (trampa y toques de un bloque, la misma función que usa `spawn`) y `HEART_COLOR`. Refactor puro: no cambian las reglas ni el replay.
 
+### Insignia en grande en el perfil público (1 dic 2026)
+
+- Tocar la insignia de la cabecera de `/u/[username]` abre la **misma ventana** de la Colección (`PrizeModal`), con la prop nueva `owner` ({username, isMe}). Sin `owner` la Colección queda igual.
+- Con `owner` es de **solo lectura**: sin "Compartir" (la tarjeta lleva el usuario de quien mira, no del dueño) y sin el avance de este dispositivo ("Tu partida más larga"), que no corresponde al perfil mirado; bajo el nombre dice "de @usuario" y la meta va en tercera persona ("Llegó a…"). En el propio perfil público, igual de solo lectura pero en segunda persona ("Tu insignia", "Llegaste…"): compartir ya está en la Colección.
+- Sin insignia, el "?" también se abre: muestra la silueta vacía, "@usuario todavía no tiene insignia" y cómo se gana la primera, como hace la Colección con su estado vacío (un botón que no hace nada confundiría).
+- El toque sostenido sobre la insignia sigue abriendo "Reportar o bloquear" (`playerLongPress`).
+
 ---
 
 ## Cómo se trabajó

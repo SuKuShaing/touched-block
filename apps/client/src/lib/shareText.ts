@@ -59,7 +59,7 @@ const ITEM_WORDS: Record<CosmeticType, { phrase: string; label: string }> = {
 };
 
 /** "Llegar a las sumas y restas" (motor) → la meta ya cumplida: "Llegué…" o "Llegaste…". */
-const reached = (goal: string, verb: 'Llegué' | 'Llegaste') => goal.replace(/^Llegar\b/, verb);
+const reached = (goal: string, verb: 'Llegué' | 'Llegaste' | 'Llegó') => goal.replace(/^Llegar\b/, verb);
 
 export interface PrizeCardTexts {
   /** Rótulo chico ("Insignia", "Logro", "Paleta"). */
@@ -141,13 +141,55 @@ export interface PrizeDetail {
   next: string | null;
   /** Color del premio (borde, barra y material); null en el estado vacío. */
   color: string | null;
-  /** null = no se puede compartir (todavía no lo tiene). */
+  /** null = no se puede compartir (todavía no lo tiene, o es de otro jugador). */
   share: PrizeShareItem | null;
+  /** De quién es, si se mira desde un perfil público ("de @ana", "Tu insignia"); null en la Colección. */
+  whose: string | null;
+}
+
+/**
+ * Dueño del premio cuando se mira desde un perfil público: la ventana es de solo lectura (sin
+ * compartir ni el avance de este dispositivo) y, si no es el propio, habla del otro jugador.
+ */
+export interface PrizeOwner {
+  username: string;
+  isMe: boolean;
 }
 
 const NOT_YET = 'Todavía no lo tienes';
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
-export function prizeDetail(prize: PrizeRef, stats: CatalogStats): PrizeDetail {
+/** Insignia vista desde un perfil público (sin estadísticas: solo la insignia que muestra la API). */
+function ownerTierDetail(index: number, owner: PrizeOwner): PrizeDetail {
+  const t = TIERS[index] ?? null;
+  const first = TIERS[0];
+  const base = { kicker: 'Insignia' as const, material: null, progress: null, ratio: null, next: null, share: null };
+  if (owner.isMe) {
+    return {
+      ...base,
+      title: t ? t.name : 'Sin insignia',
+      status: t ? null : NOT_YET,
+      goal: t ? `${reached(t.goal, 'Llegaste')}.` : `${tierGoal(first)} para ganar ${first.name}.`,
+      color: t ? tierColor(t) : null,
+      whose: 'Tu insignia',
+    };
+  }
+  return {
+    ...base,
+    title: t ? t.name : 'Sin insignia',
+    status: t ? null : `@${owner.username} todavía no tiene insignia`,
+    goal: t ? `${reached(t.goal, 'Llegó')}.` : `La primera, ${first.name}, se gana al ${lowerFirst(first.goal)}.`,
+    color: t ? tierColor(t) : null,
+    whose: `de @${owner.username}`,
+  };
+}
+
+/**
+ * Contenido de la ventana. Con `owner` (perfil público) es de solo lectura: sin compartir y, si es
+ * de otro jugador, sin el avance de este dispositivo y en tercera persona.
+ */
+export function prizeDetail(prize: PrizeRef, stats: CatalogStats, owner?: PrizeOwner | null): PrizeDetail {
+  if (prize.kind === 'tier' && owner) return ownerTierDetail(prize.index, owner);
   if (prize.kind === 'tier') {
     const t = TIERS[prize.index] ?? null;
     const best = stats.bestTicks / TICKS_PER_SECOND;
@@ -162,6 +204,7 @@ export function prizeDetail(prize: PrizeRef, stats: CatalogStats): PrizeDetail {
       next: null,
       color: t ? tierColor(t) : null,
       share: t ? { kind: 'tier', index: t.index } : null,
+      whose: null,
     };
   }
   const { id, level } = prize;
@@ -183,16 +226,19 @@ export function prizeDetail(prize: PrizeRef, stats: CatalogStats): PrizeDetail {
   if (material) {
     nextText = next === null ? '¡Tienes el material más alto!' : `Siguiente: ${achievementMaterial(have + 1)} · ${achievementGoal(id, have + 1)}`;
   }
+  const other = owner && !owner.isMe;
   return {
     kicker: 'Logro',
     title: achievementById(id).name,
     material,
-    status: material ? null : NOT_YET,
+    status: material ? null : other ? `@${owner.username} todavía no lo tiene` : NOT_YET,
     goal: `${achievementGoal(id, material ? level : 1)}.`,
-    progress,
-    ratio,
-    next: nextText,
+    // el avance y el siguiente material son los de este dispositivo: no se muestran en el de otro
+    progress: other ? null : progress,
+    ratio: other ? null : ratio,
+    next: other ? null : nextText,
     color: material ? MATERIAL_COLOR[material] : null,
-    share: material ? { kind: 'achievement', id, level } : null,
+    share: material && !owner ? { kind: 'achievement', id, level } : null,
+    whose: owner ? (owner.isMe ? 'Tu logro' : `de @${owner.username}`) : null,
   };
 }

@@ -9,10 +9,11 @@ import { useInvalidate, useProfile, useViewer } from '@/api/hooks';
 import type { PublicProfile } from '@/api/types';
 import { AchievementIcon } from '@/components/AchievementIcon';
 import { SmallButton } from '@/components/form';
-import { PlayerHoverArea, usePlayerMenu } from '@/components/PlayerMenu';
+import { type PlayerMenu, PlayerHoverArea, playerLongPress, usePlayerMenu } from '@/components/PlayerMenu';
+import { PrizeModal, type PrizeRef } from '@/components/PrizeModal';
 import { TierBadge } from '@/components/TierBadge';
 import { toast } from '@/components/Toast';
-import { fmtCount } from '@/cosmetics/catalog';
+import { EMPTY_CATALOG_STATS, fmtCount } from '@/cosmetics/catalog';
 import { MATERIAL_COLOR, tierColor, tierStepOf } from '@/cosmetics/tiers';
 import { countryName, flag } from '@/lib/countries';
 import { MODERATION_SOON, moderationUnavailable } from '@/lib/moderation';
@@ -70,18 +71,33 @@ function FitName({ username }: { username: string }) {
   );
 }
 
-/** Cabecera: insignia en grande a la izquierda; a la derecha el usuario, su insignia y su país. */
-function Header({ p }: { p: PublicProfile }) {
+/**
+ * Cabecera: insignia en grande a la izquierda; a la derecha el usuario, su insignia y su país.
+ * Tocar la insignia (o el "?" si no tiene) la abre en grande con la ventana de la Colección, de
+ * solo lectura. El toque sostenido sobre ella sigue abriendo "Reportar o bloquear".
+ */
+function Header({ p, menu, onOpen }: { p: PublicProfile; menu: PlayerMenu; onOpen(prize: PrizeRef): void }) {
   const step = tierStepOf(p.tier);
+  const label = step
+    ? `Insignia ${step.name} de @${p.username}. Ver insignia en grande`
+    : `${p.isMe ? 'Aún no tienes insignia' : `@${p.username} aún no tiene insignia`}. Ver insignia en grande`;
   return (
     <View style={styles.headRow}>
-      {step ? (
-        <TierBadge tier={step} size={BADGE} />
-      ) : (
-        <View style={styles.noBadge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Text style={styles.noBadgeT}>?</Text>
-        </View>
-      )}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        {...playerLongPress(menu, p.isMe ? null : p)}
+        onPress={() => onOpen({ kind: 'tier', index: step ? step.index : -1 })}
+        style={({ pressed }) => [pressed && styles.badgePressed]}
+      >
+        {step ? (
+          <TierBadge tier={step} size={BADGE} />
+        ) : (
+          <View style={styles.noBadge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Text style={styles.noBadgeT}>?</Text>
+          </View>
+        )}
+      </Pressable>
       <View style={styles.info}>
         <FitName username={p.username} />
         <Text style={[styles.tierT, step ? { color: tierColor(step) } : styles.dimText]} numberOfLines={1}>
@@ -178,6 +194,8 @@ export function PublicProfileScreen() {
   const invalidate = useInvalidate();
   const [busy, setBusy] = useState(false);
   const menu = usePlayerMenu();
+  // insignia que se está viendo en grande (null = ventana cerrada)
+  const [shown, setShown] = useState<PrizeRef | null>(null);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -227,7 +245,7 @@ export function PublicProfileScreen() {
         {/* caja del ancho de las tarjetas: así el "⋯" del menú queda dentro de la cabecera también en pantallas anchas */}
         <View style={styles.headBox}>
           <PlayerHoverArea menu={menu} user={p.isMe ? null : p} style={styles.head} moreStyle={styles.more} a11yLabel={`Perfil de @${p.username}`}>
-            <Header p={p} />
+            <Header p={p} menu={menu} onOpen={setShown} />
           </PlayerHoverArea>
         </View>
 
@@ -268,6 +286,9 @@ export function PublicProfileScreen() {
         </View>
 
         <Achievements raw={p.achievements} isMe={!!p.isMe} />
+
+        {/* la ventana de la Colección, de solo lectura: sin compartir ni las estadísticas de este dispositivo */}
+        <PrizeModal prize={shown} stats={EMPTY_CATALOG_STATS} owner={{ username: p.username, isMe: !!p.isMe }} onClose={() => setShown(null)} />
       </>
     );
   }
@@ -296,6 +317,8 @@ const styles = StyleSheet.create({
   top: { height: 52, justifyContent: 'center', paddingHorizontal: 10 },
   backBtn: { alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 8, borderRadius: 10 },
   pressed: { opacity: 0.6 },
+  // como la insignia de la Colección al tocarla
+  badgePressed: { opacity: 0.7 },
   backT: { color: C.accent, fontSize: 17, fontWeight: '600' },
   content: { alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingTop: 4 },
   pad: { marginTop: 40 },

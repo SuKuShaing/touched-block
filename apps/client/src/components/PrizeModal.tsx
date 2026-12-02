@@ -4,7 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 import { type AchievementId, TIERS } from '@tb/engine';
 import { useViewer } from '@/api/hooks';
 import type { CatalogStats } from '@/cosmetics/catalog';
-import { SITE_URL, prizeDetail, prizeShareText } from '@/lib/shareText';
+import { type PrizeOwner, SITE_URL, prizeDetail, prizeShareText } from '@/lib/shareText';
 import { share } from '@/platform/share';
 import type { PrizeShareCard, PrizeShareItem } from '@/platform/share.types';
 import { C } from '@/theme';
@@ -94,8 +94,8 @@ function Art({ prize }: { prize: PrizeRef }) {
   return tier ? <TierBadge tier={tier} size={ART_PX} /> : <View style={styles.empty} />;
 }
 
-function Window({ prize, stats, onClose }: { prize: PrizeRef; stats: CatalogStats; onClose(): void }) {
-  const d = prizeDetail(prize, stats);
+function Window({ prize, stats, owner, onClose }: { prize: PrizeRef; stats: CatalogStats; owner?: PrizeOwner | null; onClose(): void }) {
+  const d = prizeDetail(prize, stats, owner);
   const { share: onShare, notice } = usePrizeShare(d.share);
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
@@ -109,6 +109,7 @@ function Window({ prize, stats, onClose }: { prize: PrizeRef; stats: CatalogStat
           <Text style={styles.title} accessibilityRole="header">
             {d.title}
           </Text>
+          {d.whose ? <Text style={styles.whose}>{d.whose}</Text> : null}
           {d.material ? <Text style={[styles.material, { color: d.color ?? C.text }]}>{d.material}</Text> : null}
           {d.status ? <Text style={styles.status}>{d.status}</Text> : null}
           <Text style={styles.goal}>{d.goal}</Text>
@@ -154,9 +155,21 @@ function Window({ prize, stats, onClose }: { prize: PrizeRef; stats: CatalogStat
  * Ventana de una insignia o un logro en grande, con compartir (`prize` null = cerrada). Es una
  * consulta, no una celebración: sin confeti ni rayos. Se cierra con "Cerrar", tocando fuera o con
  * "atrás" en Android. Sin el premio todavía, la silueta y "Todavía no lo tienes", sin compartir.
+ * Con `owner` (perfil público) es de solo lectura: sin compartir ni el avance de este dispositivo,
+ * con "de @usuario" bajo el nombre y, si es de otro jugador, en tercera persona.
  */
-export function PrizeModal({ prize, stats, onClose }: { prize: PrizeRef | null; stats: CatalogStats; onClose(): void }) {
-  return prize ? <Window prize={prize} stats={stats} onClose={onClose} /> : null;
+export function PrizeModal({
+  prize,
+  stats,
+  owner,
+  onClose,
+}: {
+  prize: PrizeRef | null;
+  stats: CatalogStats;
+  owner?: PrizeOwner | null;
+  onClose(): void;
+}) {
+  return prize ? <Window prize={prize} stats={stats} owner={owner} onClose={onClose} /> : null;
 }
 
 const styles = StyleSheet.create({
@@ -178,6 +191,7 @@ const styles = StyleSheet.create({
   art: { height: ART_PX + 12, alignItems: 'center', justifyContent: 'center' },
   empty: { width: ART_PX, height: ART_PX, borderRadius: ART_PX / 2, borderWidth: 2, borderColor: C.panelBorder, borderStyle: 'dashed', backgroundColor: C.bg },
   title: { color: C.text, fontSize: 24, lineHeight: 30, fontWeight: '900', textAlign: 'center' },
+  whose: { color: C.text, opacity: 0.7, fontSize: 15, lineHeight: 20, fontWeight: '700', textAlign: 'center', marginTop: -4 },
   material: { fontSize: 18, lineHeight: 24, fontWeight: '800', textAlign: 'center', marginTop: -4 },
   status: { color: C.text, fontSize: 16, lineHeight: 22, fontWeight: '800', textAlign: 'center' },
   goal: { color: C.text, opacity: 0.88, fontSize: 15, lineHeight: 21, textAlign: 'center' },

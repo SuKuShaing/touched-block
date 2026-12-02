@@ -135,6 +135,67 @@ describe('prizeDetail (ventana en grande)', () => {
       share: null,
     });
   });
+
+  it('en la Colección no lleva dueño', () => {
+    expect(prizeDetail({ kind: 'tier', index: 3 }, stats).whose).toBeNull();
+  });
+
+  describe('desde un perfil público (solo lectura)', () => {
+    const ana = { username: 'ana', isMe: false };
+    const me = { username: 'yo', isMe: true };
+
+    it('insignia de otro jugador: en tercera persona, sin compartir ni avance', () => {
+      expect(prizeDetail({ kind: 'tier', index: 3 }, stats, ana)).toEqual({
+        kicker: 'Insignia',
+        title: 'Bronce',
+        whose: 'de @ana',
+        material: null,
+        status: null,
+        goal: 'Llegó a las sumas y restas.',
+        progress: null,
+        ratio: null,
+        next: null,
+        color: expect.any(String),
+        share: null,
+      });
+    });
+
+    it('otro jugador sin insignia', () => {
+      expect(prizeDetail({ kind: 'tier', index: -1 }, EMPTY_CATALOG_STATS, ana)).toMatchObject({
+        title: 'Sin insignia',
+        whose: 'de @ana',
+        status: '@ana todavía no tiene insignia',
+        goal: 'La primera, Papel, se gana al llegar al 4.',
+        color: null,
+        share: null,
+      });
+    });
+
+    it('la propia: en segunda persona, igual sin compartir', () => {
+      expect(prizeDetail({ kind: 'tier', index: 6 }, EMPTY_CATALOG_STATS, me)).toMatchObject({
+        title: 'Diamante',
+        whose: 'Tu insignia',
+        goal: expect.stringMatching(/^Llegaste /),
+        progress: null,
+        share: null,
+      });
+      expect(prizeDetail({ kind: 'tier', index: -1 }, EMPTY_CATALOG_STATS, me)).toMatchObject({
+        status: 'Todavía no lo tienes',
+        goal: 'Llega al 4 para ganar Papel.',
+      });
+    });
+
+    it('logro de otro jugador: sin el avance de este dispositivo ni compartir', () => {
+      expect(prizeDetail({ kind: 'achievement', id: 'racha', level: 2 }, stats, ana)).toMatchObject({
+        material: 'Cartón',
+        whose: 'de @ana',
+        progress: null,
+        ratio: null,
+        next: null,
+        share: null,
+      });
+    });
+  });
 });
 
 describe('resultText', () => {
