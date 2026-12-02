@@ -6,8 +6,12 @@ Estado al **1 dic 2026**.
 
 **Desplegado el 1 dic 2026** (23:35 UTC): API `v0.8.0` (`d7191e7`; las 2 migraciones se aplicaron sin error y el relleno creó las filas `day`) y después la web desde `main` (`d7191e7`). Antes se corrió a mano el respaldo `touched-block-respaldo` (`/var/backups/touched-block/touched_block-20261201-233052.dump`, `OK`, 16 tablas con datos). Qué cambia y por qué: `historia-y-decisiones.md` (entradas del 1 dic); contratos en `api.md`.
 
+**APK 0.5.0** (`versionCode` 7, 1 dic 2026): `entregas/touched-block-0.5.0.apk` (ignorado por git), compilado desde `d7191e7` con `https://api.touchedblock.app` y el Client ID web de producción, firma de release (SHA-1 `B5:7F:…:58:0A`, la misma de la 0.4.0). En el emulador se instaló encima de la 0.4.0 (`adb install -r`, sin desinstalar) y, como invitado y sin jugar partidas, se comprobó: inicio sin "MODO PRUEBA" y con el reto del servidor, Rankings con las pestañas 7/30/365 días con datos de producción, perfil público con sus logros y el tutorial que reacciona a los toques.
+
 **Falta:**
 
+- **Probar el APK 0.5.0 en el celular del usuario**, incluido el login con Google (no se puede probar en el emulador). Después repartirlo; reemplaza al 0.4.0, que no llegó a repartirse.
+- **Tutorial: textos dobles** (detalle menor): si se toca justo cuando la animación automática dispara su efecto, se ven dos textos a la vez (por ejemplo dos «−30 s»).
 - **Probar el tutorial en Android** (emulador y teléfono): sonido y vibración de la práctica, y que deslizar entre pantallas no cuente como toque.
 - **Ranking de 365 días**: medir su tiempo de respuesta y, si crece mucho la cantidad de jugadores, cachearlo o precalcularlo (hoy junta hasta 365 filas `day` por jugador en cada consulta).
 
@@ -17,7 +21,7 @@ Estado al **1 dic 2026**.
 
 **Falta:**
 
-- **Probar el login con Google en el APK de release 0.4.0** en un teléfono (`entregas/touched-block-0.4.0.apk`; en el emulador ya abre, sin "MODO PRUEBA" y con el reto del servidor). Luego repartirlo y avisar a quienes tengan el 0.3.1 de que deben actualizar (el 0.3.1 ya no entra al ranking) y de que sus registros parten de cero.
+- ~~Probar el login con Google en el APK de release 0.4.0~~: lo reemplaza el **0.5.0** (ver la sección del 1 dic). Al repartir el 0.5.0, avisar a quienes tengan el 0.3.1 de que deben actualizar (el 0.3.1 ya no entra al ranking) y de que sus registros parten de cero.
 - **Aviso de BlurView en el teléfono**: logcat muestra `dimezisBlurViewSdk31Plus ... blurTarget not configured`, desde `TabBarBlur.tsx` (código sin cambios en esta entrega). En algunas pantallas el desenfoque del menú puede quedar sin efecto. Revisar si se ve mal.
 - Flujos con cuenta (misión de seguir, celebraciones desde la cuenta) comprobarlos ya en producción con una cuenta real.
 
