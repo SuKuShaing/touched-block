@@ -535,6 +535,14 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 - El toque sostenido sobre la insignia sigue abriendo "Reportar o bloquear" (`playerLongPress`).
 - Lo mismo con cada **logro** de la sección "Logros" (`Pressable`, "Ver logro en grande"): `owner.values` lleva los valores que manda la API (`publicAchievements(...).values`) y la ventana muestra los de ESE jugador, nunca los del dispositivo: material, "Nivel 4 de 7", "Su máximo combo: 137", la barra y "Siguiente: Plata, con una racha de 200 (le faltan 63)" (sin "le faltan" en el reto diario, donde cuenta el mejor día). Bloqueado: "@x todavía no lo consigue" y "El primer material, Papel, se gana con…". Sin imperativos ("Juega 500 partidas") porque habla de otro; en el propio perfil, "Tu…", "te faltan" y "Todavía no lo tienes".
 
+### Pantalla de arranque propia en la app (3 dic 2026)
+
+- **Síntoma**: en un celular antiguo, al abrir la app salía la imagen de plantilla de Expo.
+- **Causa**: `app.json` no configuraba ninguna pantalla de arranque, así que el proyecto generado por `expo prebuild` conservaba la de la plantilla. Se ve en Android 11 o anterior; desde Android 12 el sistema mostraba el ícono de la app.
+- **Solución**: plugin `expo-splash-screen` con fondo `#12121a` (el de la app, para que no haya un salto de color al entrar) y `assets/icono/splash.png`. No hay código nuevo: expo-router la oculta al montar la navegación, sin esperar a la red, y también si hay un error al arrancar. La web no cambia.
+- **Por qué un bloque**: el ícono de la app es un fondo azul completo que recorta el teléfono; sobre el fondo oscuro se vería como un cuadrado con puntas. Se usa el mismo dibujo con las esquinas redondeadas del bloque de `favicon.svg`, que es lo que se toca en el juego. Mide 140 dp para caber entero en el círculo de 192 dp con que Android recorta la imagen.
+- **Barra de estado**: no se configuró nada más. Ni el tema de la pantalla de arranque ni `AppTheme` activan `windowLightStatusBar`, así que según los temas de Android los íconos salen blancos también con el teléfono en modo claro (comprobado en el emulador, Android 16; un fabricante puede cambiarlo). La opción `style` de `expo-status-bar` solo toca `AppTheme` y escribiría el mismo valor.
+
 ---
 
 ## Cómo se trabajó

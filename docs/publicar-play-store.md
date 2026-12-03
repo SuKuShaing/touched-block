@@ -25,7 +25,7 @@ Los requisitos de Google cambian: antes de cada fase, revisar el enlace oficial.
 
 ## 2. Clave de firma
 
-- [x] **Claude** · El release se firma con la clave propia, no con la debug (firma del APK 0.5.1 comprobada; `despliegue.md`, sección 5).
+- [x] **Claude** · El release se firma con la clave propia, no con la debug (firma del APK 0.5.2 comprobada; `despliegue.md`, sección 5).
 - [ ] **Tú** · Respaldar `~/.touched-block/` (el keystore y sus contraseñas) fuera del PC, en un gestor de contraseñas o una nube privada.
 - [ ] **Tú** + **Claude** · Configurar en Play App Signing la clave decidida en la fase 0. Si es la actual: "Cambiar clave" y subir una copia.
 - [ ] **Claude** · Si se usa la clave actual, crear una clave de **subida** aparte (recomendación de Google) y respaldarla también.
@@ -37,8 +37,8 @@ Los requisitos de Google cambian: antes de cada fase, revisar el enlace oficial.
 - [x] **Claude** · Sin permisos de micrófono, superposición ni ID de publicidad.
 - [x] **Claude** · Sin enlaces de descarga del APK ni actualizador propio en la app o la landing.
 - [ ] **Claude** · Generar el **AAB** de release (`app:bundleRelease`, con la misma limpieza y variables que el APK) y comprobar firma, `versionCode`, API y tamaño. Documentarlo en `despliegue.md`.
-- [ ] **Tú** · Probar la 0.5.1 en el celular, incluido el login con Google.
-- [ ] **Claude** · Pantalla de inicio (splash) propia: en un celular antiguo sale la de Expo por defecto. Comprobarla en Android 11 o anterior y en Android 12 o posterior.
+- [ ] **Tú** · Probar la 0.5.2 en el celular, incluido el login con Google.
+- [ ] **Tú** · Pantalla de inicio (splash) propia: ya está configurada en la 0.5.2 y se vio bien en el emulador (Android 16). Falta comprobarla en un celular con Android 11 o anterior y en uno con Android 12 o posterior.
 - [ ] **Tú** + **Claude** · Huellas para el login con Google: registrar en Google Cloud un cliente Android por cada SHA-1 de **firma** que muestre Play Console. Con claves generadas por Google son tres; con la actual, confirmar si aparece alguna más ([Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)).
 - [ ] **Claude** · Respaldo de Android: `allowBackup` está activo y el token de sesión se guarda en la base local. Excluirlo o desactivar el respaldo.
 - [ ] **Claude** · Comprobar que se aceptan los términos **antes** de crear el nombre de usuario, y agregarlo si falta ([contenido de usuarios](https://support.google.com/googleplay/android-developer/answer/9876937)).

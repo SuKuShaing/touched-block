@@ -1,0 +1,18 @@
+<!-- Pantalla de arranque de la app (plugin expo-splash-screen en app.json). Es el dibujo de icon-movil.svg
+     con forma de bloque: mismas esquinas que el bloque de public/favicon.svg (11/48 del lado). El fondo de la
+     pantalla (#12121a) lo pone el plugin.
+     Android recorta la imagen con un círculo de 192 dp: con imageWidth 140 las esquinas llegan a un radio de
+     86 dp y no se cortan; no pasar de ~155.
+     Se exporta a splash.png (1024 px, fondo transparente) con Chrome, como los demás (ver docs/desarrollo.md). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="14 14 80 80">
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="108">
+      <stop offset="0" stop-color="#2aa6ff"/>
+      <stop offset=".5" stop-color="#0091ff"/>
+      <stop offset="1" stop-color="#0074d6"/>
+    </linearGradient>
+  </defs>
+  <rect x="14" y="14" width="80" height="80" rx="18.33" fill="url(#g)"/>
+  <text x="54" y="63.72" font-family="system-ui,Segoe UI,Roboto,sans-serif" font-size="42" font-weight="800" fill="#fff" text-anchor="middle">3</text>
+  <rect x="41.5" y="69.72" width="25" height="4.5" rx="2.25" fill="#fff" opacity=".85"/>
+</svg>

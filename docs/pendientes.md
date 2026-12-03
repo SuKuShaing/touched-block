@@ -1,6 +1,6 @@
 # Pendientes, riesgos e ideas
 
-Estado al **1 dic 2026**.
+Estado al **3 dic 2026**.
 
 ## Rankings de 7/30/365 días, perfil público, explicación de etapas y tutorial interactivo (1 dic 2026)
 
@@ -10,9 +10,12 @@ Estado al **1 dic 2026**.
 
 **APK 0.5.1** (`versionCode` 8, 2 dic 2026): `entregas/touched-block-0.5.1.apk` (ignorado por git), compilado desde `11fa253` (lo de la 0.5.0 más la insignia y los logros del perfil público en grande), con `https://api.touchedblock.app`, firma de release (SHA-1 `B5:7F:…:58:0A`, la misma). No se probó en el emulador (no estaba abierto y la máquina andaba corta de memoria).
 
+**APK 0.5.2** (`versionCode` 9, 3 dic 2026): `entregas/touched-block-0.5.2.apk` (ignorado por git), lo de la 0.5.1 más la pantalla de arranque propia (`historia-y-decisiones.md`, entrada del 3 dic), con `https://api.touchedblock.app` y la misma firma de release (SHA-1 `B5:7F:…:58:0A`). En el emulador (Android 16, modo claro) se instaló encima de la 0.5.0 y se abrió en frío: se ve el bloque entero sobre el fondo oscuro, con los íconos de la barra de estado en blanco, y después el inicio; sin conexión también llega al inicio.
+
 **Falta:**
 
-- **Probar el APK 0.5.1 en el celular del usuario**, incluido el login con Google (no se puede probar en el emulador). Después repartirlo; reemplaza al 0.5.0 y al 0.4.0, que no llegaron a repartirse.
+- **Probar la pantalla de arranque de la 0.5.2 en el celular antiguo** (Android 11 o anterior, donde salía la imagen de Expo) **y en un teléfono con Android 12 o posterior**: bloque entero, sin esquinas cortadas, y que se quite sola. Probar también una instalación nueva, que abre el tutorial (no se probó en el emulador para no borrar sus datos).
+- **Probar el APK 0.5.2 en el celular del usuario**, incluido el login con Google (no se puede probar en el emulador). Después repartirlo; reemplaza al 0.5.1, al 0.5.0 y al 0.4.0, que no llegaron a repartirse.
 - **Tutorial: textos dobles** (detalle menor): si se toca justo cuando la animación automática dispara su efecto, se ven dos textos a la vez (por ejemplo dos «−30 s»).
 - **Probar el tutorial en Android** (emulador y teléfono): sonido y vibración de la práctica, y que deslizar entre pantallas no cuente como toque.
 - **Ranking de 365 días**: medir su tiempo de respuesta y, si crece mucho la cantidad de jugadores, cachearlo o precalcularlo (hoy junta hasta 365 filas `day` por jugador en cada consulta).
@@ -23,7 +26,7 @@ Estado al **1 dic 2026**.
 
 **Falta:**
 
-- ~~Probar el login con Google en el APK de release 0.4.0~~: lo reemplaza el **0.5.1** (ver la sección del 1 dic). Al repartir el 0.5.1, avisar a quienes tengan el 0.3.1 de que deben actualizar (el 0.3.1 ya no entra al ranking) y de que sus registros parten de cero.
+- ~~Probar el login con Google en el APK de release 0.4.0~~: lo reemplaza el **0.5.2** (ver la sección del 1 dic). Al repartir el 0.5.2, avisar a quienes tengan el 0.3.1 de que deben actualizar (el 0.3.1 ya no entra al ranking) y de que sus registros parten de cero.
 - **Aviso de BlurView en el teléfono**: logcat muestra `dimezisBlurViewSdk31Plus ... blurTarget not configured`, desde `TabBarBlur.tsx` (código sin cambios en esta entrega). En algunas pantallas el desenfoque del menú puede quedar sin efecto. Revisar si se ve mal.
 - Flujos con cuenta (misión de seguir, celebraciones desde la cuenta) comprobarlos ya en producción con una cuenta real.
 
