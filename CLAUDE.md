@@ -12,6 +12,7 @@ La documentación completa está en `docs/` (índice en `docs/README.md`). Es la
 - `docs/historia-y-decisiones.md`: cronología y motivo de cada decisión técnica. Léelo al empezar.
 - `docs/reglas-y-balance.md`: reglas con sus valores exactos e historial de cambios de reglas (v1–v11), premios, logros, retos y misiones. Léelo antes de cambiar reglas o balance, y actualiza sus tablas si cambias reglas o constantes.
 - `docs/arquitectura.md`, `docs/api.md` (contrato de la API), `docs/despliegue.md`, `docs/desarrollo.md`, `docs/pendientes.md`.
+- `docs/publicar-play-store.md`: lista con casillas para publicar en Google Play; marcarla (con fecha) al avanzar.
 - Al tomar una decisión no obvia, anótala con su motivo en `docs/historia-y-decisiones.md`; al terminar o dejar algo a medias, actualiza `docs/pendientes.md`.
 
 ## Forma de trabajo

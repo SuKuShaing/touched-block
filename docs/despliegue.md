@@ -308,7 +308,7 @@ La API nueva es **compatible con la web anterior** (campos nuevos opcionales y e
 
 y un cliente **iOS** (creado el 18 nov 2026) con el bundle ID `app.touchedblock`: Client ID `1065315828810-pgb0mm5hgvgpi6anuvkv3152q7j1qgka.apps.googleusercontent.com` (no es secreto). En la app va como `iosClientId` (`src/platform/auth.native.ts`, solo en iOS) y su ID invertido, `com.googleusercontent.apps.1065315828810-pgb0mm5hgvgpi6anuvkv3152q7j1qgka`, como `iosUrlScheme` del plugin `@react-native-google-signin/google-signin` en `app.json`.
 
-La app usa el Client ID **web** (`EXPO_PUBLIC_GOOGLE_CLIENT_ID`) como `webClientId` (también en iOS), así que el `idToken` trae la audiencia del cliente web y la API no cambia. Al publicar en Google Play hay que agregar otro cliente Android con la SHA-1 de la clave de firma de Play (Play Console → Integridad de la app).
+La app usa el Client ID **web** (`EXPO_PUBLIC_GOOGLE_CLIENT_ID`) como `webClientId` (también en iOS), así que el `idToken` trae la audiencia del cliente web y la API no cambia. Al publicar en Google Play hay que registrar un cliente Android por cada SHA-1 de **firma** que muestre Play Console: si Google genera las claves son **tres** (firma híbrida); si se sube la clave actual, la SHA-1 de arriba debería seguir sirviendo, pero hay que confirmar en la consola si aparece alguna más. Ver [`publicar-play-store.md`](publicar-play-store.md).
 
 **Generar el APK** (apunta a la API de producción y no lleva `EXPO_PUBLIC_AUTH_DEV_FAKE`):
 

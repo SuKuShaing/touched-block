@@ -15,6 +15,7 @@ Esta carpeta es la memoria del proyecto: qué se hizo, cómo funciona y, sobre t
 | [`despliegue.md`](despliegue.md) | Cómo se publica la web (Cloudflare), la API (Dokploy) y el APK. Incluye Google Cloud, secretos y variables de GitHub, cómo volver atrás y el reinicio de registros de la v6 (sección 8, aplicado el 28 nov 2026 UTC). |
 | [`desarrollo.md`](desarrollo.md) | Entorno de la máquina del usuario, comandos, cómo probar, problemas conocidos y cómo trabaja el usuario. |
 | [`pendientes.md`](pendientes.md) | Estado actual, tareas pendientes, riesgos e ideas. |
+| [`publicar-play-store.md`](publicar-play-store.md) | Lista de pasos para publicar en Google Play, con casillas: qué está hecho, qué falta y quién lo hace. |
 | [`plan-jugabilidad.md`](plan-jugabilidad.md) | Plan por fases para que la gente vuelva y comparta: camino de etapas, insignias y premios, reto a un amigo, reto diario, misiones y logros. Incluye las decisiones del usuario y el estado de cada fase. |
 
 **Estado al 27 nov 2026**: las reglas v6, los premios y logros nuevos están **en producción** (API `v0.7.0`, web desde `main`) y el reinicio de registros se aplicó (se conservaron las cuentas). El APK `0.4.0` está listo; falta probar su login con Google en un teléfono (ver `pendientes.md`). El detalle de cada cambio pedido está en `../config_logros/cambios.md` y el plan en `../config_logros/PLAN_IMPLEMENTACION.md`.
