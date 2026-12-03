@@ -15,7 +15,7 @@ Estado al **3 dic 2026**.
 **Falta:**
 
 - **Probar la pantalla de arranque de la 0.5.2 en el celular antiguo** (Android 11 o anterior, donde salía la imagen de Expo) **y en un teléfono con Android 12 o posterior**: bloque entero, sin esquinas cortadas, y que se quite sola. Probar también una instalación nueva, que abre el tutorial (no se probó en el emulador para no borrar sus datos).
-- **Probar el APK 0.5.2 en el celular del usuario**, incluido el login con Google (no se puede probar en el emulador). Después repartirlo; reemplaza al 0.5.1, al 0.5.0 y al 0.4.0, que no llegaron a repartirse.
+- **Probar el APK 0.5.2 en el celular del usuario**, incluido el login con Google (no se puede probar en el emulador). Con la 0.5.1 el login ya funcionó en un Motorola One Fusion con Android 11 (3 dic 2026). Después repartirlo; reemplaza al 0.5.1, al 0.5.0 y al 0.4.0, que no llegaron a repartirse.
 - **Tutorial: textos dobles** (detalle menor): si se toca justo cuando la animación automática dispara su efecto, se ven dos textos a la vez (por ejemplo dos «−30 s»).
 - **Probar el tutorial en Android** (emulador y teléfono): sonido y vibración de la práctica, y que deslizar entre pantallas no cuente como toque.
 - **Ranking de 365 días**: medir su tiempo de respuesta y, si crece mucho la cantidad de jugadores, cachearlo o precalcularlo (hoy junta hasta 365 filas `day` por jugador en cada consulta).

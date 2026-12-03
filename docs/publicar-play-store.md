@@ -1,7 +1,7 @@
 # Publicar en Google Play: pasos y pendientes
 
 **Última actualización**: 3 dic 2026.
-**Estado**: el código no tiene bloqueos conocidos; faltan las decisiones, la cuenta de Play Console, el AAB, la ficha y la prueba cerrada.
+**Estado**: el código no tiene bloqueos conocidos. Decididas la clave, la edad, el tipo de cuenta y salir sin anuncios; faltan los países, crear la cuenta de Play Console, el AAB, la ficha y la prueba cerrada.
 
 **Cómo usarlo**: al terminar un paso, cambia `[ ]` por `[x]` y agrega la fecha al final, por ejemplo "(hecho: 5 dic 2026)". Cada paso dice quién lo hace: **Tú** (el dueño del proyecto) o **Claude**. Las fases van en orden, pero las de Claude (3, 4 y 5) pueden avanzar mientras se verifica la cuenta. Lo marcado sin fecha de "hecho" se comprobó en la revisión del 3 dic 2026 sobre el APK 0.5.1.
 
@@ -9,17 +9,18 @@ Los requisitos de Google cambian: antes de cada fase, revisar el enlace oficial.
 
 ## 0. Decisiones
 
-- [ ] **Tú** · **Por decidir: clave de firma en Play.** Recomendación: usar la misma del APK actual. Así quienes ya tienen el APK deberían poder actualizar sin desinstalar ni perder datos locales, y la SHA-1 registrada para el login debería seguir sirviendo. Si la genera Google, esos jugadores tienen que desinstalar. Se elige **antes** de la prueba abierta o de producción ([Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)).
-- [ ] **Tú** · **Por decidir: público objetivo.** Recomendación: 13 años o más, como dice la política de privacidad. Incluir menores de 13 activa la [política de Familias](https://support.google.com/googleplay/android-developer/answer/9893335).
-- [ ] **Tú** · **Por decidir: cuenta personal o de organización.** La de organización exige número D-U-N-S ([tipos de cuenta](https://support.google.com/googleplay/android-developer/answer/13634885)).
+- [x] **Tú** · **Clave de firma en Play: la misma del APK actual** (decidido: 3 dic 2026). Así quienes ya tienen el APK deberían poder actualizar sin desinstalar ni perder datos locales, y la SHA-1 registrada para el login debería seguir sirviendo. Se configura **antes** de la prueba abierta o de producción ([Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)); ver la fase 2.
+- [x] **Tú** · **Público objetivo: 13 años o más** (decidido: 3 dic 2026), como dice la política de privacidad. Incluir menores de 13 activaría la [política de Familias](https://support.google.com/googleplay/android-developer/answer/9893335).
+- [x] **Tú** · **Cuenta personal** (decidido: 3 dic 2026). Todavía no existe, así que le toca la prueba cerrada de la fase 7. Más adelante se puede convertir en cuenta de organización; ver "Pasar a cuenta de organización".
+- [x] **Tú** · **Salir sin anuncios** (decidido: 3 dic 2026). Se evaluarán si el juego supera los 10 000 usuarios; ver "Si más adelante hay anuncios".
 - [ ] **Tú** · **Por decidir: países** donde se publica. Distribuir en el Espacio Económico Europeo o el Reino Unido influye en la declaración de comerciante.
 
 ## 1. Cuenta de Play Console
 
-- [ ] **Tú** · Crear la cuenta: USD 25, una sola vez, 18 años o más, sin tarjetas prepago ([registro](https://support.google.com/googleplay/android-developer/answer/6112435)). Si ya existe una, anotar aquí el tipo y si se creó antes o después del 13 nov 2023 (cambia la fase 7).
+- [ ] **Tú** · Crear la cuenta **personal**: USD 25, una sola vez, 18 años o más, sin tarjetas prepago ([registro](https://support.google.com/googleplay/android-developer/answer/6112435)). El pago de la Chrome Web Store es otro registro, con su propia cuota ([registro de Chrome](https://developer.chrome.com/docs/webstore/register)).
 - [ ] **Tú** · Verificar la identidad con un documento oficial, y el correo y el teléfono con código ([verificación](https://support.google.com/googleplay/android-developer/answer/10841920)).
 - [ ] **Tú** · Verificar el dispositivo con la app de Play Console en un celular Android 10 o superior, sin root (cuentas personales nuevas; [detalle](https://support.google.com/googleplay/android-developer/answer/14316361)).
-- [ ] **Tú** · Declarar si eres comerciante o no ([trader status](https://support.google.com/googleplay/android-developer/answer/17594752)).
+- [ ] **Tú** · Declarar si eres comerciante o no; las cuentas nuevas lo hacen al crearse y se puede cambiar cuando cambie la situación ([trader status](https://support.google.com/googleplay/android-developer/answer/17594752)).
 - [ ] **Tú** · Revisar qué queda público: en una cuenta personal, el nombre legal, el país y el correo de desarrollador; la dirección completa también si se monetiza o se declara comerciante ([información pública](https://support.google.com/googleplay/android-developer/answer/13628312)).
 - [ ] **Tú** · Crear la app en la consola como **juego**, gratis, en español. El paquete `app.touchedblock` queda fijo al subir el primer AAB.
 
@@ -27,8 +28,8 @@ Los requisitos de Google cambian: antes de cada fase, revisar el enlace oficial.
 
 - [x] **Claude** · El release se firma con la clave propia, no con la debug (firma del APK 0.5.2 comprobada; `despliegue.md`, sección 5).
 - [ ] **Tú** · Respaldar `~/.touched-block/` (el keystore y sus contraseñas) fuera del PC, en un gestor de contraseñas o una nube privada.
-- [ ] **Tú** + **Claude** · Configurar en Play App Signing la clave decidida en la fase 0. Si es la actual: "Cambiar clave" y subir una copia.
-- [ ] **Claude** · Si se usa la clave actual, crear una clave de **subida** aparte (recomendación de Google) y respaldarla también.
+- [ ] **Tú** + **Claude** · Configurar en Play App Signing la clave del APK actual: "Cambiar clave" y subir una copia, sin aceptar la que genera Google por defecto.
+- [ ] **Claude** · Crear una clave de **subida** aparte (recomendación de Google al usar la clave propia) y respaldarla también.
 
 ## 3. Técnico
 
@@ -37,9 +38,10 @@ Los requisitos de Google cambian: antes de cada fase, revisar el enlace oficial.
 - [x] **Claude** · Sin permisos de micrófono, superposición ni ID de publicidad.
 - [x] **Claude** · Sin enlaces de descarga del APK ni actualizador propio en la app o la landing.
 - [ ] **Claude** · Generar el **AAB** de release (`app:bundleRelease`, con la misma limpieza y variables que el APK) y comprobar firma, `versionCode`, API y tamaño. Documentarlo en `despliegue.md`.
-- [ ] **Tú** · Probar la 0.5.2 en el celular, incluido el login con Google.
-- [ ] **Tú** · Pantalla de inicio (splash) propia: ya está configurada en la 0.5.2 y se vio bien en el emulador (Android 16). Falta comprobarla en un celular con Android 11 o anterior y en uno con Android 12 o posterior.
-- [ ] **Tú** + **Claude** · Huellas para el login con Google: registrar en Google Cloud un cliente Android por cada SHA-1 de **firma** que muestre Play Console. Con claves generadas por Google son tres; con la actual, confirmar si aparece alguna más ([Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)).
+- [x] **Tú** · Login con Google en un celular real: funcionó con la 0.5.1 en un Motorola One Fusion con Android 11 (informado: 3 dic 2026).
+- [ ] **Tú** · Probar la 0.5.2 en el celular, repitiendo el login con Google.
+- [ ] **Tú** · Pantalla de inicio (splash) propia: ya está configurada en la 0.5.2 y se vio bien en el emulador (Android 16). Falta comprobarla en el Motorola One Fusion (Android 11), donde con la 0.5.1 salía la de Expo, y en un celular con Android 12 o posterior.
+- [ ] **Tú** + **Claude** · Huellas para el login con Google: registrar en Google Cloud un cliente Android por cada SHA-1 de **firma** que muestre Play Console. Con la clave actual, la SHA-1 ya está registrada; confirmar si aparece alguna más (con claves generadas por Google son tres) ([Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)).
 - [ ] **Claude** · Respaldo de Android: `allowBackup` está activo y el token de sesión se guarda en la base local. Excluirlo o desactivar el respaldo.
 - [ ] **Claude** · Comprobar que se aceptan los términos **antes** de crear el nombre de usuario, y agregarlo si falta ([contenido de usuarios](https://support.google.com/googleplay/android-developer/answer/9876937)).
 - [ ] **Tú** + **Claude** · Acceso para quien revise la app: el login en Android es solo con Google. Preparar una cuenta de prueba y las instrucciones; las credenciales van solo en Play Console ([requisitos](https://support.google.com/googleplay/android-developer/answer/10788890)).
@@ -76,18 +78,18 @@ Claude prepara las respuestas; tú las revisas y las envías. Resumen oficial: [
 - [ ] **Claude** + **Tú** · [Seguridad de los datos](https://support.google.com/googleplay/android-developer/answer/10787469): correo, identificador, nombre de usuario, país, partidas, seguidos, bloqueos y reportes; incluir a los invitados.
 - [ ] **Claude** + **Tú** · URL de borrado de cuenta.
 - [ ] **Claude** + **Tú** · [Clasificación de contenido (IARC)](https://support.google.com/googleplay/android-developer/answer/9898843): declarar los nombres y perfiles públicos.
-- [ ] **Claude** + **Tú** · [Público objetivo](https://support.google.com/googleplay/android-developer/answer/9867159), según la fase 0.
-- [ ] **Claude** + **Tú** · Anuncios: no.
+- [ ] **Claude** + **Tú** · [Público objetivo](https://support.google.com/googleplay/android-developer/answer/9867159): 13 años o más.
+- [ ] **Claude** + **Tú** · Anuncios: no (según la fase 0).
 - [ ] **Tú** · Acceso a la app: cargar la cuenta de prueba y las instrucciones.
 - [ ] **Claude** + **Tú** · Las demás declaraciones que muestre la consola.
 
 ## 7. Prueba cerrada
 
-Obligatoria para cuentas personales creadas después del 13 nov 2023: **12 testers inscritos durante 14 días seguidos** ([requisito](https://support.google.com/googleplay/android-developer/answer/14151465)). Quien se sale y vuelve empieza de cero.
+Nos toca, porque la cuenta será personal y nueva (obligatoria para las creadas después del 13 nov 2023): **12 testers inscritos durante 14 días seguidos** ([requisito](https://support.google.com/googleplay/android-developer/answer/14151465)). Quien se sale y vuelve empieza de cero.
 
 - [ ] **Tú** · Reunir de 15 a 20 personas con Android y cuenta de Google, como margen.
 - [ ] **Tú** + **Claude** · Subir el AAB a la prueba interna, instalarlo **desde Play** y probar el login con Google.
-- [ ] **Tú** + **Claude** · Comprobar que se instala encima del APK actual sin perder datos (si se usa la misma clave).
+- [ ] **Tú** + **Claude** · Comprobar que se instala encima del APK actual sin perder datos.
 - [ ] **Tú** · Publicar la prueba cerrada y pasar el enlace. Fecha de inicio: ____
 - [ ] **Tú** · Mantener 12 o más inscritos por 14 días y pedirles que jueguen; Google mira la participación.
 - [ ] **Tú** + **Claude** · Anotar los comentarios y qué se corrigió: se preguntan al pedir producción.
@@ -107,12 +109,30 @@ Obligatoria para cuentas personales creadas después del 13 nov 2023: **12 teste
 - [ ] **Claude** · Opcional: App Links, para que los enlaces de reto abran la app. `assetlinks.json` va en `web.touchedblock.app`, el dominio de esos enlaces, con las huellas de firma de Play.
 - [ ] **Claude** · Actualizar `CLAUDE.md`, `despliegue.md` y `pendientes.md`.
 
+## Más adelante (consultado el 3 dic 2026)
+
+### Pasar a cuenta de organización
+
+- La cuenta personal **se convierte** desde la consola, sin crear otra ni transferir la app: Detalles de la cuenta → Acerca de ti → Cambiar tipo de cuenta. Pide la cuenta personal ya verificada, un sitio web de la organización verificado, número D-U-N-S (gratis) y datos de la organización. Después hay que esperar 72 horas antes de enviar apps nuevas ([conversión](https://support.google.com/googleplay/android-developer/answer/16260648)).
+- **No tiene vuelta**: de organización a personal hay que crear otra cuenta y transferir la app.
+- Una cuenta de organización muestra siempre nombre legal, dirección, teléfono, correo y D-U-N-S ([información pública](https://support.google.com/googleplay/android-developer/answer/13628312)).
+- La otra vía es **transferir** la app a una cuenta nueva (otros USD 25; la cuota de la original se puede devolver si se cierra). Pasan usuarios, estadísticas, valoraciones, reseñas y ficha; no pasan los grupos de prueba ni algunos informes ([transferencia](https://support.google.com/googleplay/android-developer/answer/6230247)).
+
+### Si más adelante hay anuncios
+
+- **Dirección pública**: Google muestra la dirección completa de una cuenta personal "si monetizas en Google Play", sin definir si los anuncios solos cuentan ([información pública](https://support.google.com/googleplay/android-developer/answer/13628312)). Contar con que puede pasar.
+- **Comerciante**: ganar dinero de forma regular, también con anuncios, es una señal de comerciante. Una cuenta personal que se declara así muestra teléfono y dirección. Se actualiza la declaración cuando cambie la situación; quien no distribuye en el EEE ni el Reino Unido puede declararse no comerciante ([trader status](https://support.google.com/googleplay/android-developer/answer/17594752)).
+- **Consola**: declarar que hay anuncios (la ficha mostrará "Contiene anuncios", [declaración](https://support.google.com/googleplay/android-developer/answer/9859455)), el ID de publicidad, porque el SDK de anuncios de Google puede agregar el permiso `AD_ID` ([detalle](https://support.google.com/googleplay/android-developer/answer/6048248)), y en Seguridad de los datos lo que recoja ese SDK ([detalle](https://support.google.com/googleplay/android-developer/answer/10787469)). También habría que cambiar la política de privacidad.
+- **Consentimiento**: para anuncios en el EEE, el Reino Unido y Suiza, AdMob exige una plataforma de consentimiento certificada ([requisito](https://support.google.com/admob/answer/13554020)).
+- **13 a 17 años**: AdMob permite marcar las solicitudes como de adolescentes, sin anuncios personalizados ([etiqueta de edad](https://support.google.com/admob/answer/6219315)).
+- **AdMob**: no encontramos un mínimo oficial de usuarios; los 10 000 son un criterio nuestro. Se cobra al pasar USD 100 (CLP 60 000 si la cuenta está en pesos) ([umbrales](https://support.google.com/admob/answer/2772208)). La app debe estar publicada en una tienda compatible y pasar una revisión, normalmente de 2 a 3 días ([revisión](https://support.google.com/admob/answer/10564477)), y tener `app-ads.txt` en el sitio del desarrollador ([exigido desde enero de 2025](https://support.google.com/admob/answer/15277574)).
+
 ## Sin confirmar
 
 - Si la firma híbrida de Google (tres huellas) también se aplica al usar la clave propia. Mirarlo en la consola.
 - Que `bundleRelease` funcione y cuánto pese el AAB: no se ha ejecutado.
-- Si ya existe una cuenta de Play Console, y si el paquete está disponible.
-- Qué cuenta Google como "monetizar" para mostrar la dirección (por ejemplo, solo anuncios).
-- Si las condiciones del login con Google permiten apps dirigidas a niños; importa solo si se incluye a menores de 13.
+- Si el paquete `app.touchedblock` está disponible en Play.
+- Si convertir la cuenta en organización antes de publicar quita la prueba de 12 testers: la página solo habla de cuentas personales y no trata la conversión.
+- Si los anuncios solos, sin compras, cuentan como "monetizar" para mostrar la dirección.
 - Cuánto tarda la verificación de identidad: no hay plazo oficial.
 - Cuándo llega a Chile la [verificación de desarrolladores](https://developer.android.com/developer-verification/guides) para apps instaladas fuera de Play. El despliegue mundial empieza en enero de 2027; la cuenta de Play Console sirve para cumplirla.
