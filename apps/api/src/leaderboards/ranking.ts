@@ -42,3 +42,22 @@ export const RANKING_ORDER = [
   { missed: 'asc' as const },
   { achievedAt: 'asc' as const },
 ];
+
+/**
+ * Guarda un puntaje solo si mejora lo guardado, sin errores de clave única (que en Postgres
+ * cierran la conexión del pool):
+ * 1. `update`: actualización condicional y atómica, solo si lo guardado es peor;
+ * 2. si no había fila, `insert` con `INSERT … ON CONFLICT DO NOTHING` (`createMany` con
+ *    `skipDuplicates`);
+ * 3. si el insert no hizo nada, otra petición insertó entre medio: se repite la actualización
+ *    por si lo que insertó es peor.
+ * Devuelve si el puntaje quedó guardado como el mejor.
+ */
+export async function writeIfBetter(
+  update: () => Promise<{ count: number }>,
+  insert: () => Promise<{ count: number }>,
+): Promise<boolean> {
+  if ((await update()).count > 0) return true;
+  if ((await insert()).count > 0) return true;
+  return (await update()).count > 0;
+}

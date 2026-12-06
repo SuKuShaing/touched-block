@@ -1,42 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { PERIODS, WINDOW_DAYS, isoWeekKey, nextDayStart, storedKey, storedKeysFor, windowKey, windowStart } from './periods';
+import {
+  DAY_ROW_RETENTION_DAYS,
+  DAY_MS,
+  PERIODS,
+  WINDOW_DAYS,
+  dayKey,
+  dayRowsCutoffKey,
+  nextDayStart,
+  storedKey,
+  storedKeysFor,
+  windowKey,
+  windowStart,
+} from './periods';
 import { type Score, compareScores, isBetter } from './ranking';
 
 const d = (s: string) => new Date(s);
 
-describe('semanas ISO (UTC)', () => {
-  it.each([
-    ['2026-01-01T12:00:00Z', '2026-W01'], // jueves
-    ['2025-12-29T00:00:00Z', '2026-W01'], // lunes de la semana 1 de 2026
-    ['2025-12-28T23:59:59Z', '2025-W52'], // domingo anterior
-    ['2027-01-01T00:00:00Z', '2026-W53'], // 2026 tiene 53 semanas
-    ['2024-12-30T08:00:00Z', '2025-W01'],
-    ['2021-01-03T00:00:00Z', '2020-W53'],
-    ['2026-11-09T00:00:00Z', '2026-W46'],
-    ['2026-11-08T23:59:59Z', '2026-W45'],
-  ])('%s → %s', (iso, key) => {
-    expect(isoWeekKey(d(iso))).toBe(key);
+describe('filas guardadas', () => {
+  const t = d('2026-11-12T15:04:05Z');
+  it('solo escribe el día UTC y el histórico', () => {
+    expect(storedKeysFor(t)).toEqual([
+      { periodType: 'day', periodKey: '2026-11-12' },
+      { periodType: 'all', periodKey: 'all' },
+    ]);
   });
 
   it('usa UTC y no la hora local', () => {
-    // 30-nov 23:30 en Chile (UTC−3) ya es diciembre en UTC
-    const t = d('2026-11-30T23:30:00-03:00');
-    expect(storedKey('month', t)).toBe('2026-12');
-    expect(storedKey('day', t)).toBe('2026-12-01');
-    expect(storedKey('year', d('2026-12-31T22:00:00-03:00'))).toBe('2027');
-  });
-});
-
-describe('filas guardadas', () => {
-  const t = d('2026-11-12T15:04:05Z'); // jueves
-  it('genera las 5 claves (día, semana/mes/año de calendario e histórico)', () => {
-    expect(storedKeysFor(t)).toEqual([
-      { periodType: 'day', periodKey: '2026-11-12' },
-      { periodType: 'week', periodKey: '2026-W46' },
-      { periodType: 'month', periodKey: '2026-11' },
-      { periodType: 'year', periodKey: '2026' },
-      { periodType: 'all', periodKey: 'all' },
-    ]);
+    // 30-nov 23:30 en Chile (UTC−3) ya es 1-dic en UTC
+    expect(storedKey('day', d('2026-11-30T23:30:00-03:00'))).toBe('2026-12-01');
+    expect(storedKey('all', t)).toBe('all');
   });
 
   it('las claves caben en la columna (varchar 10)', () => {
@@ -68,6 +60,34 @@ describe('ventanas móviles', () => {
   it('claves de las respuestas', () => {
     expect(PERIODS.map(windowKey)).toEqual(['7d', '30d', '365d', 'all']);
     expect(WINDOW_DAYS).toEqual({ week: 7, month: 30, year: 365 });
+  });
+});
+
+describe('retención de filas day', () => {
+  const now = d('2027-12-10T03:00:00Z');
+  const daysAgo = (n: number) => dayKey(new Date(now.getTime() - n * DAY_MS));
+
+  it('sigue a la ventana más larga (365 + 1 días)', () => {
+    expect(DAY_ROW_RETENTION_DAYS).toBe(WINDOW_DAYS.year + 1);
+  });
+
+  it('conserva el día de hace 366 días y permite borrar el de hace 367 (< estricto)', () => {
+    const cutoff = dayRowsCutoffKey(now);
+    expect(cutoff).toBe(daysAgo(366));
+    expect(daysAgo(366) < cutoff).toBe(false);
+    expect(daysAgo(367) < cutoff).toBe(true);
+  });
+
+  it('no borra nada que lean la ventana de 365 días ni la foto diaria', () => {
+    for (const iso of ['2027-12-10T00:00:00Z', '2027-12-10T23:59:59.999Z', '2028-03-01T12:00:00Z']) {
+      const t = d(iso);
+      const cutoff = dayRowsCutoffKey(t);
+      // ventana móvil: lee periodKey > dayKey(t − 365 días)
+      expect(dayKey(new Date(t.getTime() - 364 * DAY_MS)) >= cutoff).toBe(true);
+      // foto diaria: lee periodKey >= dayKey(hoy 00:00 − 365 días)
+      const today = Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate());
+      expect(dayKey(new Date(today - 365 * DAY_MS)) > cutoff).toBe(true);
+    }
   });
 });
 

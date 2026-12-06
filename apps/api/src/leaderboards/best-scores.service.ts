@@ -1,11 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { RULES_VERSION } from '@tb/engine';
 import { Prisma } from '../generated/prisma/client';
+import type { Db } from '../prisma/db';
 import { PrismaService } from '../prisma/prisma.service';
 import { type StoredPeriod, WINDOW_PERIODS, type WindowPeriod, storedKeysFor, windowStart } from './periods';
-import { type Score, betterThan, isBetter, worseThan } from './ranking';
-
-const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
+import { type Score, betterThan, isBetter, worseThan, writeIfBetter } from './ranking';
 
 /** Partidas que cuentan para los rankings: válidas, de modo normal y con las reglas actuales. */
 export const RANKED_RUN = { status: 'valid', mode: 'normal', rulesVersion: RULES_VERSION } as const;
@@ -28,31 +27,27 @@ export class BestScoresService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Registra una partida válida en sus filas de BestScore (día, semana/mes/año de calendario e
-   * histórico; ver STORED_PERIODS) solo donde mejora el puntaje guardado. Devuelve las filas
-   * donde quedó como nuevo récord.
+   * Registra una partida válida en sus filas de BestScore (el día UTC y el histórico; ver
+   * STORED_PERIODS) solo donde mejora el puntaje guardado, sin errores de clave única (ver
+   * writeIfBetter). Devuelve las filas donde quedó como nuevo récord. `db` permite hacerlo dentro
+   * de una transacción.
    */
-  async record(userId: string, runId: string, score: Score, country: string | null): Promise<StoredPeriod[]> {
+  async record(
+    userId: string,
+    runId: string,
+    score: Score,
+    country: string | null,
+    db: Db = this.prisma,
+  ): Promise<StoredPeriod[]> {
     const improved: StoredPeriod[] = [];
     for (const { periodType, periodKey: key } of storedKeysFor(score.achievedAt)) {
       const id = { userId, rulesVersion: RULES_VERSION, periodType, periodKey: key };
       const data = { killed: score.killed, missed: score.missed, achievedAt: score.achievedAt, runId, country };
-      for (let attempt = 0; attempt < 2; attempt++) {
-        // actualización condicional y atómica: solo si lo guardado es peor
-        const upd = await this.prisma.bestScore.updateMany({ where: { ...id, ...worseThan(score) }, data });
-        if (upd.count > 0) {
-          improved.push(periodType);
-          break;
-        }
-        try {
-          await this.prisma.bestScore.create({ data: { ...id, ...data } });
-          improved.push(periodType);
-          break;
-        } catch (e) {
-          if (!isUniqueViolation(e)) throw e;
-          // ya existía uno igual o mejor (o lo creó otra petición): reintenta la actualización una vez
-        }
-      }
+      const ok = await writeIfBetter(
+        () => db.bestScore.updateMany({ where: { ...id, ...worseThan(score) }, data }),
+        () => db.bestScore.createMany({ data: [{ ...id, ...data }], skipDuplicates: true }),
+      );
+      if (ok) improved.push(periodType);
     }
     return improved;
   }

@@ -17,7 +17,8 @@ enum RunStatus {
 }
 
 /// `day`: el mejor puntaje de cada día UTC (de ahí salen las ventanas móviles de 7/30/365 días).
-/// `week`/`month`/`year` son de calendario: ya no se leen; se siguen escribiendo para poder volver atrás.
+/// `week`/`month`/`year` eran de calendario: ya no se escriben ni se leen; quedan en el enum para no
+/// hacer una migración destructiva.
 enum PeriodType {
   day
   week
@@ -261,7 +262,7 @@ model BestScore {
   /// Se guarda la versión de reglas: al subir RULES_VERSION los rankings parten de cero.
   rulesVersion Int
   periodType   PeriodType
-  /// "2026-12-01" (day), "2026-W45", "2026-11", "2026" o "all" (UTC).
+  /// "2026-12-01" (day) o "all" (UTC). Las filas viejas de calendario usaban "2026-W45", "2026-11" o "2026".
   periodKey    String     @db.VarChar(10)
   /// País del usuario, denormalizado (se actualiza al cambiar de país).
   country      String?    @db.Char(2)

@@ -16,8 +16,9 @@ import { dateWindowEnd } from '../common/dates';
 import { badRequest, conflict } from '../common/errors';
 import { AppConfig } from '../config/app-config';
 import { Prisma } from '../generated/prisma/client';
-import { RANKING_ORDER, type Score, betterThan, worseThan } from '../leaderboards/ranking';
+import { RANKING_ORDER, type Score, betterThan, worseThan, writeIfBetter } from '../leaderboards/ranking';
 import { type Scope, resolveScope, scopeFilter } from '../leaderboards/scope';
+import type { Db } from '../prisma/db';
 import { PrismaService } from '../prisma/prisma.service';
 import { CommonFieldService, type Field } from '../runs/common-field.service';
 import { StatsService } from '../stats/stats.service';
@@ -75,10 +76,6 @@ export function weekOf(played: readonly DateKey[], date: DateKey): DateKey[] {
   for (let d = DAILY_WEEK_DAYS - 1; d >= 0; d--) days.add(addDays(date, -d));
   return [...new Set(played)].filter((p) => days.has(p)).sort();
 }
-
-const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
-
-type Db = PrismaService | Prisma.TransactionClient;
 
 /** Resultado del reto diario en la pantalla final (con cuenta). */
 export interface DailyResult {
@@ -146,8 +143,10 @@ export class DailyService {
   }
 
   /**
-   * Guarda el resultado del día si mejora el mejor (actualización condicional y atómica, como
-   * BestScoresService.record). Devuelve si quedó como el mejor del día.
+   * Guarda el resultado del día si mejora el mejor (actualización condicional y atómica, sin
+   * errores de clave única, como BestScoresService.record; ver writeIfBetter). Si no mejora, solo
+   * actualiza los intentos gastados. Devuelve si quedó como el mejor del día. `db` permite hacerlo
+   * dentro de una transacción.
    */
   async recordEntry(
     userId: string,
@@ -155,22 +154,17 @@ export class DailyService {
     score: Score,
     extra: { runId: string; ticks: number; bestStreak: number },
     country: string | null,
+    db: Db = this.prisma,
   ): Promise<boolean> {
-    const attempts = await this.attemptsUsed(userId, date);
+    const attempts = await this.attemptsUsed(userId, date, db);
     const id = { userId, date };
     const data = { ...score, ...extra, attempts, country };
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const upd = await this.prisma.dailyEntry.updateMany({ where: { ...id, ...worseThan(score) }, data });
-      if (upd.count > 0) return true;
-      try {
-        await this.prisma.dailyEntry.create({ data: { ...id, ...data } });
-        return true;
-      } catch (e) {
-        if (!isUniqueViolation(e)) throw e;
-        // ya había uno igual o mejor (o lo creó otra petición): reintenta la actualización una vez
-      }
-    }
-    await this.prisma.dailyEntry.updateMany({ where: { ...id, attempts: { lt: attempts } }, data: { attempts } });
+    const improved = await writeIfBetter(
+      () => db.dailyEntry.updateMany({ where: { ...id, ...worseThan(score) }, data }),
+      () => db.dailyEntry.createMany({ data: [{ ...id, ...data }], skipDuplicates: true }),
+    );
+    if (improved) return true;
+    await db.dailyEntry.updateMany({ where: { ...id, attempts: { lt: attempts } }, data: { attempts } });
     return false;
   }
 
