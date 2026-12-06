@@ -72,13 +72,17 @@ export function usePendingRunsFlush(qc: QueryClient) {
       const wait = Math.min(MAX_TIMEOUT_MS, Math.max(MIN_WAIT_MS, at - Date.now()));
       timer = setTimeout(run, wait);
     };
-    const run = () => {
+    const run = (sessionChanged = false) => {
       if (!alive) return;
-      void flushPending({
-        onSent: (rec, res) => onDeferredSent(qc, rec, res),
-        // API anterior al finish idempotente: ya estaba enviada; se refresca sin aviso
-        onAlready: () => invalidate(qc),
-      }).finally(schedule);
+      void flushPending(
+        {
+          onSent: (rec, res) => onDeferredSent(qc, rec, res),
+          // API anterior al finish idempotente: ya estaba enviada; se refresca sin aviso
+          onAlready: () => invalidate(qc),
+        },
+        // las que esperaban por un 401 del servidor se intentan ya con la sesión nueva
+        { sessionChanged },
+      ).finally(schedule);
     };
 
     run();
@@ -91,7 +95,7 @@ export function usePendingRunsFlush(qc: QueryClient) {
       const k = sessionKey(session.get());
       if (k === lastSession) return;
       lastSession = k;
-      run();
+      run(true);
     });
     let offOnline = () => {};
     if (Platform.OS === 'web') {

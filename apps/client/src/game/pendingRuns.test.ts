@@ -22,6 +22,7 @@ import { ApiError } from '@/api/client';
 import { session } from '@/api/session';
 import type { RunResult } from '@/api/types';
 import {
+  AUTH_WAIT_MS,
   BACKOFF_MS,
   MAX_ATTEMPTS,
   MAX_CHARS,
@@ -163,6 +164,46 @@ describe('almacenamiento', () => {
     expect(enqueue(run('x', { localStart: NOW - MAX_RUN_AGE_MS - 1 }), NOW)).toBe(false);
   });
 
+  it('detecta que storage.set no guardó aunque lo viejo tenga el mismo largo', () => {
+    enqueue(run('a'), NOW);
+    const before = mem.get(PEND_KEY)!;
+    failSet.on = true;
+    expect(enqueue(run('a', { killed: 11 }), NOW)).toBe(false);
+    expect(mem.get(PEND_KEY)).toBe(before);
+  });
+
+  it('serializa cada partida una sola vez al encolar (sin rehacer la cola entera al recortar)', () => {
+    enqueue(big('a', 600_000, { localStart: NOW - 3 }), NOW);
+    enqueue(big('b', 600_000, { localStart: NOW - 2 }), NOW);
+    const spy = vi.spyOn(JSON, 'stringify');
+    try {
+      enqueue(big('c', 600_000, { localStart: NOW - 1 }), NOW);
+      // una por partida (a, b, c): el recorte y el texto final usan esos mismos pedazos
+      expect(spy).toHaveBeenCalledTimes(3);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(ids()).toEqual(['b', 'c']);
+    const raw = mem.get(PEND_KEY)!;
+    expect(raw.length).toBeLessThanOrEqual(MAX_CHARS);
+    expect(JSON.parse(raw).runs).toHaveLength(2);
+  });
+
+  it('versión futura de la cola: no se borra ni se pisa', () => {
+    const future = JSON.stringify({ v: 2, items: [{ x: 1 }] });
+    mem.set(PEND_KEY, future);
+    expect(loadPending(NOW)).toEqual([]);
+    expect(enqueue(run('a'), NOW)).toBe(false);
+    removePending('a', NOW);
+    expect(mem.get(PEND_KEY)).toBe(future);
+  });
+
+  it('formato inválido (sin versión conocida) sí se borra', () => {
+    mem.set(PEND_KEY, '{"runs":[]}');
+    expect(loadPending(NOW)).toEqual([]);
+    expect(mem.has(PEND_KEY)).toBe(false);
+  });
+
   it('parsePending tolera basura', () => {
     expect(parsePending(null)).toEqual([]);
     expect(parsePending('{no es json')).toEqual([]);
@@ -243,13 +284,36 @@ describe('sesión', () => {
     expect(finishRun).toHaveBeenLastCalledWith('b', { inputs: [[1, 2, 3]], killed: 10, missed: 1, claimToken: 'ct-b' }, 'optional');
   });
 
-  it('401 (se cayó la sesión): queda esperando sin gastar intento', async () => {
+  it('401 del servidor: espera AUTH_WAIT_MS sin gastar intento (no reintenta cada 5 s)', async () => {
     authed('u1');
     const r = run('a', { userId: 'u1', claimToken: undefined });
     enqueue(r, NOW);
     finishRun.mockRejectedValue(new ApiError(401, 'invalid_refresh_token', ''));
     await expect(sendPending(r)).rejects.toThrow();
-    expect(loadPending(NOW)[0]).toMatchObject({ attempts: 0, nextAt: 0 });
+    expect(loadPending(NOW)[0]).toMatchObject({ attempts: 0, nextAt: NOW + AUTH_WAIT_MS, authWait: true });
+    expect(nextPendingAt(NOW)).toBe(NOW + AUTH_WAIT_MS);
+    // un reenvío normal antes de tiempo no la manda
+    await flushPending({ onSent: vi.fn() });
+    expect(finishRun).toHaveBeenCalledTimes(1);
+    // al cambiar la sesión se intenta ya
+    finishRun.mockResolvedValue(ok('a'));
+    const onSent = vi.fn();
+    await flushPending({ onSent }, { sessionChanged: true });
+    expect(finishRun).toHaveBeenCalledTimes(2);
+    expect(onSent).toHaveBeenCalledTimes(1);
+    expect(ids()).toEqual([]);
+  });
+
+  it('un error posterior al 401 quita la marca de espera por sesión', async () => {
+    authed('u1');
+    const r = run('a', { userId: 'u1', claimToken: undefined });
+    enqueue(r, NOW);
+    finishRun.mockRejectedValueOnce(new ApiError(401, 'unauthorized', '')).mockRejectedValueOnce(new ApiError(503, 'http_503', ''));
+    await expect(sendPending(r)).rejects.toThrow();
+    await expect(sendPending(r)).rejects.toThrow();
+    const s = loadPending(NOW)[0];
+    expect(s).toMatchObject({ attempts: 1, nextAt: NOW + BACKOFF_MS[0] });
+    expect('authWait' in s).toBe(false);
   });
 });
 
@@ -371,6 +435,46 @@ describe('flushPending', () => {
     expect(onSent).not.toHaveBeenCalled();
     resolve(ok('a'));
     await p;
+  });
+});
+
+describe('envío compartido con la pantalla final', () => {
+  const base = { runId: 'a', mode: 'normal' as const, userId: null, claimToken: 'ct-a', startedAt: 'x', localStart: NOW };
+  const result = { inputs: [[1, 2, 3]] as [number, number, number][], killed: 10, missed: 1 };
+
+  it('"Reintentar" se suma al reenvío en curso: el resultado lo maneja solo la pantalla', async () => {
+    enqueue(run('a'), NOW);
+    let resolve!: (r: RunResult) => void;
+    finishRun.mockImplementation(() => new Promise((r) => (resolve = r)));
+    const onSent = vi.fn();
+    const flush = flushPending({ onSent });
+    await Promise.resolve();
+    expect(finishRun).toHaveBeenCalledTimes(1);
+    const ui = submitPending(base, result);
+    resolve(ok('a'));
+    await expect(ui).resolves.toMatchObject({ valid: true });
+    await flush;
+    expect(finishRun).toHaveBeenCalledTimes(1);
+    expect(onSent).not.toHaveBeenCalled();
+  });
+
+  it('si la pantalla ya recibió su error, un reenvío posterior sí avisa (onSent)', async () => {
+    finishRun.mockRejectedValueOnce(new ApiError(0, 'network', ''));
+    await expect(submitPending(base, result)).rejects.toMatchObject({ code: 'network' });
+    vi.setSystemTime(NOW + BACKOFF_MS[0]);
+    finishRun.mockResolvedValue(ok('a'));
+    const onSent = vi.fn();
+    await flushPending({ onSent });
+    expect(onSent).toHaveBeenCalledTimes(1);
+  });
+
+  it('tras recargar (sin pantalla), el reenvío avisa', async () => {
+    enqueue(run('a'), NOW);
+    resetPendingForTests();
+    finishRun.mockResolvedValue(ok('a'));
+    const onSent = vi.fn();
+    await flushPending({ onSent });
+    expect(onSent).toHaveBeenCalledTimes(1);
   });
 });
 

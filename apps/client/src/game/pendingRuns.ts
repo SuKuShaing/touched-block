@@ -29,6 +29,8 @@ export const MAX_ATTEMPTS = 8;
 export const BACKOFF_MS = [10_000, 30_000, 120_000, 300_000, 600_000] as const;
 /** Mínimo a esperar tras un 429 (el cliente no lee Retry-After). */
 export const RATE_LIMIT_WAIT_MS = 60_000;
+/** Tras un 401 del servidor: esperar esto (sin gastar intento) o a que cambie la sesión. */
+export const AUTH_WAIT_MS = 60_000;
 
 export interface PendingRun {
   runId: string;
@@ -48,6 +50,8 @@ export interface PendingRun {
   attempts: number;
   /** No reintentar antes de esto (Date.now()). */
   nextAt: number;
+  /** La espera es por un 401 del servidor: un cambio de sesión la adelanta. */
+  authWait?: boolean;
 }
 
 // ---------------------------------------------------------------- almacenamiento
@@ -70,28 +74,60 @@ function validRun(x: unknown): x is PendingRun {
     Array.isArray(r.inputs) &&
     (r.dailyDate === undefined || isStr(r.dailyDate)) &&
     isNum(r.attempts) &&
-    isNum(r.nextAt)
+    isNum(r.nextAt) &&
+    (r.authWait === undefined || typeof r.authWait === 'boolean')
   );
 }
 
 const expired = (r: PendingRun, now: number) => now - r.localStart > MAX_RUN_AGE_MS || r.localStart - now > MAX_RUN_AGE_MS;
 
-function parseCounted(raw: string | null, now: number): { runs: PendingRun[]; dropped: boolean } {
-  if (!raw) return { runs: [], dropped: false };
+interface Parsed {
+  runs: PendingRun[];
+  /** Había algo inválido o vencido (se reescribe sin eso). */
+  dropped: boolean;
+  /** Formato de una versión futura (`v` > 1): no se entiende, pero tampoco se borra ni se pisa. */
+  foreign: boolean;
+}
+
+function parseCounted(raw: string | null, now: number): Parsed {
+  if (!raw) return { runs: [], dropped: false, foreign: false };
   try {
     const d = JSON.parse(raw) as { v?: unknown; runs?: unknown };
-    if (!d || d.v !== 1 || !Array.isArray(d.runs)) return { runs: [], dropped: true };
+    if (d && isNum(d.v) && d.v > 1) return { runs: [], dropped: false, foreign: true };
+    if (!d || d.v !== 1 || !Array.isArray(d.runs)) return { runs: [], dropped: true, foreign: false };
     const runs = d.runs.filter(validRun).filter((r) => !expired(r, now));
-    return { runs, dropped: runs.length !== d.runs.length };
+    return { runs, dropped: runs.length !== d.runs.length, foreign: false };
   } catch {
-    return { runs: [], dropped: true };
+    return { runs: [], dropped: true, foreign: false };
   }
 }
 
 /** Lee la cola del texto guardado (lo inválido o vencido se descarta). Nunca lanza. */
 export const parsePending = (raw: string | null, now = Date.now()): PendingRun[] => parseCounted(raw, now).runs;
 
-const serialize = (runs: PendingRun[]) => JSON.stringify({ v: 1, runs });
+/*
+ * Formato guardado: {"v":1,"w":"<marca>","runs":[…]}. Cada partida se pasa a JSON una sola vez
+ * (`encode`) y el texto final se arma uniendo esos pedazos: una partida larga ocupa cientos de kB y
+ * volver a serializar la cola entera en cada paso trababa el final de la partida en Android.
+ * `w` cambia en cada escritura: así basta comparar el comienzo (y el largo) de lo que se lee de
+ * vuelta para saber si storage.set guardó, sin comparar todo el texto.
+ */
+const MARK_LEN = 10;
+const head = (w: string) => '{"v":1,"w":"' + w + '","runs":[';
+const TAIL = ']}';
+/** Largo fijo de lo que no son partidas (cabecera con la marca y cierre). */
+const OVERHEAD = head('x'.repeat(MARK_LEN)).length + TAIL.length;
+
+const encode = (r: PendingRun) => JSON.stringify(r);
+/** Largo del JSON guardado para estas partidas ya codificadas (sin armarlo). */
+const sizeOf = (parts: string[]) => parts.reduce((n, p) => n + p.length, OVERHEAD + Math.max(parts.length - 1, 0));
+
+let markSeq = 0;
+function newMark(): string {
+  markSeq = (markSeq + 1) % 1296;
+  const rnd = Math.floor(Math.random() * 36 ** 8).toString(36).padStart(8, '0');
+  return rnd + markSeq.toString(36).padStart(2, '0');
+}
 
 const listeners = new Set<() => void>();
 
@@ -110,39 +146,47 @@ function emit() {
 }
 
 /** Guarda la cola y la vuelve a leer para confirmar (storage.set falla en silencio). */
-function persist(runs: PendingRun[]): boolean {
-  const ok = write(runs);
+const persist = (runs: PendingRun[]) => persistParts(runs.map(encode));
+
+function persistParts(parts: string[]): boolean {
+  const ok = write(parts);
   // solo si quedó guardado (si no, quien escucha volvería a leer lo mismo y a intentar guardarlo)
   if (ok) emit();
   return ok;
 }
 
-function write(runs: PendingRun[]): boolean {
+function write(parts: string[]): boolean {
   try {
-    if (runs.length === 0) {
+    if (parts.length === 0) {
       storage.remove(PEND_KEY);
       return storage.get(PEND_KEY) === null;
     }
-    const json = serialize(runs);
+    const h = head(newMark());
+    const json = h + parts.join(',') + TAIL;
     storage.set(PEND_KEY, json);
-    return storage.get(PEND_KEY) === json;
+    const got = storage.get(PEND_KEY);
+    // la marca nueva al comienzo, el mismo largo y el mismo final: es lo que se acaba de guardar
+    return got !== null && got.length === json.length && got.startsWith(h) && got.endsWith(parts[parts.length - 1].slice(-64) + TAIL);
   } catch {
     return false;
   }
 }
 
-/** La cola guardada, sin las vencidas (si había vencidas, se borran del almacenamiento). */
-export function loadPending(now = Date.now()): PendingRun[] {
+/** Lee la cola guardada (con lo vencido ya sacado del almacenamiento). */
+function loadParsed(now: number): Parsed {
   let raw: string | null = null;
   try {
     raw = storage.get(PEND_KEY);
   } catch {
-    return [];
+    return { runs: [], dropped: false, foreign: true };
   }
-  const { runs, dropped } = parseCounted(raw, now);
-  if (dropped) persist(runs);
-  return runs;
+  const p = parseCounted(raw, now);
+  if (p.dropped) persist(p.runs);
+  return p;
 }
+
+/** La cola guardada, sin las vencidas (si había vencidas, se borran del almacenamiento). */
+export const loadPending = (now = Date.now()): PendingRun[] => loadParsed(now).runs;
 
 /**
  * Agrega (o reemplaza, por runId) una partida. Tope: MAX_RUNS y MAX_CHARS, sacando primero las más
@@ -151,26 +195,32 @@ export function loadPending(now = Date.now()): PendingRun[] {
  */
 export function enqueue(rec: PendingRun, now = Date.now()): boolean {
   if (expired(rec, now)) return false;
-  const all = loadPending(now);
+  const { runs: all, foreign } = loadParsed(now);
+  // cola de una versión más nueva de la app: no se pisa (igual se envía desde la memoria)
+  if (foreign) return false;
   const prev = all.find((r) => r.runId === rec.runId);
   const item: PendingRun = prev ? { ...rec, attempts: Math.max(rec.attempts, prev.attempts) } : rec;
-  const alone = serialize([item]).length;
+  const itemJson = encode(item);
+  const alone = sizeOf([itemJson]);
   if (alone > MAX_SINGLE_CHARS) return false;
-  // las demás, de la más vieja a la más nueva
-  const others = all.filter((r) => r.runId !== rec.runId).sort((a, b) => a.localStart - b.localStart);
-  const build = () => [...others, item];
+  // las demás, de la más vieja a la más nueva, cada una serializada una sola vez
+  const others = all
+    .filter((r) => r.runId !== rec.runId)
+    .sort((a, b) => a.localStart - b.localStart)
+    .map(encode);
   if (alone > MAX_CHARS) others.length = 0;
-  while (others.length > 0 && (others.length + 1 > MAX_RUNS || serialize(build()).length > MAX_CHARS)) others.shift();
-  if (persist(build())) return true;
+  let total = sizeOf([...others, itemJson]);
+  while (others.length > 0 && (others.length + 1 > MAX_RUNS || total > MAX_CHARS)) total -= others.shift()!.length + 1;
+  if (persistParts([...others, itemJson])) return true;
   // no cupo (cupo del navegador compartido con las demás claves): se saca la más vieja y se prueba otra vez
   if (others.length > 0) {
     others.shift();
-    if (persist(build())) return true;
+    if (persistParts([...others, itemJson])) return true;
   }
   return false;
 }
 
-/** Saca una partida de la cola. */
+/** Saca una partida de la cola (si era la única, solo borra la clave, sin volver a serializar). */
 export function removePending(runId: string, now = Date.now()) {
   const all = loadPending(now);
   const rest = all.filter((r) => r.runId !== runId);
@@ -181,7 +231,9 @@ function updatePending(runId: string, patch: Partial<PendingRun>, now: number) {
   const all = loadPending(now);
   const i = all.findIndex((r) => r.runId === runId);
   if (i < 0) return;
-  all[i] = { ...all[i], ...patch };
+  const next: PendingRun = { ...all[i], ...patch };
+  if (next.authWait === undefined) delete next.authWait;
+  all[i] = next;
   persist(all);
 }
 
@@ -195,7 +247,8 @@ export function isPendingRun(runId: string, now = Date.now()): boolean {
 /**
  * Qué hacer con un error del finish:
  * - `retry`: sin respuesta, 5xx o 429; se reintenta con espera creciente.
- * - `wait`: falta la sesión de la cuenta con que se jugó (401); se espera sin gastar un intento.
+ * - `wait`: falta la sesión de la cuenta con que se jugó (401); se espera sin gastar un intento
+ *   (a que cambie la sesión, o AUTH_WAIT_MS si el 401 vino del servidor).
  * - `already`: 409 run_already_finished de una API anterior al finish idempotente: ya se envió.
  * - `final`: definitivo (400, 403, 404, 410, 413, otro 409, sin API); se descarta.
  */
@@ -269,7 +322,14 @@ export function sendPending(rec: PendingRun): Promise<RunResult> {
 function afterFailure(rec: PendingRun, e: unknown) {
   const now = Date.now();
   const kind = classifyFailure(e);
-  if (kind === 'wait') return;
+  if (kind === 'wait') {
+    // sesión local de otra cuenta: no se mandó nada; se espera a que cambie la sesión
+    if (e instanceof ApiError && e.code === SESSION_MISMATCH) return;
+    // 401 del servidor: sin esto se reintentaría cada pocos segundos hasta vencer
+    rec.nextAt = now + AUTH_WAIT_MS;
+    rec.authWait = true;
+    return updatePending(rec.runId, { nextAt: rec.nextAt, authWait: true }, now);
+  }
   if (kind !== 'retry') return removePending(rec.runId, now);
   const stored = loadPending(now).find((r) => r.runId === rec.runId);
   const attempts = Math.max(stored?.attempts ?? 0, rec.attempts) + 1;
@@ -277,7 +337,8 @@ function afterFailure(rec: PendingRun, e: unknown) {
   if (attempts >= MAX_ATTEMPTS) return removePending(rec.runId, now);
   const nextAt = now + backoffMs(attempts, e);
   rec.nextAt = nextAt;
-  updatePending(rec.runId, { attempts, nextAt }, now);
+  delete rec.authWait;
+  updatePending(rec.runId, { attempts, nextAt, authWait: undefined }, now);
 }
 
 /** Lo necesario de una partida terminada para guardarla en la cola. */
@@ -311,8 +372,18 @@ export function submitPending(run: FinishedServerRun, r: { inputs: TapInput[]; k
     nextAt: 0,
   };
   if (!inflight.has(rec.runId)) enqueue(rec);
-  return sendPending(rec);
+  const p = sendPending(rec);
+  // la pantalla final se encarga del resultado de este envío (aunque lo haya empezado el reenvío)
+  uiOwned.add(p);
+  return p;
 }
+
+/**
+ * Envíos cuyo resultado muestra la pantalla final (`submitPending`). Es por promesa, no por partida:
+ * un reenvío posterior (después de recargar, o tras un error que la pantalla ya mostró) es otra
+ * promesa y sí avisa.
+ */
+const uiOwned = new WeakSet<Promise<RunResult>>();
 
 // ---------------------------------------------------------------- reenvío en segundo plano
 
@@ -323,22 +394,30 @@ export interface FlushHandlers {
   onAlready?(rec: PendingRun): void;
 }
 
+export interface FlushOptions {
+  /** Cambió la sesión: las que esperaban por un 401 del servidor se intentan ya. */
+  sessionChanged?: boolean;
+}
+
 let flushing: Promise<void> | null = null;
 
 /**
  * Reenvía, una por una, las partidas de la cola que ya tocan y que se pueden mandar con la sesión
- * actual. Si ya hay un reenvío en curso, devuelve ese.
+ * actual. Si ya hay un reenvío en curso, devuelve ese. Si la pantalla final se sumó al mismo envío
+ * ("Reintentar"), el resultado lo maneja ella y aquí no se llama a `onSent`.
  */
-export function flushPending(h: FlushHandlers): Promise<void> {
+export function flushPending(h: FlushHandlers, opts: FlushOptions = {}): Promise<void> {
   if (!flushing) {
     flushing = (async () => {
       for (const rec of loadPending()) {
-        if (inflight.has(rec.runId) || rec.nextAt > Date.now() || !canSendWith(rec, session.get())) continue;
+        const due = rec.nextAt <= Date.now() || (!!opts.sessionChanged && !!rec.authWait);
+        if (inflight.has(rec.runId) || !due || !canSendWith(rec, session.get())) continue;
         // pudo enviarse (y salir de la cola) mientras se reenviaba la anterior
         if (!loadPending().some((r) => r.runId === rec.runId)) continue;
         let res: RunResult;
+        const p = sendPending(rec);
         try {
-          res = await sendPending(rec);
+          res = await p;
         } catch (e) {
           if (classifyFailure(e) === 'already') {
             try {
@@ -347,6 +426,7 @@ export function flushPending(h: FlushHandlers): Promise<void> {
           }
           continue;
         }
+        if (uiOwned.has(p)) continue;
         try {
           await h.onSent(rec, res);
         } catch {}
