@@ -24,6 +24,7 @@ import type { RunResult } from '@/api/types';
 import {
   AUTH_WAIT_MS,
   BACKOFF_MS,
+  EARLY_RETRY_MIN_MS,
   MAX_ATTEMPTS,
   MAX_CHARS,
   MAX_RUN_AGE_MS,
@@ -36,7 +37,9 @@ import {
   canSendWith,
   classifyFailure,
   enqueue,
+  failKindOf,
   flushPending,
+  isDue,
   isPendingRun,
   loadPending,
   nextPendingAt,
@@ -435,6 +438,112 @@ describe('flushPending', () => {
     expect(onSent).not.toHaveBeenCalled();
     resolve(ok('a'));
     await p;
+  });
+});
+
+describe('volver la conexión adelanta la espera', () => {
+  /** Partida con `n` fallos del tipo `e`, el último hace `ago` ms (la hora vuelve a NOW). */
+  async function failed(id: string, e: ApiError, n: number, ago: number) {
+    vi.setSystemTime(NOW - ago);
+    enqueue(run(id), NOW - ago);
+    finishRun.mockRejectedValue(e);
+    for (let i = 0; i < n; i++) {
+      await expect(sendPending(run(id))).rejects.toThrow();
+    }
+    vi.setSystemTime(NOW);
+    finishRun.mockReset();
+    return loadPending(NOW).find((r) => r.runId === id)!;
+  }
+  const net = new ApiError(0, 'network', '');
+  const s503 = new ApiError(503, 'http_503', '');
+  const s429 = new ApiError(429, 'rate_limited', '');
+
+  it('guarda el tipo del último fallo (y lo quita con un 401)', async () => {
+    expect(failKindOf(net)).toBe('net');
+    expect(failKindOf(new ApiError(0, 'timeout', ''))).toBe('net');
+    expect(failKindOf(s503)).toBe('server');
+    expect(failKindOf(s429)).toBe('rate');
+    expect(failKindOf(new Error('x'))).toBeUndefined();
+    expect((await failed('a', net, 1, 0)).lastFail).toBe('net');
+    expect((await failed('b', s503, 1, 0)).lastFail).toBe('server');
+    expect((await failed('c', s429, 1, 0)).lastFail).toBe('rate');
+    // un error que no es ApiError no deja tipo (no se adelanta)
+    const d = await failed('d', new Error('raro') as never, 1, 0);
+    expect(d.attempts).toBe(1);
+    expect('lastFail' in d).toBe(false);
+    // 401 después de un fallo de red: manda la espera por sesión
+    authed('u1');
+    const r = run('e', { userId: 'u1', claimToken: undefined, attempts: 2, nextAt: NOW + 1, lastFail: 'net' });
+    enqueue(r, NOW);
+    finishRun.mockRejectedValue(new ApiError(401, 'unauthorized', ''));
+    await expect(sendPending(r)).rejects.toThrow();
+    const e = loadPending(NOW).find((x) => x.runId === 'e')!;
+    expect(e).toMatchObject({ attempts: 2, authWait: true });
+    expect('lastFail' in e).toBe(false);
+    expect(isDue(e, { networkBack: true, appResumed: true }, NOW)).toBe(false);
+  });
+
+  it('online: manda ya la que falló por red, aunque falten minutos del intervalo', async () => {
+    const r = await failed('a', net, 4, 60_000); // 4.º fallo hace 1 min: espera 5 min
+    expect(r).toMatchObject({ attempts: 4, nextAt: NOW - 60_000 + BACKOFF_MS[3], lastFail: 'net' });
+    // sin la opción, no toca
+    await flushPending({ onSent: vi.fn() });
+    expect(finishRun).not.toHaveBeenCalled();
+    finishRun.mockResolvedValue(ok('a'));
+    const onSent = vi.fn();
+    await flushPending({ onSent }, { networkBack: true });
+    expect(finishRun).toHaveBeenCalledTimes(1);
+    expect(onSent).toHaveBeenCalledTimes(1);
+    expect(ids()).toEqual([]);
+  });
+
+  it('si vuelve a fallar, cuenta el intento como siempre', async () => {
+    await failed('a', net, 3, 60_000);
+    finishRun.mockRejectedValue(net);
+    await flushPending({ onSent: vi.fn() }, { networkBack: true });
+    expect(loadPending(NOW)[0]).toMatchObject({ attempts: 4, nextAt: NOW + BACKOFF_MS[3], lastFail: 'net' });
+  });
+
+  it('online no adelanta 5xx, 429 ni 401; abrir la app adelanta red y 5xx pero no 429 ni 401', async () => {
+    await failed('net', net, 3, 60_000);
+    await failed('srv', s503, 3, 60_000);
+    // la cola guarda hasta MAX_RUNS (3): el 429 se revisa aparte
+    const rate = await failed('rate', s429, 3, 60_000);
+    removePending('rate', NOW);
+    expect(isDue(rate, { networkBack: true, appResumed: true, sessionChanged: true }, NOW)).toBe(false);
+    authed('u1');
+    enqueue(run('auth', { userId: 'u1', claimToken: undefined, attempts: 3, nextAt: NOW + AUTH_WAIT_MS, authWait: true }), NOW);
+    const sent: string[] = [];
+    finishRun.mockImplementation(async (id: string) => {
+      sent.push(id);
+      return ok(id);
+    });
+    await flushPending({ onSent: vi.fn() }, { networkBack: true });
+    expect(sent).toEqual(['net']);
+    await flushPending({ onSent: vi.fn() }, { networkBack: true, appResumed: true });
+    expect(sent).toEqual(['net', 'srv']);
+    expect(ids()).toEqual(['auth']);
+  });
+
+  it('no adelanta si el último fallo fue hace menos de EARLY_RETRY_MIN_MS (no gasta intentos sin red)', async () => {
+    const r = await failed('a', net, 3, EARLY_RETRY_MIN_MS - 1);
+    expect(isDue(r, { networkBack: true, appResumed: true }, NOW)).toBe(false);
+    expect(isDue(r, { networkBack: true }, NOW + 1)).toBe(true);
+    await flushPending({ onSent: vi.fn() }, { networkBack: true, appResumed: true });
+    expect(finishRun).not.toHaveBeenCalled();
+  });
+
+  it('cola guardada antes (sin lastFail) y valores desconocidos: se leen y esperan nextAt', () => {
+    const old = run('a', { attempts: 3, nextAt: NOW + 60_000 });
+    const raw = JSON.stringify({ v: 1, runs: [old, { ...run('b', { attempts: 3, nextAt: NOW + 60_000 }), lastFail: 'otro' }] });
+    const runs = parsePending(raw, NOW);
+    expect(runs.map((x) => x.runId)).toEqual(['a', 'b']);
+    for (const x of runs) {
+      expect(isDue(x, { networkBack: true, appResumed: true }, NOW)).toBe(false);
+      expect(isDue(x, {}, NOW + 60_000)).toBe(true);
+    }
+    // un tipo que no es texto sí invalida (como los demás campos)
+    expect(parsePending(JSON.stringify({ v: 1, runs: [{ ...old, lastFail: 3 }] }), NOW)).toEqual([]);
   });
 });
 

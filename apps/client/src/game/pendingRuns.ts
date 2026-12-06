@@ -52,7 +52,15 @@ export interface PendingRun {
   nextAt: number;
   /** La espera es por un 401 del servidor: un cambio de sesión la adelanta. */
   authWait?: boolean;
+  /**
+   * Tipo del último fallo reintentable: `net` (sin respuesta, status 0), `server` (5xx) o `rate`
+   * (429). Decide si volver la conexión o abrir la app adelantan la espera (ver `FlushOptions`).
+   * Opcional: las colas guardadas antes no lo traen (y entonces se espera `nextAt`, como antes).
+   */
+  lastFail?: FailKind;
 }
+
+export type FailKind = 'net' | 'server' | 'rate';
 
 // ---------------------------------------------------------------- almacenamiento
 
@@ -75,7 +83,9 @@ function validRun(x: unknown): x is PendingRun {
     (r.dailyDate === undefined || isStr(r.dailyDate)) &&
     isNum(r.attempts) &&
     isNum(r.nextAt) &&
-    (r.authWait === undefined || typeof r.authWait === 'boolean')
+    (r.authWait === undefined || typeof r.authWait === 'boolean') &&
+    // cualquier texto: un valor que esta versión no conoce no descarta la partida, solo no adelanta nada
+    (r.lastFail === undefined || typeof r.lastFail === 'string')
   );
 }
 
@@ -233,6 +243,7 @@ function updatePending(runId: string, patch: Partial<PendingRun>, now: number) {
   if (i < 0) return;
   const next: PendingRun = { ...all[i], ...patch };
   if (next.authWait === undefined) delete next.authWait;
+  if (next.lastFail === undefined) delete next.lastFail;
   all[i] = next;
   persist(all);
 }
@@ -261,6 +272,15 @@ export function classifyFailure(e: unknown): FailureKind {
   if (e.status === 409 && e.code === 'run_already_finished') return 'already';
   if (e.status === 429 || e.status >= 500) return 'retry';
   return 'final';
+}
+
+/** Tipo de un fallo reintentable (`retry`); undefined si no es de red, 5xx ni 429. */
+export function failKindOf(e: unknown): FailKind | undefined {
+  if (!(e instanceof ApiError)) return undefined;
+  if (e.status === 0) return 'net';
+  if (e.status === 429) return 'rate';
+  if (e.status >= 500) return 'server';
+  return undefined;
 }
 
 /** Espera tras `attempts` intentos fallidos (1 = el primero). */
@@ -328,7 +348,8 @@ function afterFailure(rec: PendingRun, e: unknown) {
     // 401 del servidor: sin esto se reintentaría cada pocos segundos hasta vencer
     rec.nextAt = now + AUTH_WAIT_MS;
     rec.authWait = true;
-    return updatePending(rec.runId, { nextAt: rec.nextAt, authWait: true }, now);
+    delete rec.lastFail;
+    return updatePending(rec.runId, { nextAt: rec.nextAt, authWait: true, lastFail: undefined }, now);
   }
   if (kind !== 'retry') return removePending(rec.runId, now);
   const stored = loadPending(now).find((r) => r.runId === rec.runId);
@@ -336,9 +357,12 @@ function afterFailure(rec: PendingRun, e: unknown) {
   rec.attempts = attempts;
   if (attempts >= MAX_ATTEMPTS) return removePending(rec.runId, now);
   const nextAt = now + backoffMs(attempts, e);
+  const lastFail = failKindOf(e);
   rec.nextAt = nextAt;
   delete rec.authWait;
-  updatePending(rec.runId, { attempts, nextAt, authWait: undefined }, now);
+  if (lastFail) rec.lastFail = lastFail;
+  else delete rec.lastFail;
+  updatePending(rec.runId, { attempts, nextAt, authWait: undefined, lastFail }, now);
 }
 
 /** Lo necesario de una partida terminada para guardarla en la cola. */
@@ -397,6 +421,36 @@ export interface FlushHandlers {
 export interface FlushOptions {
   /** Cambió la sesión: las que esperaban por un 401 del servidor se intentan ya. */
   sessionChanged?: boolean;
+  /**
+   * Pudo volver la conexión (evento `online`, abrir la app o volver a verla): las que fallaron por red
+   * (`lastFail: 'net'`) se intentan ya, sin esperar el resto del intervalo.
+   */
+  networkBack?: boolean;
+  /**
+   * Se abrió la app o se volvió a ver: además, las que fallaron por un 5xx se intentan ya. No con
+   * `online` (la red del cliente no dice nada del servidor, y en móvil ese evento se repite) ni para
+   * un 429 o un 401 (esas esperas se respetan siempre).
+   */
+  appResumed?: boolean;
+}
+
+/**
+ * Entre dos intentos adelantados de la misma partida, al menos esto desde el último fallo: cada
+ * intento cuenta para MAX_ATTEMPTS, y abrir y cerrar la app sin red no debe gastarlos todos en
+ * segundos.
+ */
+export const EARLY_RETRY_MIN_MS = BACKOFF_MS[0];
+
+/** ¿Toca esta partida ahora? (`nextAt` pasado o una de las excepciones de `opts`). */
+export function isDue(rec: PendingRun, opts: FlushOptions = {}, now = Date.now()): boolean {
+  if (rec.nextAt <= now) return true;
+  if (opts.sessionChanged && rec.authWait) return true;
+  if (rec.authWait) return false;
+  const early = (opts.networkBack && rec.lastFail === 'net') || (opts.appResumed && (rec.lastFail === 'net' || rec.lastFail === 'server'));
+  if (!early) return false;
+  // hora del último fallo: nextAt menos la espera que se le dio (red y 5xx no usan la de 429)
+  const failedAt = rec.nextAt - backoffMs(rec.attempts);
+  return now - failedAt >= EARLY_RETRY_MIN_MS;
 }
 
 let flushing: Promise<void> | null = null;
@@ -410,8 +464,7 @@ export function flushPending(h: FlushHandlers, opts: FlushOptions = {}): Promise
   if (!flushing) {
     flushing = (async () => {
       for (const rec of loadPending()) {
-        const due = rec.nextAt <= Date.now() || (!!opts.sessionChanged && !!rec.authWait);
-        if (inflight.has(rec.runId) || !due || !canSendWith(rec, session.get())) continue;
+        if (inflight.has(rec.runId) || !isDue(rec, opts) || !canSendWith(rec, session.get())) continue;
         // pudo enviarse (y salir de la cola) mientras se reenviaba la anterior
         if (!loadPending().some((r) => r.runId === rec.runId)) continue;
         let res: RunResult;

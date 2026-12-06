@@ -10,7 +10,7 @@ import { toast } from '@/components/Toast';
 import { features } from '@/config';
 import { markDailyClaimed, recordDailyGuestResult } from '@/lib/daily';
 import { lifecycle } from '@/platform/lifecycle';
-import { type PendingRun, flushPending, nextPendingAt, shouldAutoClaim, subscribePending } from './pendingRuns';
+import { type FlushOptions, type PendingRun, flushPending, nextPendingAt, shouldAutoClaim, subscribePending } from './pendingRuns';
 
 /** Aviso discreto cuando se guarda una partida reenviada en segundo plano. */
 export const DEFERRED_SAVED_TEXT = 'Se guardó una partida que había quedado pendiente';
@@ -70,9 +70,9 @@ export function usePendingRunsFlush(qc: QueryClient) {
       const at = nextPendingAt();
       if (at === null) return;
       const wait = Math.min(MAX_TIMEOUT_MS, Math.max(MIN_WAIT_MS, at - Date.now()));
-      timer = setTimeout(run, wait);
+      timer = setTimeout(() => run(), wait);
     };
-    const run = (sessionChanged = false) => {
+    const run = (opts: FlushOptions = {}) => {
       if (!alive) return;
       void flushPending(
         {
@@ -80,14 +80,16 @@ export function usePendingRunsFlush(qc: QueryClient) {
           // API anterior al finish idempotente: ya estaba enviada; se refresca sin aviso
           onAlready: () => invalidate(qc),
         },
-        // las que esperaban por un 401 del servidor se intentan ya con la sesión nueva
-        { sessionChanged },
+        opts,
       ).finally(schedule);
     };
 
-    run();
+    // al abrir o volver a ver la app pudo volver la red (y el servidor): las que fallaron por red o
+    // por un 5xx se intentan sin esperar el resto del intervalo (ver FlushOptions)
+    const resumed: FlushOptions = { networkBack: true, appResumed: true };
+    run(resumed);
     const offVisibility = lifecycle.onVisibility((visible) => {
-      if (visible) run();
+      if (visible) run(resumed);
     });
     const offQueue = subscribePending(schedule);
     let lastSession = sessionKey(session.get());
@@ -95,12 +97,14 @@ export function usePendingRunsFlush(qc: QueryClient) {
       const k = sessionKey(session.get());
       if (k === lastSession) return;
       lastSession = k;
-      run(true);
+      // las que esperaban por un 401 del servidor se intentan ya con la sesión nueva
+      run({ sessionChanged: true });
     });
     let offOnline = () => {};
     if (Platform.OS === 'web') {
       try {
-        const onOnline = () => run();
+        // volvió la red: solo las que fallaron por red (no las de 5xx, 429 ni 401)
+        const onOnline = () => run({ networkBack: true });
         window.addEventListener('online', onOnline);
         offOnline = () => {
           try {
