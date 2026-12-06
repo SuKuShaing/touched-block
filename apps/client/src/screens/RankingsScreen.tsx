@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, type LayoutChangeEvent, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorMessage } from '@/api/client';
@@ -137,8 +137,13 @@ interface OutOfTop {
   missed: number;
 }
 
-/** Ancho de la columna "#": 30 alcanza hasta "100"; "1.000" (histórico) necesita más. */
-const rankWidth = (entries: LeaderboardEntry[]) => Math.max(30, ...entries.map((e) => 9 * fmtCount(e.rank).length + 4));
+/**
+ * Ancho de la columna "#": 30 alcanza hasta "100"; "1.000" (histórico) necesita más. Con páginas se
+ * mide con el mayor puesto posible del ranking (`maxRank`), para que la columna del nombre no se
+ * corra al cambiar de página; sin él (API vieja, reto diario), con los puestos de la lista.
+ */
+const rankWidth = (entries: LeaderboardEntry[], maxRank?: number) =>
+  Math.max(30, ...[...entries.map((e) => e.rank), maxRank ?? 0].map((r) => 9 * fmtCount(r).length + 4));
 
 function Board({
   entries,
@@ -148,6 +153,7 @@ function Board({
   menu,
   outOfTop,
   scrollMark,
+  maxRank,
 }: {
   entries: LeaderboardEntry[];
   emptyText: string;
@@ -158,6 +164,8 @@ function Board({
   outOfTop?: OutOfTop | null;
   /** Para desplazarse hasta mi fila (`useScrollToMe`). */
   scrollMark?: ScrollMark;
+  /** Mayor puesto que puede mostrar este ranking (ancho fijo de la columna "#" entre páginas). */
+  maxRank?: number;
 }) {
   if (!entries.length)
     return (
@@ -165,7 +173,7 @@ function Board({
         <Text style={styles.muted}>{emptyText}</Text>
       </Center>
     );
-  const rw = rankWidth(entries);
+  const rw = rankWidth(entries, maxRank);
   return (
     <View style={[styles.list, stale && styles.stale]} onLayout={scrollMark?.onList}>
       <View style={[styles.row, styles.head]}>
@@ -174,41 +182,46 @@ function Board({
         <Text style={[styles.k, styles.headT]}>Bloques</Text>
         <Text style={[styles.m, styles.headT]}>Esc.</Text>
       </View>
-      {entries.map((e, i) => [
-        e.isMe && scrollMark ? <ScrollMarker key={'mark:' + scrollMark.token} mark={scrollMark} /> : null,
-        <PlayerHoverArea
-          key={e.userId}
-          menu={menu}
-          user={e.isMe ? null : e}
-          style={[styles.row, e.isMe && styles.rowMe, i === entries.length - 1 && !outOfTop && styles.rowLast]}
-        >
-          <Text style={[styles.rank, { width: rw }, e.rank <= 3 && styles.gold]}>{fmtCount(e.rank)}</Text>
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel={`Ver perfil de ${e.username}`}
-            onPress={() => onUser(e.username)}
-            style={styles.userBtn}
-            hitSlop={4}
-            {...(e.isMe ? {} : playerLongPress(menu, e))}
+      {entries.map((e, i) => (
+        <Fragment key={e.userId}>
+          {e.isMe && scrollMark ? <ScrollMarker key={'mark:' + scrollMark.token} mark={scrollMark} /> : null}
+          <PlayerHoverArea
+            menu={menu}
+            user={e.isMe ? null : e}
+            style={[styles.row, e.isMe && styles.rowMe, i === entries.length - 1 && !outOfTop && styles.rowLast]}
           >
-            <View style={styles.userRow}>
-              <Text style={[styles.user, e.isMe && styles.me]} numberOfLines={1}>
-                {flag(e.country)} {e.username}
-              </Text>
-              <TierBadge tier={e.tier} size="sm" />
-            </View>
-          </Pressable>
-          <Text style={styles.k}>{e.killed}</Text>
-          <Text style={styles.m}>{e.missed}</Text>
-        </PlayerHoverArea>,
-      ])}
+            <Text style={[styles.rank, { width: rw }, e.rank <= 3 && styles.gold]}>{fmtCount(e.rank)}</Text>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`Ver perfil de ${e.username}`}
+              onPress={() => onUser(e.username)}
+              style={styles.userBtn}
+              hitSlop={4}
+              {...(e.isMe ? {} : playerLongPress(menu, e))}
+            >
+              <View style={styles.userRow}>
+                <Text style={[styles.user, e.isMe && styles.me]} numberOfLines={1}>
+                  {flag(e.country)} {e.username}
+                </Text>
+                <TierBadge tier={e.tier} size="sm" />
+              </View>
+            </Pressable>
+            <Text style={styles.k}>{e.killed}</Text>
+            <Text style={styles.m}>{e.missed}</Text>
+          </PlayerHoverArea>
+        </Fragment>
+      ))}
       {outOfTop ? (
         <>
           <View style={styles.row}>
             <Text style={[styles.rank, { width: rw }, styles.gap]}>…</Text>
           </View>
           {scrollMark ? <ScrollMarker key={'mark:' + scrollMark.token} mark={scrollMark} /> : null}
-          <View style={[styles.row, styles.rowMe, styles.rowLast]} accessibilityLabel={`Tu puesto: ${outOfTop.rankText}`}>
+          <View
+            style={[styles.row, styles.rowMe, styles.rowLast]}
+            accessible
+            accessibilityLabel={`Tu puesto: ${outOfTop.rankText}, ${outOfTop.killed} bloques, ${outOfTop.missed} escapados`}
+          >
             <Text style={[styles.user, styles.me, styles.flex1]} numberOfLines={1}>
               {outOfTop.rankText} · Tú
             </Text>
@@ -387,7 +400,11 @@ export function RankingsScreen() {
   const general = useLeaderboard(scope, period, lbCountry, page, !daily && tab !== 'me' && canFetch);
   const dailyLb = useDailyLeaderboard(today, scope, scope === 'country' ? myCountry : null, daily && canFetch);
   const lb = daily ? dailyLb : general;
-  const pg = pager(general.data, daily);
+  // Sin los datos provisorios (los del filtro anterior), para no mostrar sus números de página.
+  const pg = pager(general.isPlaceholderData ? undefined : general.data, daily);
+  const gData = general.data;
+  // Mayor puesto del ranking paginado: min(total, tope) o, en amigos, el total.
+  const maxRank = gData?.visibleTotal ?? (gData?.cap != null ? Math.min(gData.cap, gData.total) : undefined);
   const asOf = showAsOf(general.data, daily);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const gd = !daily && general.isSuccess && !general.isPlaceholderData ? general.data : null;
@@ -441,6 +458,7 @@ export function RankingsScreen() {
           menu={menu}
           outOfTop={!daily && pg.outOfTop && general.data?.me ? { ...pg.outOfTop, killed: general.data.me.killed, missed: general.data.me.missed } : null}
           scrollMark={daily ? undefined : scrollMark}
+          maxRank={daily ? undefined : maxRank}
         />
         <Pager state={pg} onPage={(p) => setPicked({ ctx, page: p })} />
       </>
