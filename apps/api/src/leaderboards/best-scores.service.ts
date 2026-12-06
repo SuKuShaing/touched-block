@@ -71,10 +71,17 @@ export class BestScoresService {
 
   /**
    * Mejor partida del usuario en la ventana móvil `period` que termina en `now` (exacta, leída de
-   * Run con el índice [userId, status, finishedAt]). `excludeRunId` deja fuera una partida.
+   * Run con el índice [userId, status, finishedAt]). `excludeRunId` deja fuera una partida. `db` permite
+   * leer dentro de una transacción.
    */
-  async windowBest(userId: string, period: WindowPeriod, now: Date, excludeRunId?: string): Promise<WindowBest | null> {
-    const run = await this.prisma.run.findFirst({
+  async windowBest(
+    userId: string,
+    period: WindowPeriod,
+    now: Date,
+    excludeRunId?: string,
+    db: Db = this.prisma,
+  ): Promise<WindowBest | null> {
+    const run = await db.run.findFirst({
       where: {
         userId,
         ...RANKED_RUN,
@@ -89,17 +96,18 @@ export class BestScoresService {
 
   /**
    * Ventanas móviles (que terminan en `now`) donde la partida `runId`, ya guardada, quedó como el
-   * mejor puntaje del usuario: ninguna otra partida de la ventana es igual o mejor.
+   * mejor puntaje del usuario: ninguna otra partida de la ventana es igual o mejor. `db` permite leerlo dentro de una
+   * transacción (por eso las consultas van una tras otra: el cliente de una transacción usa una
+   * sola conexión).
    */
-  async improvedWindows(userId: string, runId: string, score: Score, now: Date): Promise<WindowPeriod[]> {
-    const res = await Promise.all(
-      WINDOW_PERIODS.map(async (p) => {
-        if (score.achievedAt < windowStart(p, now)!) return false;
-        const other = await this.windowBest(userId, p, now, runId);
-        return !other || isBetter(score, other);
-      }),
-    );
-    return WINDOW_PERIODS.filter((_, i) => res[i]);
+  async improvedWindows(userId: string, runId: string, score: Score, now: Date, db: Db = this.prisma): Promise<WindowPeriod[]> {
+    const improved: WindowPeriod[] = [];
+    for (const p of WINDOW_PERIODS) {
+      if (score.achievedAt < windowStart(p, now)!) continue;
+      const other = await this.windowBest(userId, p, now, runId, db);
+      if (!other || isBetter(score, other)) improved.push(p);
+    }
+    return improved;
   }
 
   /**

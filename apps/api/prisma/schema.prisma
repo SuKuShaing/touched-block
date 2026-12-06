@@ -141,6 +141,11 @@ model Run {
   /// La manda el cliente en POST /runs o se deduce del User-Agent; null en las partidas anteriores a
   /// la columna o si no se supo. Consultas de ejemplo (móvil vs PC) en docs/api.md.
   platform       String?   @db.VarChar(16)
+  /// Parte guardada de la respuesta de POST /runs/:id/finish (o /claim), escrita en la misma
+  /// transacción que el cambio de estado: { v: 1, kind: "account" | "guest" | "rejected", ... }.
+  /// Permite responder lo mismo a un reintento (idempotencia). null en las partidas sin terminar y
+  /// en las terminadas antes de la columna. La limpieza no la toca.
+  result         Json?
   startedAt      DateTime  @default(now())
   finishedAt     DateTime?
   claimedAt      DateTime?

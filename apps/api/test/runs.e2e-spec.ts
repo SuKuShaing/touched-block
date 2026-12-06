@@ -70,13 +70,19 @@ describe('partidas', () => {
     expect(finish.body).toMatchObject({ valid: true, killed: game.killed, missed: game.missed });
   });
 
-  it('no se puede terminar dos veces ni terminar la de otro', async () => {
+  it('terminar dos veces devuelve lo mismo (sin volver a contarla); no se puede terminar la de otro', async () => {
     const u = await t.login('r-4', 'Uno');
     const other = await t.login('r-5', 'Otro');
-    const { start } = await t.playRun(u, { kills: 1 });
+    const { start, finish } = await t.playRun(u, { kills: 1 });
+    // el reintento se acepta solo por identidad: los toques que manda se ignoran
     const again = await t.http().post(`/runs/${start.runId}/finish`).set(bearer(u)).send({ inputs: [], killed: 0, missed: 0 });
-    expect(again.status).toBe(409);
-    expect(again.body.code).toBe('run_already_finished');
+    expect(again.status).toBe(200);
+    expect(again.body).toEqual(finish.body);
+    // otro usuario no ve el resultado guardado
+    const peek = await t.http().post(`/runs/${start.runId}/finish`).set(bearer(other)).send({ inputs: [], killed: 0, missed: 0 });
+    expect(peek.status).toBe(403);
+    expect(peek.body).toMatchObject({ code: 'not_your_run' });
+    expect(peek.body.stats).toBeUndefined();
 
     const s2 = await t.http().post('/runs').set(bearer(u)).send({ fieldW: 390, fieldH: 640 }).expect(201);
     const steal = await t.http().post(`/runs/${s2.body.runId}/finish`).set(bearer(other)).send({ inputs: [], killed: 0, missed: 0 });
@@ -110,9 +116,14 @@ describe('partida de invitado', () => {
     const run = await t.prisma.run.findUnique({ where: { id: start.runId } });
     expect(run?.userId).toBe(u.id);
 
-    // no se puede reclamar dos veces
+    // reclamarla otra vez la misma cuenta devuelve lo mismo; otra cuenta recibe 409 sin datos
     const twice = await t.http().post(`/runs/${start.runId}/claim`).set(bearer(u)).send({ claimToken: start.claimToken });
-    expect(twice.status).toBe(409);
+    expect(twice.status).toBe(200);
+    expect(twice.body).toEqual(ok.body);
+    const other = await t.login('guest-1b', 'Ajena');
+    const stolen = await t.http().post(`/runs/${start.runId}/claim`).set(bearer(other)).send({ claimToken: start.claimToken });
+    expect(stolen.status).toBe(409);
+    expect(stolen.body).toEqual({ statusCode: 409, code: 'run_already_claimed', message: expect.any(String) });
   });
 
   it('terminar sin claimToken falla; una partida rechazada no se puede reclamar', async () => {

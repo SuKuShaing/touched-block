@@ -19,15 +19,16 @@ import { utcTs } from '../common/sql';
 import { DailyService, attemptsExhausted, dailyDateInvalid, guestClaimNotAllowed } from '../daily/daily.service';
 import { Prisma, type Run } from '../generated/prisma/client';
 import { BestScoresService, RANKED_RUN } from '../leaderboards/best-scores.service';
-import { type Period, windowKey, windowStart } from '../leaderboards/periods';
+import { type Period, type StoredPeriod, windowKey, windowStart } from '../leaderboards/periods';
+import type { Score } from '../leaderboards/ranking';
 import type { Db } from '../prisma/db';
 import { PrismaService } from '../prisma/prisma.service';
-import { type RunModeName, StatsService } from '../stats/stats.service';
+import { type PlayerStats, type RunModeName, StatsService } from '../stats/stats.service';
 import { UsersService } from '../users/users.service';
 import { challengeField, CommonFieldService } from './common-field.service';
 import type { ClaimRunDto, CreateRunDto, FinishRunDto } from './dto';
 import { type RunPlatform, resolvePlatform } from './platform';
-import { REJECT_MESSAGES, modsOf, verifyRun } from './run-verification';
+import { REJECT_MESSAGES, type RejectReason, modsOf, verifyRun } from './run-verification';
 import { deleteExpiredReports } from '../moderation/admin';
 
 /** Plazo para reclamar una partida de invitado después de terminarla. */
@@ -70,7 +71,60 @@ const ticksToMs = (ticks: number) => Math.round((ticks * 1000) / TICKS_PER_SECON
 const newSeed = () => randomSeed() & 0x7fffffff;
 
 /** Una partida leída sin los toques (finish y claim no los necesitan después de validar). */
-type RunWithoutInputs = Omit<Run, 'inputs'>;
+type RunRow = Omit<Run, 'inputs'>;
+
+/**
+ * Límites de la transacción de finish/claim (los de Prisma por defecto son 2 s y 5 s). Quedan por
+ * debajo de idle_in_transaction_session_timeout (15 s, DB_IDLE_IN_TRANSACTION_TIMEOUT_MS) y del
+ * statement_timeout de cada consulta. Si no hay conexión a tiempo: P2028 → 503 db_unavailable.
+ */
+export const RECORD_TX_MAX_WAIT_MS = 5_000;
+export const RECORD_TX_TIMEOUT_MS = 10_000;
+const RECORD_TX = { maxWait: RECORD_TX_MAX_WAIT_MS, timeout: RECORD_TX_TIMEOUT_MS };
+
+/**
+ * Parte fija de la respuesta de finish/claim, guardada en Run.result en la misma transacción que
+ * el cambio de estado (v: versión del formato). El resto se toma de la fila o se recalcula
+ * (ver RunsService.respond).
+ * - rejected / guest: sin datos extra.
+ * - account: `stats`; en modo normal `isNewBest` y `newBestPeriods`; en el diario `isBestToday`.
+ */
+export type StoredResult =
+  | { v: 1; kind: 'rejected' }
+  | { v: 1; kind: 'guest' }
+  | { v: 1; kind: 'account'; stats: PlayerStats; isNewBest?: boolean; newBestPeriods?: Period[]; isBestToday?: boolean };
+
+/** Lee Run.result; null si no hay (partida terminada antes de la columna) o no se reconoce. */
+export function storedResultOf(json: unknown): StoredResult | null {
+  if (!json || typeof json !== 'object') return null;
+  const r = json as { v?: unknown; kind?: unknown };
+  if (r.v !== 1) return null;
+  if (r.kind === 'rejected' || r.kind === 'guest') return r as StoredResult;
+  if (r.kind === 'account' && typeof (r as { stats?: unknown }).stats === 'object') return r as StoredResult;
+  return null;
+}
+
+/**
+ * Lo que cambió en BestScore al registrar una partida normal con cuenta: las filas donde quedó
+ * como récord (`improved`), el puntaje y el país actual del usuario. Lo devuelve la transacción
+ * para usarlo después del commit (RunsService.afterRecorded; mejora E).
+ */
+export interface RecordedBest {
+  userId: string;
+  improved: StoredPeriod[];
+  score: Score;
+  country: string | null;
+}
+
+/** Lo que devuelve la transacción de finish/claim cuando la gana. */
+interface Recorded {
+  run: RunRow;
+  core: StoredResult;
+  best: RecordedBest | null;
+}
+
+/** La transacción la perdió contra otra petición (ya confirmada): se responde lo que guardó la otra. */
+const LOST = Symbol('lost');
 
 interface NewRun {
   id?: string;
@@ -226,68 +280,84 @@ export class RunsService {
     });
   }
 
+  /**
+   * POST /runs/:id/finish, atómico e idempotente.
+   * - La identidad se comprueba ANTES de mirar el estado (otro usuario: 403, nunca el resultado).
+   * - Si la partida ya se terminó y tiene `result`, se responde lo mismo que la primera vez
+   *   (respond); los toques del reintento se ignoran (solo cuenta la identidad). Si se terminó con
+   *   una API anterior a la columna (`result` NULL): 409 run_already_finished.
+   * - verifyRun (replay, CPU pura) va fuera de la transacción. Dentro: la marca de estado
+   *   condicional y todo lo que depende de ella (reto, día, récords, estadísticas y `result`).
+   *   Si algo falla, nada queda escrito y la partida sigue 'started' (se puede reintentar).
+   * - Dos finish a la vez: el segundo espera el bloqueo de la fila, ve count 0 y responde lo que
+   *   guardó el primero (o gana, si el primero hizo rollback).
+   */
   async finish(runId: string, userId: string | undefined, dto: FinishRunDto) {
-    const run = await this.prisma.run.findUnique({ where: { id: runId }, omit: { inputs: true } });
+    const run = await this.findRun(runId);
     if (!run) throw runNotFound();
     if (run.userId) {
       if (run.userId !== userId) throw forbidden('Esta partida no es tuya.', 'not_your_run');
     } else if (!dto.claimToken || !matchesHash(dto.claimToken, run.claimTokenHash)) {
       throw forbidden('Falta el claimToken de la partida de invitado o no es válido.', 'invalid_claim_token');
     }
-    if (run.status !== 'started') throw conflict('Esta partida ya se terminó.', 'run_already_finished');
+    if (run.status !== 'started') return this.replayFinish(run, userId);
 
     const now = new Date();
     const v = verifyRun(run, { inputs: dto.inputs, killed: dto.killed, missed: dto.missed }, now);
     const ticks = v.ticks ?? null;
-    const res = await this.prisma.run.updateMany({
-      where: { id: run.id, status: 'started' },
-      data: {
-        status: v.valid ? 'valid' : 'rejected',
-        rejectReason: v.valid ? null : v.reason,
-        killed: v.killed ?? null,
-        missed: v.missed ?? null,
-        ticks,
-        durationMs: ticks === null ? null : ticksToMs(ticks),
-        bestStreak: v.bestStreak ?? null,
-        endReason: v.endReason ?? null,
-        // las rechazadas no guardan los toques (NULL de SQL, no el JSON null, para que cumpla `inputs IS NULL`)
-        inputs: v.valid ? (dto.inputs as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
-        finishedAt: now,
+    const outcome = await this.prisma.$transaction(
+      async (tx): Promise<typeof LOST | Recorded> => {
+        const res = await tx.run.updateMany({
+          where: { id: run.id, status: 'started' },
+          data: {
+            status: v.valid ? 'valid' : 'rejected',
+            rejectReason: v.valid ? null : v.reason,
+            killed: v.killed ?? null,
+            missed: v.missed ?? null,
+            ticks,
+            durationMs: ticks === null ? null : ticksToMs(ticks),
+            bestStreak: v.bestStreak ?? null,
+            endReason: v.endReason ?? null,
+            // las rechazadas no guardan los toques (NULL de SQL, no el JSON null, para que cumpla `inputs IS NULL`)
+            inputs: v.valid ? (dto.inputs as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
+            finishedAt: now,
+          },
+        });
+        // otra petición la terminó primero (ya confirmó): se responde lo que guardó ella
+        if (res.count !== 1) return LOST;
+        if (!v.valid) return this.saveResult(tx, run.id, { v: 1, kind: 'rejected' }, null);
+        const r: ValidResult = { killed: v.killed, missed: v.missed, ticks: v.ticks, bestStreak: v.bestStreak };
+        if (run.mode === 'duel' && run.challengeCode) {
+          await this.challenges.recordEntry(tx, { ...run, challengeCode: run.challengeCode }, r, now);
+        }
+        if (!run.userId) return this.saveResult(tx, run.id, { v: 1, kind: 'guest' }, null);
+        const { core, best } = await this.recordForUser(tx, run, run.userId, r, now, false);
+        return this.saveResult(tx, run.id, core, best);
       },
-    });
-    if (res.count !== 1) throw conflict('Esta partida ya se terminó.', 'run_already_finished');
-
-    const base = {
-      runId: run.id,
-      valid: v.valid,
-      killed: v.killed ?? null,
-      missed: v.missed ?? null,
-      durationMs: ticks === null ? null : ticksToMs(ticks),
-    };
-    if (!v.valid) return { ...base, reason: v.reason, message: REJECT_MESSAGES[v.reason] };
-    const r: ValidResult = { killed: v.killed, missed: v.missed, ticks: v.ticks, bestStreak: v.bestStreak };
-
-    if (run.mode === 'duel' && run.challengeCode) await this.challenges.recordEntry({ ...run, challengeCode: run.challengeCode }, r, now);
-    if (!run.userId) {
-      return {
-        ...base,
-        claimable: true,
-        claimExpiresAt: new Date(now.getTime() + CLAIM_WINDOW_MS).toISOString(),
-        ...(run.mode === 'duel' && run.challengeCode
-          ? { challenge: await this.challenges.view(run.challengeCode, { userId, runId: run.id }) }
-          : {}),
-        ...(run.mode === 'daily' && run.dailyDate
-          ? { daily: await this.daily.guestResult(run.dailyDate, { killed: r.killed, missed: r.missed, achievedAt: now }) }
-          : {}),
-      };
-    }
-    return { ...base, ...(await this.recordForUser(run, run.userId, r, now, false)) };
+      RECORD_TX,
+    );
+    if (outcome === LOST) return this.replayFinish(await this.findRun(runId), userId);
+    this.afterRecorded(outcome.best);
+    return this.respond(outcome.run, outcome.core, userId);
   }
 
-  async claim(runId: string, userId: string, dto: ClaimRunDto) {
-    const run = await this.prisma.run.findUnique({ where: { id: runId }, omit: { inputs: true } });
+  /** Reintento de un finish (la identidad ya se comprobó): el resultado guardado, o 409 si no hay. */
+  private async replayFinish(run: RunRow | null, viewerUserId: string | undefined) {
     if (!run) throw runNotFound();
-    if (run.userId) throw conflict('Esta partida ya tiene dueño.', 'run_already_claimed');
+    const core = storedResultOf(run.result);
+    if (run.status === 'started' || !core) throw conflict('Esta partida ya se terminó.', 'run_already_finished');
+    return this.respond(run, core, viewerUserId);
+  }
+
+  /**
+   * POST /runs/:id/claim, atómico e idempotente. Si la partida ya es del usuario de la sesión,
+   * responde su resultado otra vez (sin mirar el claimToken, que ya no existe, ni el plazo de 1 h);
+   * si es de otro usuario, 409 run_already_claimed sin datos.
+   */
+  async claim(runId: string, userId: string, dto: ClaimRunDto) {
+    const run = await this.findRun(runId);
+    if (!run) throw runNotFound();
+    if (run.userId) return this.replayClaim(run, userId);
     if (!matchesHash(dto.claimToken, run.claimTokenHash)) {
       throw forbidden('El claimToken no es válido.', 'invalid_claim_token');
     }
@@ -298,77 +368,174 @@ export class RunsService {
     if (Date.now() - run.finishedAt.getTime() > CLAIM_WINDOW_MS) {
       throw new ApiError(HttpStatus.GONE, 'claim_expired', 'Pasó demasiado tiempo para guardar esta partida.');
     }
-    const dailyDate = run.mode === 'daily' ? run.dailyDate : null;
-    if (dailyDate) {
-      // El intento de invitado (D8: 1) pasa a ser el PRIMERO de la cuenta: solo se puede reclamar
-      // si la cuenta todavía no empezó el reto de esa fecha. Así se reclama como máximo una
-      // partida diaria por cuenta y fecha, y nadie juega N partidas de invitado para quedarse
-      // con las mejores. Con el mismo bloqueo que POST /runs (concurrencia).
-      await this.prisma.$transaction(async (tx) => {
-        await this.daily.lockAttempts(tx, userId, dailyDate);
-        if ((await this.daily.attemptsUsed(userId, dailyDate, tx)) > 0) throw guestClaimNotAllowed();
-        await this.assign(tx, run.id, userId);
-      });
-    } else {
-      await this.assign(this.prisma, run.id, userId);
-    }
+    const finishedAt = run.finishedAt;
     const r: ValidResult = { killed: run.killed, missed: run.missed, ticks: run.ticks ?? 0, bestStreak: run.bestStreak ?? 0 };
-    return {
-      runId: run.id,
-      valid: true,
-      killed: run.killed,
-      missed: run.missed,
-      durationMs: run.durationMs,
-      ...(await this.recordForUser(run, userId, r, run.finishedAt, true)),
-    };
+    const dailyDate = run.mode === 'daily' ? run.dailyDate : null;
+    const outcome = await this.prisma.$transaction(
+      async (tx): Promise<typeof LOST | Recorded> => {
+        if (dailyDate) {
+          // El intento de invitado (D8: 1) pasa a ser el PRIMERO de la cuenta: solo se puede reclamar
+          // si la cuenta todavía no empezó el reto de esa fecha. Así se reclama como máximo una
+          // partida diaria por cuenta y fecha, y nadie juega N partidas de invitado para quedarse
+          // con las mejores. Con el mismo bloqueo que POST /runs (concurrencia).
+          await this.daily.lockAttempts(tx, userId, dailyDate);
+          // un reclamo simultáneo de esta misma partida pudo terminar mientras se esperaba el bloqueo
+          const current = await tx.run.findUnique({ where: { id: run.id }, select: { userId: true } });
+          if (current?.userId) return LOST;
+          if ((await this.daily.attemptsUsed(userId, dailyDate, tx)) > 0) throw guestClaimNotAllowed();
+        }
+        if (!(await this.assign(tx, run.id, userId))) return LOST;
+        const { core, best } = await this.recordForUser(tx, run, userId, r, finishedAt, true);
+        // el resultado con cuenta reemplaza al de invitado
+        return this.saveResult(tx, run.id, core, best);
+      },
+      RECORD_TX,
+    );
+    if (outcome === LOST) {
+      const again = await this.findRun(runId);
+      if (!again) throw runNotFound();
+      return this.replayClaim(again, userId);
+    }
+    this.afterRecorded(outcome.best);
+    return this.respond(outcome.run, outcome.core, userId);
   }
 
-  /** Asigna una partida de invitado válida a la cuenta (condicional y atómico). */
-  private async assign(db: Db, runId: string, userId: string) {
+  /** Claim de una partida que ya tiene dueño: la misma respuesta si es del usuario; si no, 409 sin datos. */
+  private async replayClaim(run: RunRow, userId: string) {
+    const core = storedResultOf(run.result);
+    if (run.userId !== userId || core?.kind !== 'account') {
+      throw conflict('Esta partida ya tiene dueño.', 'run_already_claimed');
+    }
+    return this.respond(run, core, userId);
+  }
+
+  /** Asigna una partida de invitado válida a la cuenta (condicional y atómico). false si otro ganó. */
+  private async assign(db: Db, runId: string, userId: string): Promise<boolean> {
     const res = await db.run.updateMany({
       where: { id: runId, userId: null, status: 'valid' },
       data: { userId, claimedAt: new Date(), claimTokenHash: null },
     });
-    if (res.count !== 1) throw conflict('Esta partida ya tiene dueño.', 'run_already_claimed');
+    return res.count === 1;
+  }
+
+  /** La partida sin los toques (finish y claim no los necesitan después de validar). */
+  private findRun(runId: string): Promise<RunRow | null> {
+    return this.prisma.run.findUnique({ where: { id: runId }, omit: { inputs: true } });
+  }
+
+  /** Guarda la parte fija de la respuesta en la fila (dentro de la transacción). */
+  private async saveResult(tx: Db, runId: string, core: StoredResult, best: RecordedBest | null): Promise<Recorded> {
+    const run = await tx.run.update({
+      where: { id: runId },
+      data: { result: core as unknown as Prisma.InputJsonValue },
+      omit: { inputs: true },
+    });
+    return { run, core, best };
   }
 
   /**
-   * Registra una partida válida de un usuario (al terminarla o al reclamarla): récords (solo modo
-   * normal), resultado del reto o del día, y estadísticas.
+   * Después del commit de un finish o claim con cuenta en modo normal: qué filas de BestScore
+   * mejoraron (`best.improved`), con el puntaje y el país actual del usuario. No hace nada todavía.
+   * >>> Punto de enganche de la mejora E (regla 2: invalidar el caché del ranking de 7 días si la
+   * partida entra en él). Corre fuera de la transacción; no debe lanzar.
    */
-  private async recordForUser(run: RunWithoutInputs, userId: string, r: ValidResult, achievedAt: Date, claimed: boolean) {
+  private afterRecorded(best: RecordedBest | null): void {
+    if (!best) return;
+    // E: invalidar aquí (best.userId, best.improved, best.score, best.country)
+  }
+
+  /**
+   * Arma la respuesta de finish/claim con la fila y la parte guardada (`core`). Se usa en la
+   * primera respuesta y en los reintentos, así que salen iguales. Del momento (se recalculan en
+   * cada respuesta): `ranks`, `challenge` (vista del reto), `daily` (posición, total, porcentaje,
+   * amigos, intentos que quedan y racha; `isBestToday` sí es el guardado) y, en invitado,
+   * `claimExpiresAt` (finishedAt + CLAIM_WINDOW_MS, fijo). Guardados: `stats`, `isNewBest`,
+   * `newBestPeriods`, `isBestToday`. De la fila: runId, valid, killed, missed, durationMs, reason.
+   */
+  private async respond(run: RunRow, core: StoredResult, viewerUserId: string | undefined) {
+    const base = { runId: run.id, valid: run.status === 'valid', killed: run.killed, missed: run.missed, durationMs: run.durationMs };
+    if (core.kind === 'rejected') {
+      const reason = run.rejectReason as RejectReason;
+      return { ...base, reason, message: REJECT_MESSAGES[reason] };
+    }
+    const killed = run.killed ?? 0;
+    const missed = run.missed ?? 0;
+    const finishedAt = run.finishedAt ?? new Date();
+    const challenge = () => this.challenges.view(run.challengeCode, { userId: viewerUserId, runId: run.id });
+    if (core.kind === 'guest') {
+      return {
+        ...base,
+        claimable: true,
+        claimExpiresAt: new Date(finishedAt.getTime() + CLAIM_WINDOW_MS).toISOString(),
+        ...(run.mode === 'duel' && run.challengeCode ? { challenge: await challenge() } : {}),
+        ...(run.mode === 'daily' && run.dailyDate
+          ? { daily: await this.daily.guestResult(run.dailyDate, { killed, missed, achievedAt: finishedAt }) }
+          : {}),
+      };
+    }
+    const owner = run.userId!;
+    if (run.mode === 'duel' && run.challengeCode) return { ...base, stats: core.stats, challenge: await challenge() };
+    if (run.mode === 'daily' && run.dailyDate) {
+      return { ...base, stats: core.stats, daily: await this.daily.resultFor(owner, run.dailyDate, core.isBestToday ?? false) };
+    }
+    return {
+      ...base,
+      isNewBest: core.isNewBest ?? false,
+      newBestPeriods: core.newBestPeriods ?? [],
+      ranks: await this.best.ranksOf(owner),
+      stats: core.stats,
+    };
+  }
+
+  /**
+   * Registra una partida válida de un usuario (al terminarla o al reclamarla), dentro de la
+   * transacción `tx`: reto (al reclamar), resultado del día o récords (solo modo normal) y
+   * estadísticas. Devuelve la parte fija de la respuesta (`core`) y, en modo normal, los récords
+   * que mejoraron (`best`, para después del commit). Las lecturas que solo arman la respuesta
+   * (ranks, vista del reto, posición del día) van fuera, en respond.
+   */
+  private async recordForUser(
+    tx: Db,
+    run: RunRow,
+    userId: string,
+    r: ValidResult,
+    achievedAt: Date,
+    claimed: boolean,
+  ): Promise<{ core: StoredResult; best: RecordedBest | null }> {
     const score = { killed: r.killed, missed: r.missed, achievedAt };
+    const mods = modsOf(run.config);
     if (run.mode === 'duel' && run.challengeCode) {
-      if (claimed) await this.challenges.claimEntry(run.id, userId);
-      const stats = await this.stats.record(userId, { ...r, mode: run.mode, mods: modsOf(run.config) });
-      return { stats, challenge: await this.challenges.view(run.challengeCode, { userId, runId: run.id }) };
+      if (claimed) await this.challenges.claimEntry(tx, run.id, userId);
+      const stats = await this.stats.record(userId, { ...r, mode: run.mode, mods }, tx);
+      return { core: { v: 1, kind: 'account', stats }, best: null };
     }
     if (run.mode === 'daily' && run.dailyDate) {
-      const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { country: true } });
-      const improved = await this.daily.recordEntry(
+      const user = await tx.user.findUnique({ where: { id: userId }, select: { country: true } });
+      const isBestToday = await this.daily.recordEntry(
         userId,
         run.dailyDate,
         score,
         { runId: run.id, ticks: r.ticks, bestStreak: r.bestStreak },
         user?.country ?? null,
+        tx,
       );
-      const stats = await this.stats.record(userId, { ...r, mode: run.mode, mods: modsOf(run.config) });
-      return { stats, daily: await this.daily.resultFor(userId, run.dailyDate, improved) };
+      const stats = await this.stats.record(userId, { ...r, mode: run.mode, mods }, tx);
+      return { core: { v: 1, kind: 'account', stats, isBestToday }, best: null };
     }
-    const best = await this.recordBest(userId, run.id, r.killed, r.missed, achievedAt);
-    const stats = await this.stats.record(userId, { ...r, mode: 'normal', mods: modsOf(run.config) });
-    return { ...best, stats };
+    const best = await this.recordBest(tx, userId, run.id, score);
+    const stats = await this.stats.record(userId, { ...r, mode: 'normal', mods }, tx);
+    return { core: { v: 1, kind: 'account', isNewBest: best.isNewBest, newBestPeriods: best.newBestPeriods, stats }, best: best.recorded };
   }
 
-  private async recordBest(userId: string, runId: string, killed: number, missed: number, achievedAt: Date) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { country: true } });
-    const score = { killed, missed, achievedAt };
-    const improved = await this.best.record(userId, runId, score, user?.country ?? null);
+  private async recordBest(tx: Db, userId: string, runId: string, score: Score) {
+    const user = await tx.user.findUnique({ where: { id: userId }, select: { country: true } });
+    const country = user?.country ?? null;
+    const improved = await this.best.record(userId, runId, score, country, tx);
     // semana/mes/año = ventanas móviles de 7/30/365 días (no las filas de calendario de BestScore)
-    const windows = await this.best.improvedWindows(userId, runId, score, new Date());
+    const windows = await this.best.improvedWindows(userId, runId, score, new Date(), tx);
     const isNewBest = improved.includes('all');
     const newBestPeriods: Period[] = [...windows, ...(isNewBest ? (['all'] as const) : [])];
-    return { isNewBest, newBestPeriods, ranks: await this.best.ranksOf(userId) };
+    return { isNewBest, newBestPeriods, recorded: { userId, improved, score, country } satisfies RecordedBest };
   }
 
   /**

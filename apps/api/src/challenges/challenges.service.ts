@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { RULES_VERSION, type TierRef } from '@tb/engine';
 import { ApiError, notFound } from '../common/errors';
 import { type Challenge, Prisma } from '../generated/prisma/client';
+import type { Db } from '../prisma/db';
 import { PrismaService } from '../prisma/prisma.service';
 import { StatsService } from '../stats/stats.service';
 import { CHALLENGE_TTL_DAYS, newChallengeCode, normalizeChallengeCode } from './challenge-code';
@@ -36,8 +37,6 @@ export interface ChallengeView {
 }
 
 export const challengeNotFound = () => notFound('Ese reto no existe.', 'challenge_not_found');
-
-const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
 
 /** ¿Se puede jugar? Vence a los 30 días y deja de servir si cambian las reglas. */
 export const isPlayable = (ch: Pick<Challenge, 'expiresAt' | 'rulesVersion'>, now = new Date()) =>
@@ -90,17 +89,29 @@ export class ChallengesService {
   }
 
   /**
+   * Bloqueo (hasta el fin de la transacción) de las filas de un usuario en un reto: serializa el
+   * finish de una partida con cuenta y el reclamo de una de invitado del mismo usuario y reto, para
+   * que ninguno choque con el índice único reto + usuario (un P2002 abortaría la transacción).
+   */
+  private async lockEntry(tx: Db, code: string, userId: string): Promise<void> {
+    await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtext(${`duel:${code}:${userId}`}))`;
+  }
+
+  /**
    * Guarda el resultado de una partida válida del reto. Con cuenta solo cuenta el primer intento
    * (índice único reto + usuario: los siguientes no se guardan); los invitados siempre se guardan.
+   * Se llama dentro de la transacción del finish (`tx`); ON CONFLICT DO NOTHING, nunca un P2002.
    */
   async recordEntry(
+    tx: Db,
     run: { id: string; challengeCode: string; userId: string | null },
     r: { killed: number; missed: number; ticks: number },
     at = new Date(),
   ): Promise<void> {
-    const ch = await this.prisma.challenge.findUnique({ where: { code: run.challengeCode }, select: { creatorRunId: true } });
+    const ch = await tx.challenge.findUnique({ where: { code: run.challengeCode }, select: { creatorRunId: true } });
     if (!ch) return;
-    await this.prisma.challengeEntry.createMany({
+    if (run.userId) await this.lockEntry(tx, run.challengeCode, run.userId);
+    await tx.challengeEntry.createMany({
       data: [
         {
           challengeCode: run.challengeCode,
@@ -121,28 +132,27 @@ export class ChallengesService {
    * Al reclamar una partida de invitado, su resultado pasa a la cuenta. Si la cuenta ya tenía un
    * resultado en ese reto, se queda el del primer intento (el otro se descarta). Si el invitado
    * había creado el reto, queda como su creador.
+   *
+   * Corre dentro de la transacción del claim (`tx`), que ya ganó la asignación condicional de la
+   * partida (nadie más toca esta entrada). El bloqueo de lockEntry serializa los demás escritores
+   * del mismo reto y usuario (finish con cuenta, otro claim): así la lectura de `mine` está al día
+   * y el update no puede chocar con el índice único reto + usuario (ningún P2002 en la transacción).
    */
-  async claimEntry(runId: string, userId: string): Promise<void> {
-    const entry = await this.prisma.challengeEntry.findUnique({ where: { runId } });
+  async claimEntry(tx: Db, runId: string, userId: string): Promise<void> {
+    const entry = await tx.challengeEntry.findUnique({ where: { runId } });
     if (entry && !entry.userId) {
-      try {
-        await this.prisma.$transaction(async (tx) => {
-          const mine = await tx.challengeEntry.findUnique({
-            where: { challengeCode_userId: { challengeCode: entry.challengeCode, userId } },
-          });
-          if (mine && mine.createdAt <= entry.createdAt) {
-            await tx.challengeEntry.delete({ where: { id: entry.id } });
-            return;
-          }
-          if (mine) await tx.challengeEntry.delete({ where: { id: mine.id } });
-          await tx.challengeEntry.update({ where: { id: entry.id }, data: { userId } });
-        });
-      } catch (e) {
-        // otra petición reclamó al mismo tiempo: queda lo que haya guardado ella
-        if (!isUniqueViolation(e)) throw e;
+      await this.lockEntry(tx, entry.challengeCode, userId);
+      const mine = await tx.challengeEntry.findUnique({
+        where: { challengeCode_userId: { challengeCode: entry.challengeCode, userId } },
+      });
+      if (mine && mine.createdAt <= entry.createdAt) {
+        await tx.challengeEntry.delete({ where: { id: entry.id } });
+      } else {
+        if (mine) await tx.challengeEntry.delete({ where: { id: mine.id } });
+        await tx.challengeEntry.update({ where: { id: entry.id }, data: { userId } });
       }
     }
-    await this.prisma.challenge.updateMany({
+    await tx.challenge.updateMany({
       where: { creatorRunId: runId, createdById: null },
       data: { createdById: userId },
     });
