@@ -46,6 +46,21 @@ export class AppConfig {
   /** Solo para tests e2e: desactiva el límite de peticiones. */
   readonly throttleDisabled = process.env.THROTTLE_DISABLED === '1';
   readonly cleanupIntervalMs = int(process.env.CLEANUP_INTERVAL_MS, 60 * 60 * 1000);
+  /**
+   * Pool de conexiones a Postgres (prisma.service.ts, `poolConfig`). 0 desactiva cada límite de tiempo.
+   * - DB_POOL_MAX: conexiones máximas (una sola réplica; Postgres admite 100 de fábrica).
+   * - DB_CONNECTION_TIMEOUT_MS: cuánto espera una consulta por una conexión libre antes de fallar con 503
+   *   (sin él, la cola no tiene límite). 5 s, igual que el HEALTHCHECK de Docker.
+   * - DB_STATEMENT_TIMEOUT_MS: tope de cada consulta (`statement_timeout`). 10 s: ~10× la consulta legítima
+   *   más lenta medida (campo común con 100k partidas ~1,1 s; ranking de 365 días ~0,3 s con 10k).
+   * - DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: cierra la sesión que deja una transacción abierta sin hacer nada
+   *   (`idle_in_transaction_session_timeout`). 15 s: por encima de los límites de las `$transaction` de Prisma.
+   * Van en el pool y no en DATABASE_URL para no afectar a las migraciones (prisma.config.ts).
+   */
+  readonly dbPoolMax = int(process.env.DB_POOL_MAX, 10);
+  readonly dbConnectionTimeoutMs = int(process.env.DB_CONNECTION_TIMEOUT_MS, 5_000);
+  readonly dbStatementTimeoutMs = int(process.env.DB_STATEMENT_TIMEOUT_MS, 10_000);
+  readonly dbIdleInTransactionTimeoutMs = int(process.env.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS, 15_000);
   readonly trustProxy = process.env.TRUST_PROXY ?? 'loopback, linklocal, uniquelocal';
   readonly accessTokenTtlSec = 15 * 60;
   readonly refreshTokenTtlDays = 60;
