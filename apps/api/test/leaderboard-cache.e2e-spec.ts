@@ -468,3 +468,99 @@ describe('sin page ni around: la misma forma de siempre', () => {
     await lb({ period: 'week', limit: 101 }).expect(400);
   });
 });
+
+describe('regla 1: ranking de país de 7 días de otro país', () => {
+  it('me es null si el ranking no es de su país actual (también con around=me)', async () => {
+    await t.reset();
+    await seed('ca', 5, { killed: '100 - i', at: new Date(Date.now() - HOUR), country: 'AR' });
+    const p = await t.login('c-p', 'Chile', 'CL');
+    await play(p, 3);
+    lists.clear();
+    let res = await lb({ period: 'week', scope: 'country', country: 'AR' }, p).expect(200);
+    expect(res.body).toMatchObject({ country: 'AR', total: 5, me: null });
+    expect(res.body.entries.every((e: { isMe: boolean }) => !e.isMe)).toBe(true);
+    res = await lb({ period: 'week', scope: 'country', country: 'AR', around: 'me' }, p).expect(200);
+    expect(res.body).toMatchObject({ page: 1, pages: 1, visibleTotal: 5, total: 5, me: null });
+    // su país (leído una sola vez por resolveScope) sí lo muestra
+    res = await lb({ period: 'week', scope: 'country', around: 'me' }, p).expect(200);
+    expect(res.body).toMatchObject({ country: 'CL', total: 1, page: 1 });
+    expect(res.body.me).toMatchObject({ rank: 1, inTop: true });
+  });
+});
+
+describe('J en la foto de 30 y 365 días: páginas y around=me', () => {
+  const svc = () => t.app.get(LeaderboardsService);
+  let id40: string;
+  let id120: string;
+  const ranks = (b: { entries: { rank: number }[] }) => b.entries.map((e) => e.rank);
+  const seq = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i);
+
+  beforeAll(async () => {
+    await t.reset();
+    const yesterday = new Date(Date.now() - DAY);
+    await seed('sa', 20, { killed: '2000 - i', at: yesterday, country: 'AR' });
+    await seed('sb', 130, { killed: '1000 - i', at: yesterday, country: 'CL' });
+    id40 = (await t.prisma.user.findFirstOrThrow({ where: { username: 'sb40' } })).id;
+    id120 = (await t.prisma.user.findFirstOrThrow({ where: { username: 'sb120' } })).id;
+    lists.clear();
+  });
+
+  for (const period of ['month', 'year'] as const) {
+    it(`${period}: around=me dentro del tope (mundo puesto 60, país puesto 40)`, async () => {
+      const w = await svc().get({ scope: 'world', period, limit: 50, userId: id40, around: 'me' });
+      expect(w).toMatchObject({ page: 3, pages: 4, pageSize: 25, visibleTotal: 100, cap: 100, total: 150 });
+      expect(ranks(w)).toEqual(seq(51, 25));
+      expect(w.entries[9]).toMatchObject({ rank: 60, username: 'sb40', isMe: true });
+      expect(w.me).toMatchObject({ rank: 60, inTop: true });
+
+      const c = await svc().get({ scope: 'country', period, country: 'CL', limit: 50, userId: id40, around: 'me' });
+      expect(c).toMatchObject({ country: 'CL', page: 2, pages: 4, visibleTotal: 100, cap: 100, total: 130 });
+      expect(ranks(c)).toEqual(seq(26, 25));
+      expect(c.entries[14]).toMatchObject({ rank: 40, username: 'sb40', isMe: true });
+      expect(c.me).toMatchObject({ rank: 40, inTop: true });
+    });
+
+    it(`${period}: fuera del tope → última página, inTop false y su puesto real`, async () => {
+      const w = await svc().get({ scope: 'world', period, limit: 50, userId: id120, around: 'me' });
+      expect(w).toMatchObject({ page: 4, pages: 4, visibleTotal: 100, total: 150 });
+      expect(ranks(w)).toEqual(seq(76, 25));
+      expect(w.entries.some((e) => e.isMe)).toBe(false);
+      expect(w.me).toMatchObject({ rank: 140, inTop: false });
+
+      const c = await svc().get({ scope: 'country', period, country: 'CL', limit: 50, userId: id120, around: 'me' });
+      expect(c).toMatchObject({ page: 4, pages: 4, visibleTotal: 100, total: 130 });
+      expect(ranks(c)).toEqual(seq(76, 25));
+      expect(c.me).toMatchObject({ rank: 120, inTop: false });
+    });
+
+    it(`${period}: page manda; página fuera de rango da la última; por HTTP con asOf`, async () => {
+      const w = await svc().get({ scope: 'world', period, limit: 50, userId: id120, page: 2 });
+      expect(w.page).toBe(2);
+      expect(ranks(w)).toEqual(seq(26, 25));
+      const res = await lb({ period, scope: 'country', country: 'AR', page: 9 }).expect(200);
+      expect(res.body).toMatchObject({ page: 1, pages: 1, visibleTotal: 20, total: 20, asOf: dayKey(new Date(Date.now() - DAY)) });
+      expect(ranks(res.body)).toEqual(seq(1, 20));
+    });
+  }
+});
+
+describe('7 días con la lista guardada sin el jugador (aún no recargada)', () => {
+  it('inTop false, se abre la última página (sin páginas vacías) y total lo cuenta', async () => {
+    await t.reset();
+    await seed('st', 50, { killed: '1000 - i', at: new Date(Date.now() - HOUR) });
+    lists.clear();
+    await lb({ period: 'week' }).expect(200); // carga la lista (50)
+    // un puntaje que la lista guardada no tiene (sin pasar por el finish, que avisaría a la caché)
+    await seed('su', 1, { killed: '975', at: new Date(Date.now() - HOUR) });
+    const su = (await t.prisma.user.findFirstOrThrow({ where: { username: 'su1' } })).id;
+    const svc = t.app.get(LeaderboardsService);
+    const res = await svc.get({ scope: 'world', period: 'week', limit: 50, userId: su, around: 'me' });
+    expect(res).toMatchObject({ total: 51, visibleTotal: 50, pages: 2, page: 2 });
+    expect(res.entries.map((e) => e.rank)).toEqual(Array.from({ length: 25 }, (_, i) => 26 + i));
+    expect(res.entries.some((e) => e.isMe)).toBe(false);
+    expect(res.me).toMatchObject({ rank: 26, killed: 975, inTop: false });
+    const last = await svc.get({ scope: 'world', period: 'week', limit: 50, userId: su, page: 3 });
+    expect(last).toMatchObject({ page: 2, pages: 2 });
+    expect(last.entries).toHaveLength(25);
+  });
+});

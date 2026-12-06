@@ -10,6 +10,8 @@ export const SCOPES: readonly Scope[] = ['world', 'country', 'friends'];
 export interface ResolvedScope {
   country?: string;
   userIds?: string[];
+  /** País actual del usuario, si ya se leyó para resolver el alcance (para no leerlo otra vez). */
+  userCountry?: string | null;
 }
 
 /**
@@ -25,15 +27,17 @@ export async function resolveScope(
 ): Promise<ResolvedScope> {
   if (scope === 'country') {
     let country: string | undefined;
+    let userCountry: string | null | undefined;
     if (countryParam !== undefined) {
       country = normalizeCountry(countryParam) ?? undefined;
       if (!country) throw badRequest('País inválido.', 'invalid_country');
     } else if (userId) {
       const me = await prisma.user.findUnique({ where: { id: userId }, select: { country: true } });
-      country = me?.country ?? undefined;
+      userCountry = me?.country ?? null;
+      country = userCountry ?? undefined;
     }
     if (!country) throw badRequest('Indica un país.', 'country_required');
-    return { country };
+    return userCountry !== undefined ? { country, userCountry } : { country };
   }
   if (scope === 'friends') {
     if (!userId) throw unauthorized('Inicia sesión para ver el ranking de amigos.');

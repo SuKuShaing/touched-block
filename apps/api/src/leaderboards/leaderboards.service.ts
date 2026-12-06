@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StatsService } from '../stats/stats.service';
 import { BestScoresService } from './best-scores.service';
 import { LeaderboardCacheService } from './leaderboard-cache.service';
-import { type Period, type SnapshotPeriod, snapshotWindow, windowKey, windowStart } from './periods';
+import { type Period, type SnapshotPeriod, windowKey, windowStart } from './periods';
 import { RANKING_ORDER, type Score } from './ranking';
 import { type ResolvedScope, type Scope, resolveScope, scopeFilter } from './scope';
 import {
@@ -16,7 +16,6 @@ import {
   betterCount,
   makeBoard,
   pageInfo,
-  positionOf,
   slicePage,
 } from './sorted-board';
 
@@ -36,10 +35,15 @@ export interface LeaderboardOpts {
   around?: 'me';
 }
 
-/** Mi posición en un ranking. `index` = mi lugar (desde 1) en el orden total de la lista. */
+/**
+ * Mi posición en un ranking. `row` = lugar (desde 1) de mi fila en la lista que se muestra, o null
+ * si mi fila no está en ella (7 días: la lista guardada aún no me incluye). Con `row` se elige la
+ * página de `around=me` y se calcula `inTop`, para que el cliente siempre me muestre: o mi fila
+ * (`isMe`) en la página, o (`inTop: false`) la fila "… #N · Tú" al final de la última página.
+ */
 interface MeInfo {
   rank: number;
-  index: number;
+  row: number | null;
   killed: number;
   missed: number;
   at: number;
@@ -64,7 +68,11 @@ interface View {
 
 type BoardView = Pick<View, 'total' | 'entries' | 'me' | 'paging'>;
 
-/** Ranking de una lista ya ordenada: forma clásica (`limit`) o paginada. */
+/**
+ * Ranking de una lista ya ordenada: forma clásica (`limit`) o paginada. Las páginas salen del largo
+ * real de la lista (`board.total`), no de `total` (que en 7 días puede contar al jugador que aún no
+ * está en la lista guardada): así no hay páginas vacías ni `visibleTotal` con filas que no existen.
+ */
 function viewOfBoard(
   board: SortedBoard,
   me: MeInfo | null | undefined,
@@ -74,7 +82,8 @@ function viewOfBoard(
   if (!opts.paged) {
     return { total, me, entries: board.rows.slice(0, opts.limit).map((row, i) => ({ rank: i + 1, row })) };
   }
-  const info = pageInfo({ total, cap: opts.cap, page: opts.page, meIndex: me?.index });
+  const meIndex = me ? (me.row ?? Number.POSITIVE_INFINITY) : undefined; // sin fila: la última página
+  const info = pageInfo({ total: board.total, cap: opts.cap, page: opts.page, meIndex });
   const start = (info.page - 1) * info.pageSize;
   return {
     total,
@@ -90,7 +99,7 @@ function meFromBoard(board: SortedBoard, userId: string): MeInfo | null {
   if (i === undefined) return null;
   const r = board.rows[i];
   const score: Score = { killed: r.killed, missed: r.missed, achievedAt: new Date(r.at) };
-  return { rank: betterCount(board, score, userId) + 1, index: i + 1, killed: r.killed, missed: r.missed, at: r.at };
+  return { rank: betterCount(board, score, userId) + 1, row: i + 1, killed: r.killed, missed: r.missed, at: r.at };
 }
 
 function toRow(
@@ -129,7 +138,10 @@ export class LeaderboardsService {
     let entries = view.entries;
     if (view.cached && entries.length > 0) {
       // nombres al día (un cambio de nombre se ve al instante); si alguien ya no existe (cuenta
-      // borrada desde otro proceso, p. ej. la CLI de moderación), se lo saca de las listas
+      // borrada desde otro proceso, p. ej. la CLI de moderación), se lo saca de las listas.
+      // Aceptado: una cuenta así borrada sigue contando en `total` (y en posiciones) hasta que su
+      // fila aparece en alguna página pedida o la lista se recarga (≤ 60 s en 7 días, ≤ 24 h en
+      // 30/365 días). Las borradas por la API (DELETE /me) se sacan al instante (forgetUser).
       const names = await this.usernames(entries);
       const gone = entries.filter((e) => !names.has(e.row.userId)).map((e) => e.row.userId);
       if (gone.length > 0) {
@@ -180,7 +192,7 @@ export class LeaderboardsService {
                   missed: view.me.missed,
                   achievedAt: new Date(view.me.at).toISOString(),
                   tier: tiers.get(userId!) ?? null,
-                  ...(paging ? { inTop: view.me.index <= paging.info.visibleTotal } : {}),
+                  ...(paging ? { inTop: view.me.row !== null && view.me.row <= paging.info.visibleTotal } : {}),
                 }
               : null,
           }
@@ -231,35 +243,41 @@ export class LeaderboardsService {
         // fila vieja); en el de país, solo si mi país actual es ese
         const [wb, myCountry] = await Promise.all([
           this.best.windowBest(userId, 'week', now),
-          resolved.country
-            ? this.prisma.user.findUnique({ where: { id: userId }, select: { country: true } }).then((u) => u?.country ?? null)
-            : Promise.resolve(null),
+          !resolved.country
+            ? Promise.resolve(null)
+            : resolved.userCountry !== undefined
+              ? Promise.resolve(resolved.userCountry) // ya leído por resolveScope
+              : this.prisma.user.findUnique({ where: { id: userId }, select: { country: true } }).then((u) => u?.country ?? null),
         ]);
         if (!wb || (resolved.country && myCountry !== resolved.country)) me = null;
         else {
           const score: Score = { killed: wb.killed, missed: wb.missed, achievedAt: wb.achievedAt };
+          // mi fila en la página es la de la lista guardada (si estoy); si no estoy (lista de hasta
+          // 60 s de antigüedad), `inTop` es false y el cliente me muestra con la fila extra
+          const own = board.index.get(userId);
           me = {
             rank: betterCount(board, score, userId) + 1,
-            index: positionOf(board, score, userId),
+            row: own === undefined ? null : own + 1,
             killed: wb.killed,
             missed: wb.missed,
             at: wb.achievedAt.getTime(),
           };
-          if (!board.index.has(userId)) total += 1;
+          if (own === undefined) total += 1;
         }
       }
       return { from: rollingFrom, ...viewOfBoard(board, me, total, { ...pg, cap: LB_CAP.week }), cached: true };
     }
 
     // 30 y 365 días, mundo y país: la foto de ayer (también `me`, con el país de la foto)
+    // `from`/`asOf` son los de la foto servida (puede ser la del día siguiente si llegó justo después
+    // de las 00:00 UTC), no los del reloj de esta petición
     const sp: SnapshotPeriod = period;
-    const win = snapshotWindow(sp, now);
-    const world = await this.lists.snapshot(sp, now);
-    const board = resolved.country ? world.byCountry(resolved.country) : world;
+    const snap = await this.lists.snapshot(sp, now);
+    const board = resolved.country ? snap.board.byCountry(resolved.country) : snap.board;
     const me = userId ? meFromBoard(board, userId) : undefined;
     return {
-      from: win.start.toISOString(),
-      asOf: win.asOf,
+      from: snap.start.toISOString(),
+      asOf: snap.asOf,
       ...viewOfBoard(board, me, board.total, { ...pg, cap: LB_CAP[sp] }),
       cached: true,
     };
@@ -276,7 +294,7 @@ export class LeaderboardsService {
     const view: BoardView = { total, entries: rows.map((r, i) => ({ rank: i + 1, row: toRow(r, r.user.username) })) };
     if (userId) {
       const mine = await this.myAllTime(scope, resolved, userId);
-      view.me = mine ? { ...mine, index: mine.rank } : null;
+      view.me = mine ? { ...mine, row: mine.rank } : null;
     }
     return view;
   }
@@ -297,10 +315,10 @@ export class LeaderboardsService {
       const ties = await this.prisma.bestScore.count({
         where: { ...where, killed: mine.killed, missed: mine.missed, achievedAt: new Date(mine.at), userId: { lt: userId } },
       });
-      me = { ...mine, index: mine.rank + ties };
+      me = { ...mine, row: mine.rank + ties };
     }
     const cap = scope === 'friends' ? undefined : LB_CAP.all;
-    const info = pageInfo({ total, cap, page, meIndex: me?.index });
+    const info = pageInfo({ total, cap, page, meIndex: me?.row });
     const skip = (info.page - 1) * info.pageSize;
     const take = Math.max(0, Math.min(info.pageSize, info.visibleTotal - skip));
     const rows = take
@@ -316,7 +334,7 @@ export class LeaderboardsService {
   }
 
   /** Mi récord histórico y su RANK() en el alcance (null si no tengo, o no es de ese país). */
-  private async myAllTime(scope: Scope, resolved: ResolvedScope, userId: string): Promise<Omit<MeInfo, 'index'> | null> {
+  private async myAllTime(scope: Scope, resolved: ResolvedScope, userId: string): Promise<Omit<MeInfo, 'row'> | null> {
     const mine = await this.best.bestAll(userId);
     // en el ranking de país solo aparece si su récord cuenta para ese país
     if (!mine || (scope === 'country' && mine.country !== resolved.country)) return null;

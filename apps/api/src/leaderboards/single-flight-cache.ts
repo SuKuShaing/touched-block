@@ -9,10 +9,12 @@
  *   petición vuelve a intentar.
  * - `invalidate(key)` descarta la entrada y la carga en vuelo: lo que esa carga devuelva ya no se
  *   guarda (sus esperas sí lo reciben), y la próxima petición carga de nuevo.
+ * - `update(key, fn)` corrige la entrada guardada y también lo que devuelva la carga en vuelo (sin
+ *   descartarla): sirve para sacar algo que esa carga pudo haber leído antes del cambio.
  */
 export class SingleFlightCache<V, S = number> {
   private readonly entries = new Map<string, { value: V; stamp: S }>();
-  private readonly inflight = new Map<string, { promise: Promise<V>; gen: number; stamp: S }>();
+  private readonly inflight = new Map<string, { promise: Promise<V>; gen: number; stamp: S; fixes: ((value: V) => V)[] }>();
   private readonly gens = new Map<string, number>();
 
   /**
@@ -26,17 +28,19 @@ export class SingleFlightCache<V, S = number> {
     if (f && isFresh(f.stamp)) return f.promise;
 
     const gen = this.bump(key);
-    const promise = (async () => {
+    const rec = { promise: undefined as unknown as Promise<V>, gen, stamp, fixes: [] as ((value: V) => V)[] };
+    rec.promise = (async () => {
       try {
-        const value = await load();
+        let value: V = await load();
+        for (const fix of rec.fixes) value = fix(value);
         if (this.gens.get(key) === gen) this.entries.set(key, { value, stamp });
         return value;
       } finally {
         if (this.inflight.get(key)?.gen === gen) this.inflight.delete(key);
       }
     })();
-    this.inflight.set(key, { promise, gen, stamp });
-    return promise;
+    this.inflight.set(key, rec);
+    return rec.promise;
   }
 
   /** Valor guardado (aunque esté vencido), sin cargar nada. */
@@ -48,10 +52,14 @@ export class SingleFlightCache<V, S = number> {
     return this.inflight.has(key);
   }
 
-  /** Reemplaza el valor guardado conservando su sello (no toca la carga en vuelo). */
+  /**
+   * Reemplaza el valor guardado conservando su sello, y aplica `fn` también a lo que devuelva la
+   * carga en vuelo (no la descarta).
+   */
   update(key: string, fn: (value: V) => V): void {
     const e = this.entries.get(key);
     if (e) this.entries.set(key, { value: fn(e.value), stamp: e.stamp });
+    this.inflight.get(key)?.fixes.push(fn);
   }
 
   invalidate(key: string): void {

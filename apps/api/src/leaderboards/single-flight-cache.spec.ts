@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import { weekFresh } from './leaderboard-cache.service';
 import { SingleFlightCache } from './single-flight-cache';
 
-const TTL = 60_000;
-const fresh = (now: number) => (s: number) => now - s >= 0 && now - s < TTL;
+/** El criterio de la lista de 7 días: −60 s < now − sello < 60 s. */
+const fresh = (now: number) => (s: number) => weekFresh(now, s);
 
 function deferred<T>() {
   let resolve!: (v: T) => void;
@@ -43,12 +44,39 @@ describe('SingleFlightCache', () => {
     expect(await c.get('k', 61_000, fresh(61_000), load)).toBe('v2');
   });
 
-  it('un reloj anterior al sello (now < stamp) la da por vencida', async () => {
+  it('un reloj un poco anterior al sello (now < stamp) usa la entrada más nueva; uno muy anterior recarga', async () => {
     const c = new SingleFlightCache<string>();
     let n = 0;
     const load = async () => `v${++n}`;
-    await c.get('k', 10_000, fresh(10_000), load);
-    expect(await c.get('k', 5_000, fresh(5_000), load)).toBe('v2');
+    await c.get('k', 100_000, fresh(100_000), load);
+    expect(await c.get('k', 95_000, fresh(95_000), load)).toBe('v1');
+    expect(await c.get('k', 100_000 - 59_999, fresh(100_000 - 59_999), load)).toBe('v1');
+    // p. ej. una lista cargada con un `now` fijo en 2030 no le sirve a una petición con la hora real
+    expect(await c.get('k', 100_000 - 60_000, fresh(100_000 - 60_000), load)).toBe('v2');
+  });
+
+  it('una petición con un reloj un poco anterior se suma a la carga en vuelo, sin descartarla', async () => {
+    const c = new SingleFlightCache<string>();
+    const d = deferred<string>();
+    const load = vi.fn(() => d.promise);
+    const a = c.get('k', 10_000, fresh(10_000), load);
+    const b = c.get('k', 9_000, fresh(9_000), load);
+    d.resolve('v');
+    expect(await a).toBe('v');
+    expect(await b).toBe('v');
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(c.peek('k')).toBe('v');
+  });
+
+  it('update también corrige lo que devuelva la carga en vuelo, sin descartarla', async () => {
+    const c = new SingleFlightCache<number[]>();
+    const d = deferred<number[]>();
+    const p = c.get('k', 0, fresh(0), () => d.promise);
+    c.update('k', (v) => v.filter((x) => x !== 2));
+    expect(c.hasInflight('k')).toBe(true);
+    d.resolve([1, 2, 3]);
+    expect(await p).toEqual([1, 3]);
+    expect(c.peek('k')).toEqual([1, 3]);
   });
 
   it('invalidar durante la carga: sus esperas reciben el resultado, pero no se guarda', async () => {

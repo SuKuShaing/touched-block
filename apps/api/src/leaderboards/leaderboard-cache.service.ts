@@ -11,6 +11,44 @@ import { type BoardRow, LB_CAP, type SortedBoard, goesBefore, makeBoard, without
 /** Vida de la lista de 7 días (ms). */
 export const WEEK_TTL_MS = 60_000;
 
+/**
+ * Cuánto puede ir adelantado el sello de una lista (la hora `now` con que se cargó) respecto de la
+ * hora de quien pide. Peticiones simultáneas leen `now` con milisegundos o segundos de diferencia,
+ * así que una lista cargada "un poco después" sí le sirve a quien pide (sus datos son más nuevos,
+ * no más viejos). El tope evita servir una lista cargada con un reloj muy adelantado (en los tests,
+ * un `now` fijo en 2030 o "mañana") a una petición con la hora real: esa se vuelve a cargar.
+ */
+export const MAX_AHEAD_MS = 60_000;
+
+/** ¿La lista de 7 días sellada en `s` le sirve a una petición de la hora `t`? (−60 s < t − s < 60 s) */
+export function weekFresh(t: number, s: number): boolean {
+  const age = t - s;
+  return age > -MAX_AHEAD_MS && age < WEEK_TTL_MS;
+}
+
+/**
+ * ¿La foto cargada a la hora `s` le sirve a una petición de la hora `t`? Sí si es del mismo día UTC
+ * o de uno posterior (p. ej. a las 23:59:59.9 llega una petición después de que otra ya cargó la
+ * foto de las 00:00 del día siguiente: se le da la nueva, en vez de recargar la vieja y pisarla),
+ * siempre que el sello no vaya más de MAX_AHEAD_MS por delante.
+ */
+export function snapshotFresh(t: number, s: number): boolean {
+  return s - t < MAX_AHEAD_MS && dayKey(new Date(s)) >= dayKey(new Date(t));
+}
+
+/** Lo que guarda la caché por clave. La foto lleva su ventana: `from`/`asOf` salen de aquí, no del reloj de quien pide. */
+interface CachedList {
+  board: SortedBoard;
+  window?: { start: Date; asOf: string };
+}
+
+/** Foto de 30 o 365 días con su ventana (`start` = inicio, `asOf` = su último día). */
+export interface Snapshot {
+  board: SortedBoard;
+  start: Date;
+  asOf: string;
+}
+
 /** Fila de las consultas de rankings. */
 interface SqlRow {
   userId: string;
@@ -35,25 +73,33 @@ const KEYS = ['week', 'month', 'year'] as const;
  */
 @Injectable()
 export class LeaderboardCacheService {
-  private readonly cache = new SingleFlightCache<SortedBoard, number | string>();
+  private readonly cache = new SingleFlightCache<CachedList>();
 
   constructor(private readonly prisma: PrismaService) {}
 
   /** Lista mundial de 7 días (móvil), con vida de 60 s. */
-  weekWorld(now: Date): Promise<SortedBoard> {
+  async weekWorld(now: Date): Promise<SortedBoard> {
     const t = now.getTime();
-    return this.cache.get(
-      'week',
-      t,
-      (s) => t - (s as number) >= 0 && t - (s as number) < WEEK_TTL_MS,
-      () => this.loadWeek(now),
-    );
+    const v = await this.cache.get('week', t, (s) => weekFresh(t, s), async () => ({ board: await this.loadWeek(now) }));
+    return v.board;
   }
 
-  /** Foto mundial de 30 o 365 días hasta ayer; vale todo el día UTC de `now`. */
-  snapshot(period: SnapshotPeriod, now: Date): Promise<SortedBoard> {
-    const day = dayKey(now);
-    return this.cache.get(period, day, (s) => s === day, () => this.loadSnapshot(period, now));
+  /**
+   * Foto mundial de 30 o 365 días hasta ayer; vale todo el día UTC de `now` (y le sirve también a
+   * una petición del día anterior que llegue unos instantes después de cargar la nueva).
+   */
+  async snapshot(period: SnapshotPeriod, now: Date): Promise<Snapshot> {
+    const t = now.getTime();
+    const v = await this.cache.get(
+      period,
+      t,
+      (s) => snapshotFresh(t, s),
+      async () => {
+        const { start, asOf } = snapshotWindow(period, now);
+        return { board: await this.loadSnapshot(period, now), window: { start, asOf } };
+      },
+    );
+    return { board: v.board, ...v.window! };
   }
 
   /** Carga la lista mundial de 7 días (público para contar cargas en los tests). */
@@ -127,7 +173,7 @@ export class LeaderboardCacheService {
       this.cache.invalidate('week');
       return;
     }
-    const world = this.cache.peek('week');
+    const world = this.cache.peek('week')?.board;
     if (!world) return;
     if (entersTop(world, userId, score) || (country !== null && entersTop(world.byCountry(country), userId, score))) {
       this.cache.invalidate('week');
@@ -139,11 +185,13 @@ export class LeaderboardCacheService {
     this.forgetUsers([userId]);
   }
 
+  /**
+   * Saca a los jugadores de las listas guardadas y de lo que devuelvan las cargas en vuelo (que
+   * pudieron leerlos antes del borrado), sin descartar esas cargas ni tocar las listas en que no
+   * están (withoutUsers devuelve la misma lista).
+   */
   forgetUsers(userIds: readonly string[]): void {
-    for (const key of KEYS) {
-      if (this.cache.hasInflight(key)) this.cache.invalidate(key);
-      else this.cache.update(key, (b) => withoutUsers(b, userIds));
-    }
+    for (const key of KEYS) this.cache.update(key, (v) => ({ ...v, board: withoutUsers(v.board, userIds) }));
   }
 
   clear(): void {
