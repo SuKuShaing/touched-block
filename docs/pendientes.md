@@ -13,10 +13,14 @@ Estado al **6 dic 2026**.
 3. **Después del tag**: revisar `/health` (`v0.9.0`, `leaderboardPages`), el log de Dokploy (línea "Limpieza: …" a la hora del arranque, sin errores ni `503 db_unavailable` repetidos) y el disco del VPS.
 4. **H, en Dokploy (lo hace el usuario)**: retención de respaldos de 14 a **7** y reordenar la tarea para que borre los viejos aunque falle el `pg_dump`, sin acumular `parcial.tmp`. Pasos exactos en `despliegue.md`, "Respaldos" → "Cambiar la retención a 7" (el comando real vive en Dokploy y no se leyó).
 5. **Merge de `escalabilidad` a `main`** (despliega la web): solo **después** de que la API esté en producción.
-6. **Probar en el emulador** (`Pixel_Mi_Device`) la cola de partidas (cortar la red al terminar, cerrar, volver) y las páginas de los rankings; después **APK de release** con la versión subida (los 0.5.x no tienen la cola ni las páginas) para probarlo en el celular.
-7. **Medir el ranking de 7 días después del cambio** con el script de carga (antes: 198 req/s con 10k usuarios sintéticos y 10,4 req/s con 100k) y anotarlo en `MEJORAS-ESCALABILIDAD.md` (E) y en `historia-y-decisiones.md`.
+6. **Cuando la API esté en producción, probar en el emulador** (`Pixel_Mi_Device`) la cola de partidas (cortar la red al terminar, cerrar, volver) y las páginas de los rankings; después **APK de release** con la versión subida (los 0.5.x no tienen la cola ni las páginas) para probarlo en el celular.
 
-**Decisiones provisionales** (revisar con el usuario cuando las vea): reclamo automático de una partida de invitado que se guardó tarde si hay sesión; el ranking abre en la página del jugador y lo lleva a su fila.
+**Hecho (6 dic 2026):** medición antes y después con datos sintéticos (p. ej. finish de 27,1 a 115,1 req/s y 7 días, mundo, de 198 a 521 req/s con 10k usuarios; tabla en `MEJORAS-ESCALABILIDAD.md`, §6, punto 3, y resumen en `historia-y-decisiones.md`).
+
+**Decisiones provisionales** (revisar con el usuario cuando las vea):
+- **Cliente**: reclamo automático de una partida de invitado que se guardó tarde (cola `tb_pend1`) si hay sesión; las cuentas borradas o sacadas nunca aparecen en los rankings y los nombres se muestran siempre al día; el ranking abre en la página del jugador y se desplaza solo hasta su fila, y "Anterior"/"Siguiente" se ocultan si hay una sola página.
+- **API, 7 días**: si el jugador aún no está en la lista guardada (hasta 60 s de atraso), `inTop` es `false`, `around=me` abre la última página y `pages`/`visibleTotal` salen del largo real de la lista, así que `visibleTotal` puede quedar uno menos que `min(total, cap)` (para no mostrar una página vacía). Confirmar con el usuario que el comportamiento le sirve.
+- **API, aceptado**: una cuenta borrada desde la CLI de moderación (otro proceso) puede seguir contando en `total` hasta que su fila se muestra o la lista se recarga (≤ 60 s en 7 días, ≤ 24 h en 30/365 días).
 
 **Fuera de alcance por ahora** (§5 de `MEJORAS-ESCALABILIDAD.md`): monitoreo, copia de respaldos a R2, varias réplicas de la API (la caché de 7 días vive en un solo proceso y necesitaría un canal compartido para invalidarse), base aparte y rankings precalculados en tabla.
 

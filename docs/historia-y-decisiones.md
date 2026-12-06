@@ -568,7 +568,7 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 
 **C. `BestScore` sin errores de clave y solo con `day` y `all`** (`79c052c`)
 
-- **Medido antes**: cada finish con cuenta causaba en promedio 7,3 errores de clave única y 7,3 conexiones nuevas, porque cada error de clave cerraba una conexión del pool. Ahora cada fila se escribe con `INSERT … ON CONFLICT DO NOTHING` y, si ya existía, un segundo `UPDATE` condicional (`writeIfBetter`): sin errores. Lo mismo en `recordEntry` del reto diario.
+- **Medido antes**: cada finish con cuenta causaba en promedio 7,3 errores de clave única y 7,3 conexiones nuevas, porque cada error de clave cerraba una conexión del pool (medido después: 0 y 0). Ahora cada fila se escribe con `INSERT … ON CONFLICT DO NOTHING` y, si ya existía, un segundo `UPDATE` condicional (`writeIfBetter`): sin errores. Lo mismo en `recordEntry` del reto diario.
 - Ya no se escriben las filas `week`/`month`/`year` (desde la v0.8.0 solo se leían `day` y `all`). La limpieza borra **todas** las `week`/`month`/`year` (de cualquier `rulesVersion`) y las `day` de más de **366 días** (`DAY_ROW_RETENTION_DAYS = WINDOW_DAYS.year + 1`: la ventana móvil de 365 días necesita hasta 2 días de margen y la foto de F, 1).
 - El enum `PeriodType` conserva `week`, `month` y `year`: quitar valores sería una migración destructiva.
 - **Consecuencia aceptada por el usuario**: después del borrado ya no se puede volver a una API anterior a la `v0.8.0` (esas leían las filas de calendario). A la `v0.8.x` sí: lee `day` y `all`, y la columna nueva `Run.result` (D) es opcional.
@@ -589,9 +589,10 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 
 **E. Caché del ranking de 7 días** (`cd120db`, invalidación `0942eb7`)
 
-- **Medido antes**: 7 días, mundo: 198 req/s con 10k usuarios sintéticos y 10,4 req/s con 100k. Medición después: pendiente.
-- Mundo y país de 7 días salen de una lista completa ordenada en memoria, que dura **60 s**, con una sola carga en curso por clave. País = la lista del mundo filtrada en memoria por el país **actual** de cada jugador (hasta 60 s de atraso después de cambiar de país).
+- **Medido**: 7 días, mundo: de 198 a **521 req/s** con 10k usuarios sintéticos y de 10,4 a **81 req/s** con 100k (resumen de todas las mediciones al final de esta entrada).
+- Mundo y país de 7 días salen de una lista completa ordenada en memoria, que dura **60 s**, con una sola carga en curso por clave. La lista sirve mientras `|ahora − sello| < 60 s`: una cargada con un reloj apenas posterior (peticiones simultáneas) se usa; una con un sello muy en el futuro se recarga (`0ee1022`). País = la lista del mundo filtrada en memoria por el país **actual** de cada jugador (hasta 60 s de atraso después de cambiar de país).
 - `me` e `isMe` siempre en vivo: el mejor de la ventana del jugador (`windowBest`) y búsqueda binaria en la lista sin contar su propia fila vieja; si no está, `total + 1`.
+- Si el jugador aún no está en la lista guardada (hasta 60 s de atraso): `inTop: false`, `around=me` abre la última página y `pages`/`visibleTotal` salen del largo real de la lista, no de `total`. Así `visibleTotal` puede quedar uno menos que `min(total, cap)`, a cambio de no mostrar una página vacía (**pendiente de confirmar con el usuario**). Antes se usaba su posición calculada, que podía apuntar a una fila que no existía (`0ee1022`).
 - Para que un récord no tarde 60 s en verse donde más se mira: después de un finish o claim confirmado cuyo récord del día mejoró y entra al top 100 del mundo o del país del jugador, la caché se invalida.
 - Los nombres de las filas visibles se leen en vivo (un cambio de nombre se ve al tiro); las insignias, en cada petición.
 - **Solo sirve con un proceso de la API.** Con varias réplicas haría falta un canal compartido para invalidar (§5 de `MEJORAS-ESCALABILIDAD.md`).
@@ -600,7 +601,8 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 
 - Mundo y país de 30 y 365 días son una **foto** de los días UTC completos hasta ayer, `[hoy 00:00 − N días, hoy 00:00)`, armada solo con las filas `day`. Se calcula sola con la primera petición después de las 00:00 UTC (una sola consulta en curso). La respuesta agrega `asOf` (ayer, `AAAA-MM-DD`); `from` es el inicio de la foto. `me` sale de la misma foto (también el país, el de la foto). Las partidas de hoy aparecen mañana; el cliente muestra "Actualizado hasta ayer" cuando viene `asOf`.
 - Amigos sigue en vivo (ventana móvil, sin `asOf`), igual que `improvedWindows` y el historial personal.
-- Una cuenta borrada sale de las listas en memoria (`forgetUser`), y los nombres se leen en vivo.
+- La foto guarda la ventana con que se calculó (`start`/`asOf`) y la respuesta toma `from`/`asOf` de ella, no del reloj de la petición. Una petición que todavía es del día D y llega justo después de que otra cargó la foto de D+1 recibe esa (más nueva), en vez de recargar la vieja y pisarla (`0ee1022`).
+- Una cuenta borrada por la API (`DELETE /me`) sale de las listas en memoria (`forgetUser`), también de lo que devuelva una carga en curso, sin descartarla. Los nombres se leen en vivo. Una cuenta borrada desde otro proceso (la CLI de moderación) sigue contando en `total` y en las posiciones hasta que su fila aparece en una página pedida (ahí se saca) o la lista se recarga: ≤ 60 s en 7 días, ≤ 24 h en 30/365 días (aceptado).
 - Motivo: medido, el de 30 días tardaba 42 ms con 10k usuarios y 736 ms con 100k; el de 365, más. Una vez al día basta para un ranking de un mes o un año.
 
 **J. Topes y páginas en los rankings** (servidor `cd120db`)
@@ -618,6 +620,20 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 **H. Respaldos a 7 días** (pendiente, en Dokploy)
 
 - Los respaldos son lo primero que llenaría el disco (≈6–7 veces lo que ocupa la base, estimado). Decisión: guardar **7** en vez de 14 y reordenar la tarea para que borre los viejos aunque falle el `pg_dump`. La tarea vive en Dokploy, no en el repo: lo hace el usuario (`despliegue.md`, "Respaldos").
+
+**Medición antes y después** (6 dic 2026; notebook i7-11370H, Postgres 17 desechable, datos sintéticos, mismo script; sirve para comparar, no son tiempos del VPS)
+
+| Medida | 10k usuarios | 100k usuarios |
+|---|---|---|
+| Finish por HTTP | 27,1 → **115,1 req/s** | 26,0 → **100,8 req/s** |
+| Conexiones nuevas y errores de clave por finish | 7,25 → **0** | 7,45 → **0** |
+| CPU por finish, API / Postgres | 37/157 → **10,3/12,2 ms** | 39/180 → **10,9/32,5 ms** |
+| 7 días, mundo | 198 → **521 req/s** | 10,4 → **81 req/s** |
+| 30 días, mundo (en caliente) | 123 → **702 req/s** | 7,3 → **695 req/s** |
+| 365 días, mundo (en caliente) | 20,4 → **631 req/s** | 0,7 → **792 req/s** |
+| `/me` con 20 rankings de 365 días en paralelo, p50 | 722 → **43 ms** | 14,1 s → **44 ms** |
+
+Detalle (p50, país, en frío, SQL de cada consulta) en `MEJORAS-ESCALABILIDAD.md`, §6, punto 3.
 
 ---
 

@@ -397,7 +397,7 @@ Este documento es para el LLM que haga las correcciones. Explica cada mejora, po
 
 ### E. Caché del ranking de 7 días (60 s)
 
-**Estado (6 dic 2026): hecho en la rama `escalabilidad`, sin desplegar** (`cd120db`; invalidación por récord en el top, `0942eb7`). Medición después: pendiente.
+**Estado (6 dic 2026): hecho en la rama `escalabilidad`, sin desplegar** (`cd120db`; invalidación por récord en el top, `0942eb7`). **Medido después** (6 dic 2026, mismo notebook y datos sintéticos; tabla completa en §6, punto 3): 7 días, mundo, de 198 a **521 req/s** con 10k usuarios y de 10,4 a **81 req/s** con 100k (país: de 248 a 525 y de 12,5 a 432).
 
 **Problema**
 - `GET /leaderboards` (`leaderboards.controller.ts:34-44`, `@OptionalAuth`; `limit` de 1 a 100, por defecto 50, `:22-27`) arma la ventana en cada petición (`windowBoard`, `leaderboards.service.ts:139-192`).
@@ -478,7 +478,7 @@ Este documento es para el LLM que haga las correcciones. Explica cada mejora, po
 
 ### F. Rankings de 30 y 365 días: foto diaria hasta ayer (corte 00:00 UTC)
 
-**Estado (6 dic 2026): hecho en la rama `escalabilidad`, sin desplegar** (servidor `cd120db`; el cliente muestra "Actualizado hasta ayer").
+**Estado (6 dic 2026): hecho en la rama `escalabilidad`, sin desplegar** (servidor `cd120db`; el cliente muestra "Actualizado hasta ayer"). **Medido después** (§6, punto 3): 365 días, mundo, de 20,4 a **631 req/s** con 10k usuarios y de 0,7 a **792 req/s** con 100k, con la foto ya calculada; la consulta de la foto corre una vez al día.
 
 **Problema:** igual que en E, pero más caro. Medido (SQL solo):
 
@@ -774,6 +774,24 @@ Medidos o estimados para 100.000 usuarios o más. No hacer sin pedirlo el usuari
    - tiempo de la foto de 30/365 días.
    - Los scripts usados en el análisis están en `C:\Users\sukus\AppData\Local\Temp\claude\02dce7775ff9f12d\e30db840-7699-4c1e-b2cf-d20fadcc37fa\scratchpad\api` (por ejemplo `l1k.txt`/`l100k.txt` con resultados). **Es una carpeta temporal y puede haberse borrado.** Si no existe, rehacer los scripts y guardarlos en un lugar durable si el usuario lo pide.
    - Borrar el contenedor al terminar.
+   - **Resultados (6 dic 2026)**, en el notebook del usuario (i7-11370H), Postgres 17 desechable y datos sintéticos, con el mismo script antes y después. Los tiempos sirven para comparar, no son los del VPS. "En caliente" = con la lista o la foto ya en memoria; "en frío" = la pasada incluye calcularla.
+
+     | Medida | 10k antes | 10k después | 100k antes | 100k después |
+     |---|---|---|---|---|
+     | Finish por HTTP | 27,1 req/s (p50 826 ms) | **115,1 req/s** (p50 166 ms) | 26,0 req/s | **100,8 req/s** |
+     | CPU por finish, API / Postgres | 37 / 157 ms | **10,3 / 12,2 ms** | 39 / 180 ms | **10,9 / 32,5 ms** |
+     | Conexiones nuevas a Postgres por finish | 7,25 | **0** | 7,45 | **0** |
+     | Errores de clave única por finish | 7,25 | **0** | 7,45 | **0** |
+     | Transacciones por finish | 36,8 | **7,0** | — | — |
+     | `GET` 7 días, mundo | 198 req/s | **521 req/s** | 10,4 req/s | **81 req/s** (incluye una recarga de la lista) |
+     | `GET` 7 días, país | 248 req/s | **525 req/s** | 12,5 req/s | **432 req/s** |
+     | `GET` 30 días, mundo | 123 req/s | **702 req/s** (en caliente) | 7,3 req/s | **695 req/s** en caliente (59 en frío) |
+     | `GET` 365 días, mundo | 20,4 req/s | **631 req/s** en caliente (268 en frío) | 0,7 req/s | **792 req/s** en caliente (9,4 en frío) |
+     | `/me` con 20 rankings de 365 días en paralelo, p50 | 722 ms | **43 ms** | 14,1 s | **44 ms** |
+     | SQL del ranking de 365 días | 336 ms (`windowBoard`, en cada petición) | 206 ms (foto, una vez al día) | 3,8 s | 2,3 s (una vez al día) |
+     | SQL del ranking de 30 días | 41 ms | 34 ms (una vez al día) | 673 ms | 515 ms (una vez al día) |
+     | SQL de la lista completa de 7 días | — | 31 ms (una vez cada 60 s) | — | 460 ms (cada 60 s, o cuando un récord entra al top 100) |
+
 4. **Nunca** hacer pruebas de carga contra producción.
 5. Navegador: Playwright con viewport de celular.
    - Terminar una partida con cuenta (API con `AUTH_DEV_FAKE=1` y cliente con `EXPO_PUBLIC_AUTH_DEV_FAKE=1`).

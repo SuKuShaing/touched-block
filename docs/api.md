@@ -853,7 +853,12 @@ Devuelve el historial de partidas **válidas de modo normal** de la ventana pedi
   | `world`, `country` | Ventana móvil, desde una lista en memoria que dura hasta **60 s** (se renueva antes si un récord nuevo entra al top 100 del mundo o del país del jugador). `me` e `isMe`, en vivo | **Foto diaria hasta ayer**: los días UTC completos `[hoy 00:00 − N días, hoy 00:00)`, calculada con la primera petición después de las 00:00 UTC. Trae `asOf`. Las partidas de hoy aparecen mañana. `me` sale de la misma foto (con el país de la foto) | En vivo |
   | `friends` | En vivo, ventana móvil | En vivo, ventana móvil (sin `asOf`) | En vivo |
 
-  En la lista de 7 días, `scope=country` es la lista del mundo filtrada por el país actual de cada jugador: un cambio de país puede tardar hasta 60 s en verse. Los nombres de usuario de las filas siempre están al día; una cuenta borrada desaparece de las listas. `newBestPeriods` del finish y `GET /me/runs` siguen usando la ventana móvil.
+  En la lista de 7 días, `scope=country` es la lista del mundo filtrada por el país actual de cada jugador: un cambio de país puede tardar hasta 60 s en verse. Los nombres de usuario de las filas siempre están al día. `newBestPeriods` del finish y `GET /me/runs` siguen usando la ventana móvil.
+
+  Detalles de la caché:
+  - **7 días**: la lista guardada sirve mientras `|ahora − sello| < 60 s` (el sello es la hora con que se cargó). Una cargada con un reloj apenas posterior al de la petición (peticiones simultáneas) se sirve; una con un sello muy en el futuro se recarga.
+  - **30/365 días**: la foto guarda la ventana con que se calculó (inicio y `asOf`), y `from`/`asOf` de la respuesta salen de ella, no del reloj de la petición. Una petición que todavía es del día D y llega justo después de las 00:00 UTC, cuando otra ya cargó la foto de D+1, recibe la de D+1.
+  - **Cuentas borradas**: las borradas por la API (`DELETE /me`) salen al instante de las listas guardadas y de lo que devuelva una carga en curso (sin descartarla). Una borrada desde otro proceso (la CLI de moderación) puede seguir contando en `total` y en las posiciones hasta que su fila aparece en una página pedida (ahí se saca) o la lista se recarga: ≤ 60 s en 7 días, ≤ 24 h en 30/365 días.
 - `periodKey`: `"7d"`, `"30d"`, `"365d"` o `"all"`. `from`: comienzo de la ventana (ISO, inclusive), o `null` en `all`; en la foto de 30/365 días, el comienzo de la foto (un día a las 00:00 UTC).
 - `asOf` (desde la `v0.9.0`, solo en `month`/`year` con `world` o `country`): último día incluido en la foto (`"AAAA-MM-DD"`, ayer en UTC). Va después de `from`. El cliente muestra "Actualizado hasta ayer" cuando viene.
 - En las ventanas, el país de cada fila (y el filtro de `scope=country`) es el país **actual** del jugador.
@@ -895,7 +900,7 @@ Devuelve el historial de partidas **válidas de modo normal** de la ventana pedi
 - Páginas de **25** filas; `limit` se ignora. `page` manda sobre `around`.
 - **Topes** de lo que se muestra: **100** jugadores en 7, 30 y 365 días y **1.000** en el histórico, en `world` y `country`; `friends` sin tope. El tope solo limita lo visible: no se borra ningún dato y las posiciones (`rank`) son las globales.
 - `page` mayor que `pages` → la última página. `page=0` (o no entero) → `400 validation_error`.
-- `around=me` abre la página donde está el jugador; si está fuera del tope, la última. Sin sesión o sin puntaje en ese ranking, la página 1.
+- `around=me` abre la página donde está el jugador; si está fuera del tope (o, en 7 días, aún no está en la lista guardada), la última. Sin sesión o sin puntaje en ese ranking, la página 1.
 - En las consultas nuevas, el último desempate es `userId` ascendente. Como la lista de 7 días y la foto cambian entre peticiones, una fila puede pasar de una página a otra.
 
 Campos extra:
@@ -915,10 +920,10 @@ Campos extra:
 | Campo | Qué es |
 |---|---|
 | `page`, `pageSize` | Página devuelta (desde 1) y su tamaño (25) |
-| `visibleTotal` | `min(total, cap)`; en `friends`, `total` |
+| `visibleTotal` | `min(total, cap)`; en `friends`, `total`. Excepción en 7 días: si el jugador aún no está en la lista guardada (`total` ya lo cuenta), las páginas salen del largo real de la lista y `visibleTotal` puede ser uno menos que `min(total, cap)`, para no dar una página vacía |
 | `pages` | `max(1, ceil(visibleTotal / 25))` |
 | `cap` | El tope (100 o 1.000). No viene en `friends` |
-| `me.inTop` | Si el jugador está dentro de lo visible (su lugar ≤ `visibleTotal`). Si es `false`, el cliente muestra "…" y su fila ("#4.500 · Tú") al final de la última página |
+| `me.inTop` | Si la fila del jugador está dentro de lo visible (su lugar ≤ `visibleTotal`). Si es `false`, el cliente muestra "…" y su fila ("#4.500 · Tú") al final de la última página. En 7 días, si el jugador aún no está en la lista guardada (hasta 60 s después de su primera partida de la ventana), es `false` aunque su `rank` quepa en el tope, y `around=me` abre la última página |
 
 ---
 
