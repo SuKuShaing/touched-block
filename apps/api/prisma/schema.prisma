@@ -1,9 +1,11 @@
 // Esquema de Touched Block. Las fechas se guardan en UTC.
 
 generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated/prisma"
-  moduleFormat = "cjs"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "cjs"
+  // índices parciales (Run_finishedAt_inputs_idx)
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -50,19 +52,19 @@ model User {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  invitedBy      User?            @relation("Invites", fields: [invitedById], references: [id], onDelete: SetNull)
-  invitees       User[]           @relation("Invites")
-  identities     AuthIdentity[]
-  refreshTokens  RefreshToken[]
-  runs           Run[]
-  bestScores     BestScore[]
-  following      Follow[]         @relation("Following")
-  followers      Follow[]         @relation("Followers")
-  stats          UserStats?
-  challenges     Challenge[]      @relation("ChallengesCreated")
-  challengeRuns  ChallengeEntry[]
-  dailyEntries   DailyEntry[]
-  missionRewards MissionReward[]
+  invitedBy       User?            @relation("Invites", fields: [invitedById], references: [id], onDelete: SetNull)
+  invitees        User[]           @relation("Invites")
+  identities      AuthIdentity[]
+  refreshTokens   RefreshToken[]
+  runs            Run[]
+  bestScores      BestScore[]
+  following       Follow[]         @relation("Following")
+  followers       Follow[]         @relation("Followers")
+  stats           UserStats?
+  challenges      Challenge[]      @relation("ChallengesCreated")
+  challengeRuns   ChallengeEntry[]
+  dailyEntries    DailyEntry[]
+  missionRewards  MissionReward[]
   reportsMade     Report[]         @relation("ReportsMade")
   reportsReceived Report[]         @relation("ReportsReceived")
   blocking        Block[]          @relation("Blocking")
@@ -154,6 +156,8 @@ model Run {
   @@index([userId, dailyDate])
   /// Rankings de ventana móvil: partidas válidas de modo normal terminadas desde una hora dada.
   @@index([status, mode, finishedAt])
+  /// Limpieza horaria: partidas que todavía guardan los toques (se les quitan a los 20 días).
+  @@index([finishedAt], map: "Run_finishedAt_inputs_idx", where: raw("inputs IS NOT NULL"))
 }
 
 /// Reto diario (fase 4): se crea con la primera partida de esa fecha y fija el campo del día

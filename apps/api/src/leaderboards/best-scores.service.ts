@@ -1,9 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { RULES_VERSION } from '@tb/engine';
+import { inBatches } from '../common/batches';
 import { Prisma } from '../generated/prisma/client';
 import type { Db } from '../prisma/db';
 import { PrismaService } from '../prisma/prisma.service';
-import { type StoredPeriod, WINDOW_PERIODS, type WindowPeriod, storedKeysFor, windowStart } from './periods';
+import {
+  type StoredPeriod,
+  WINDOW_PERIODS,
+  type WindowPeriod,
+  dayRowsCutoffKey,
+  storedKeysFor,
+  windowStart,
+} from './periods';
 import { type Score, betterThan, isBetter, worseThan, writeIfBetter } from './ranking';
 
 /** Partidas que cuentan para los rankings: válidas, de modo normal y con las reglas actuales. */
@@ -114,6 +122,36 @@ export class BestScoresService {
       best.country ? this.rankOf(best, { country: best.country }) : Promise.resolve(null),
     ]);
     return { world, country };
+  }
+
+  /**
+   * Limpieza de filas que ya nadie lee, en lotes de `size` (a lo más `maxBatches` por paso):
+   * - `week`/`month`/`year`: las filas de calendario anteriores a la v0.8.0 (ya no se escriben).
+   * - `day` de hace más de DAY_ROW_RETENTION_DAYS (ver dayRowsCutoffKey: deja margen sobre la
+   *   ventana de 365 días). Comparación de texto 'AAAA-MM-DD', con `<` estricto.
+   * Ninguna tabla tiene FK hacia BestScore. Las filas `all` no se tocan.
+   */
+  async pruneRows(now: Date, size: number, maxBatches: number) {
+    const calendar = await inBatches(
+      (n) => this.prisma.$executeRaw`
+        DELETE FROM "BestScore"
+        WHERE ctid IN (
+          SELECT ctid FROM "BestScore" WHERE "periodType" IN ('week', 'month', 'year') LIMIT ${n}
+        )`,
+      size,
+      maxBatches,
+    );
+    const cutoffKey = dayRowsCutoffKey(now);
+    const oldDays = await inBatches(
+      (n) => this.prisma.$executeRaw`
+        DELETE FROM "BestScore"
+        WHERE ctid IN (
+          SELECT ctid FROM "BestScore" WHERE "periodType" = 'day' AND "periodKey" < ${cutoffKey} LIMIT ${n}
+        )`,
+      size,
+      maxBatches,
+    );
+    return { calendarRows: calendar.total, oldDayRows: oldDays.total, more: calendar.more || oldDays.more };
   }
 }
 

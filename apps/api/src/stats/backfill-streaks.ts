@@ -1,5 +1,5 @@
 import { RULES_VERSION, type TapInput, replay } from '@tb/engine';
-import type { PrismaClient } from '../generated/prisma/client';
+import { Prisma, type PrismaClient } from '../generated/prisma/client';
 import { modsOf } from '../runs/run-verification';
 
 export interface BackfillReport {
@@ -20,6 +20,11 @@ export interface BackfillReport {
  * actuales que todavía no tienen `bestStreak` y guarda `bestStreak` y `endReason`; después sube
  * `UserStats.bestStreak` con GREATEST. Idempotente: se puede correr varias veces. Las partidas de
  * versiones de reglas anteriores no se pueden repetir con este motor y quedan como están.
+ *
+ * Obsoleto: ya se corrió en producción (12 nov 2026, al publicar la fase 2) y el finish guarda
+ * `bestStreak` y `endReason` desde entonces. Solo sirve con partidas de los últimos 20 días: a las
+ * más viejas la limpieza horaria les quita los toques (INPUTS_RETENTION_MS en runs.service.ts) y
+ * se saltan, porque sin toques no se pueden repetir.
  */
 export async function backfillStreaks(
   prisma: PrismaClient,
@@ -32,7 +37,13 @@ export async function backfillStreaks(
 
   for (;;) {
     const runs = await prisma.run.findMany({
-      where: { status: 'valid', rulesVersion: RULES_VERSION, bestStreak: null, ...(cursor ? { id: { gt: cursor } } : {}) },
+      where: {
+        status: 'valid',
+        rulesVersion: RULES_VERSION,
+        bestStreak: null,
+        inputs: { not: Prisma.DbNull },
+        ...(cursor ? { id: { gt: cursor } } : {}),
+      },
       orderBy: { id: 'asc' },
       take: batchSize,
       select: { id: true, seed: true, maxLives: true, fieldW: true, fieldH: true, config: true, inputs: true, killed: true, missed: true },

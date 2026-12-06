@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { RULES_VERSION, type TierRef } from '@tb/engine';
+import { utcTs } from '../common/sql';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { StatsService } from '../stats/stats.service';
@@ -39,9 +40,6 @@ interface WindowSqlRow {
   rk: number;
   total: number;
 }
-
-/** Timestamp UTC para comparar con columnas `timestamp(3)` (sin zona) de Prisma, sin depender de la zona de la sesión. */
-const utcTs = (d: Date) => Prisma.sql`(${d.toISOString()}::timestamptz AT TIME ZONE 'UTC')`;
 
 @Injectable()
 export class LeaderboardsService {

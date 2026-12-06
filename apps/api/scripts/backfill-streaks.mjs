@@ -2,6 +2,10 @@
 // de las reglas actuales para llenar Run.bestStreak / Run.endReason y sube UserStats.bestStreak.
 // Idempotente: se puede correr varias veces (solo toca partidas sin bestStreak y usa GREATEST).
 //
+// OBSOLETO: ya se corrió en producción (12 nov 2026) y el finish guarda bestStreak/endReason desde
+// entonces. Solo sirve con partidas de los últimos 20 días: a las más viejas la limpieza horaria
+// les quita los toques (inputs) y el script las salta.
+//
 // Uso:
 //   Producción (Dokploy, terminal del contenedor de la API, o en el VPS):
 //     docker compose exec api node scripts/backfill-streaks.mjs [--dry-run]

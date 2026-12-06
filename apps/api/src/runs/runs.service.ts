@@ -11,13 +11,16 @@ import {
   randomSeed,
 } from '@tb/engine';
 import { ChallengesService } from '../challenges/challenges.service';
+import { inBatches } from '../common/batches';
 import { matchesHash, randomToken, sha256 } from '../common/crypto';
 import { isWithinDateWindow } from '../common/dates';
 import { ApiError, badRequest, conflict, forbidden, notFound } from '../common/errors';
+import { utcTs } from '../common/sql';
 import { DailyService, attemptsExhausted, dailyDateInvalid, guestClaimNotAllowed } from '../daily/daily.service';
 import { Prisma, type Run } from '../generated/prisma/client';
 import { BestScoresService, RANKED_RUN } from '../leaderboards/best-scores.service';
 import { type Period, windowKey, windowStart } from '../leaderboards/periods';
+import type { Db } from '../prisma/db';
 import { PrismaService } from '../prisma/prisma.service';
 import { type RunModeName, StatsService } from '../stats/stats.service';
 import { UsersService } from '../users/users.service';
@@ -37,6 +40,26 @@ export const GUEST_RUN_TTL_MS = 24 * 60 * 60 * 1000;
  * después de empezarla) y se borran después de esto, sin devolver ningún intento.
  */
 export const DAILY_STARTED_RUN_TTL_MS = 72 * 60 * 60 * 1000;
+/**
+ * A las partidas válidas se les quitan los toques (inputs = NULL) cuando cumplen esto desde que
+ * terminaron: solo sirven para validar al terminar y ocupan ~90 % de la fila. La fila queda
+ * (récords, historial y rankings no usan los toques).
+ */
+export const INPUTS_RETENTION_MS = 20 * 24 * 60 * 60 * 1000;
+/**
+ * Las partidas rechazadas con dueño se borran cuando cumplen esto desde que terminaron (las de
+ * invitado ya se borran a las 24 h). Ninguna tabla depende de ellas: BestScore, DailyEntry y
+ * ChallengeEntry solo apuntan a partidas válidas. Las válidas no se borran nunca.
+ */
+export const REJECTED_RUN_TTL_MS = 20 * 24 * 60 * 60 * 1000;
+/** Filas por lote de la limpieza (cada lote es una sentencia corta e independiente). */
+export const CLEANUP_BATCH_SIZE = 1_000;
+/**
+ * Tope de lotes por paso y por pasada (≤ 20.000 filas por paso cada hora). Con 10.000 usuarios
+ * se terminan ~333 partidas por hora (estimado): sobra ~60 veces. Lo que no alcance queda para la
+ * próxima pasada.
+ */
+export const CLEANUP_MAX_BATCHES = 20;
 /** Vidas de un reto a un amigo: iguales para todos, sin los corazones por invitar. */
 export const CHALLENGE_LIVES = BASE_LIVES;
 
@@ -46,7 +69,8 @@ const ticksToMs = (ticks: number) => Math.round((ticks * 1000) / TICKS_PER_SECON
 /** Semilla de 31 bits: cabe en un INTEGER de Postgres y el motor la usa igual (seed | 0). */
 const newSeed = () => randomSeed() & 0x7fffffff;
 
-type Db = PrismaService | Prisma.TransactionClient;
+/** Una partida leída sin los toques (finish y claim no los necesitan después de validar). */
+type RunWithoutInputs = Omit<Run, 'inputs'>;
 
 interface NewRun {
   id?: string;
@@ -203,7 +227,7 @@ export class RunsService {
   }
 
   async finish(runId: string, userId: string | undefined, dto: FinishRunDto) {
-    const run = await this.prisma.run.findUnique({ where: { id: runId } });
+    const run = await this.prisma.run.findUnique({ where: { id: runId }, omit: { inputs: true } });
     if (!run) throw runNotFound();
     if (run.userId) {
       if (run.userId !== userId) throw forbidden('Esta partida no es tuya.', 'not_your_run');
@@ -261,7 +285,7 @@ export class RunsService {
   }
 
   async claim(runId: string, userId: string, dto: ClaimRunDto) {
-    const run = await this.prisma.run.findUnique({ where: { id: runId } });
+    const run = await this.prisma.run.findUnique({ where: { id: runId }, omit: { inputs: true } });
     if (!run) throw runNotFound();
     if (run.userId) throw conflict('Esta partida ya tiene dueño.', 'run_already_claimed');
     if (!matchesHash(dto.claimToken, run.claimTokenHash)) {
@@ -312,7 +336,7 @@ export class RunsService {
    * Registra una partida válida de un usuario (al terminarla o al reclamarla): récords (solo modo
    * normal), resultado del reto o del día, y estadísticas.
    */
-  private async recordForUser(run: Run, userId: string, r: ValidResult, achievedAt: Date, claimed: boolean) {
+  private async recordForUser(run: RunWithoutInputs, userId: string, r: ValidResult, achievedAt: Date, claimed: boolean) {
     const score = { killed: r.killed, missed: r.missed, achievedAt };
     if (run.mode === 'duel' && run.challengeCode) {
       if (claimed) await this.challenges.claimEntry(run.id, userId);
@@ -386,12 +410,22 @@ export class RunsService {
   }
 
   /**
-   * Borra partidas de invitado sin reclamar y partidas nunca terminadas de más de 24 h.
-   * Excepción: las partidas diarias de una cuenta que nunca se terminaron son intentos gastados
-   * del día; se borran recién a las 72 h (DAILY_STARTED_RUN_TTL_MS), cuando su fecha ya no se
-   * puede jugar, para que no se recupere ningún intento.
+   * Limpieza periódica:
+   * - Borra partidas de invitado sin reclamar y partidas nunca terminadas de más de 24 h.
+   *   Excepción: las partidas diarias de una cuenta que nunca se terminaron son intentos gastados
+   *   del día; se borran recién a las 72 h (DAILY_STARTED_RUN_TTL_MS), cuando su fecha ya no se
+   *   puede jugar, para que no se recupere ningún intento.
+   * - Sesiones vencidas y reportes de más de un año.
+   * - Quita los toques a las partidas válidas de más de 20 días (INPUTS_RETENTION_MS) y borra las
+   *   rechazadas con dueño de más de 20 días (REJECTED_RUN_TTL_MS). Nunca borra partidas válidas
+   *   (BestScore.runId tiene onDelete Cascade: se perderían récords).
+   * - Filas viejas de BestScore (ver BestScoresService.pruneRows).
+   * Los cuatro últimos pasos van en lotes (CLEANUP_BATCH_SIZE, a lo más CLEANUP_MAX_BATCHES por
+   * paso); `more` avisa que quedó trabajo para la próxima pasada. `opts` es para los tests.
    */
-  async cleanup(now = new Date()) {
+  async cleanup(now = new Date(), opts: { batchSize?: number; maxBatches?: number } = {}) {
+    const size = opts.batchSize ?? CLEANUP_BATCH_SIZE;
+    const max = opts.maxBatches ?? CLEANUP_MAX_BATCHES;
     const cutoff = new Date(now.getTime() - GUEST_RUN_TTL_MS);
     const dailyCutoff = new Date(now.getTime() - DAILY_STARTED_RUN_TTL_MS);
     const runs = await this.prisma.run.deleteMany({
@@ -407,6 +441,44 @@ export class RunsService {
       where: { OR: [{ expiresAt: { lt: now } }, { revokedAt: { lt: cutoff } }] },
     });
     const reports = await deleteExpiredReports(this.prisma, now);
-    return { runs: runs.count, refreshTokens: tokens.count, reports };
+
+    // Toques de las partidas válidas viejas (usa el índice parcial Run_finishedAt_inputs_idx).
+    const inputsCutoff = utcTs(new Date(now.getTime() - INPUTS_RETENTION_MS));
+    const inputs = await inBatches(
+      (n) => this.prisma.$executeRaw`
+        UPDATE "Run" SET "inputs" = NULL
+        WHERE "id" IN (
+          SELECT "id" FROM "Run"
+          WHERE "inputs" IS NOT NULL AND "status" = 'valid' AND "finishedAt" < ${inputsCutoff}
+          LIMIT ${n}
+        )`,
+      size,
+      max,
+    );
+    // Partidas rechazadas con dueño (las de invitado ya se borraron arriba). Solo rechazadas.
+    const rejectedCutoff = utcTs(new Date(now.getTime() - REJECTED_RUN_TTL_MS));
+    const rejected = await inBatches(
+      (n) => this.prisma.$executeRaw`
+        DELETE FROM "Run"
+        WHERE "id" IN (
+          SELECT "id" FROM "Run"
+          WHERE "status" = 'rejected' AND "userId" IS NOT NULL AND "finishedAt" < ${rejectedCutoff}
+          LIMIT ${n}
+        )`,
+      size,
+      max,
+    );
+    const best = await this.best.pruneRows(now, size, max);
+
+    return {
+      runs: runs.count,
+      refreshTokens: tokens.count,
+      reports,
+      inputsCleared: inputs.total,
+      rejectedRuns: rejected.total,
+      calendarBestScores: best.calendarRows,
+      oldDayBestScores: best.oldDayRows,
+      more: inputs.more || rejected.more || best.more,
+    };
   }
 }
