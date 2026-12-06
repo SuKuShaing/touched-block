@@ -418,7 +418,7 @@ Revisión adversarial del código de moderación, Telegram y Sign in with Apple,
 ### El antitrampas actual basta (12 nov 2026)
 
 - Se repasó el sistema: replay con semilla del servidor, límites de toques por segundo, plazo de 2 h, duración compatible con el reloj real y una sola entrega por partida.
-- Decisión del usuario: **alcanza para un juego pensado para usuarios comunes**. No se agregan heurísticas contra bots (precisión o ritmo inhumanos) por ahora; solo se reconsideran si aparecen puntajes sospechosos en los rankings. Las partidas rechazadas y sus toques quedan guardados por si hay que investigar.
+- Decisión del usuario: **alcanza para un juego pensado para usuarios comunes**. No se agregan heurísticas contra bots (precisión o ritmo inhumanos) por ahora; solo se reconsideran si aparecen puntajes sospechosos en los rankings. Las partidas rechazadas y sus toques quedaban guardados por si había que investigar; **desde el 6 dic 2026 ya no** (ver "Escalabilidad para 10.000 usuarios"): la fila rechazada se guarda sin toques y se borra a los 20 días.
 
 ### Los registros de los jugadores no se rompen (11 nov 2026)
 
@@ -507,7 +507,7 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 - **Motivo**: con períodos de calendario el ranking quedaba vacío cada lunes (semana), cada día 1 (mes) y cada 1 de enero (año). Con pocos jugadores eso se nota y desanima. Ahora `week`, `month` y `year` son **ventanas móviles** de los últimos 7, 30 y 365 días (`now − N × 24 h`, UTC, a la hora exacta), en `GET /leaderboards` y `GET /me/runs`. `newBestPeriods` se calcula igual, por ventana.
 - **Compatibilidad**: los nombres de los períodos no cambian, así que los APK viejos siguen funcionando (con sus etiquetas "Semana", "Mes", "Año", que ahora muestran ventanas). `periodKey` pasa a `"7d"`, `"30d"`, `"365d"` o `"all"` y se agrega `from` (inicio de la ventana o null). Pestañas nuevas del cliente: "7 días", "30 días", "365 días", "Histórico".
 - **Cómo se calcula**: nueva fila `day` en `BestScore` (el mejor de cada día UTC, clave `"AAAA-MM-DD"`, por eso `varchar(10)`). Una ventana junta, en una consulta, las filas `day` de los días completos y las partidas de `Run` del día cortado en que empieza (índice nuevo `Run[status, mode, finishedAt]`): exacta sin recorrer todas las partidas del año.
-- **Sin pérdida y reversible**: no cambia `RULES_VERSION` ni se borra nada. Dos migraciones que solo agregan (enum + `varchar(10)` + índice; y el relleno de las filas `day` con las partidas ya jugadas, aparte porque Postgres no deja usar un valor de enum nuevo en la misma transacción). Las filas de semana, mes y año de calendario se siguen escribiendo aunque ya no se leen, para poder volver a la API anterior sin perder récords.
+- **Sin pérdida y reversible**: no cambia `RULES_VERSION` ni se borra nada. Dos migraciones que solo agregan (enum + `varchar(10)` + índice; y el relleno de las filas `day` con las partidas ya jugadas, aparte porque Postgres no deja usar un valor de enum nuevo en la misma transacción). Las filas de semana, mes y año de calendario se siguieron escribiendo aunque ya no se leían, para poder volver a la API anterior sin perder récords; **desde el 6 dic 2026 (v0.9.0) ya no se escriben y la limpieza las borra** (ver "Escalabilidad para 10.000 usuarios").
 
 ### Logros en el perfil público (1 dic 2026; desplegado ese día)
 
@@ -542,6 +542,82 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 - **Solución**: plugin `expo-splash-screen` con fondo `#12121a` (el de la app, para que no haya un salto de color al entrar) y `assets/icono/splash.png`. No hay código nuevo: expo-router la oculta al montar la navegación, sin esperar a la red, y también si hay un error al arrancar. La web no cambia.
 - **Por qué un bloque**: el ícono de la app es un fondo azul completo que recorta el teléfono; sobre el fondo oscuro se vería como un cuadrado con puntas. Se usa el mismo dibujo con las esquinas redondeadas del bloque de `favicon.svg`, que es lo que se toca en el juego. Mide 140 dp para caber entero en el círculo de 192 dp con que Android recorta la imagen.
 - **Barra de estado**: no se configuró nada más. Ni el tema de la pantalla de arranque ni `AppTheme` activan `windowLightStatusBar`, así que según los temas de Android los íconos salen blancos también con el teléfono en modo claro (comprobado en el emulador, Android 16; un fabricante puede cambiarlo). La opción `style` de `expo-status-bar` solo toca `AppTheme` y escribiría el mismo valor.
+
+### Escalabilidad para 10.000 usuarios (2 a 6 dic 2026; en la rama `escalabilidad`, sin desplegar)
+
+- **Motivo**: un análisis (2–5 dic 2026, medido en el notebook del usuario con datos sintéticos y en el VPS de producción) mostró lo que se rompería primero al crecer: los toques guardados para siempre, los errores de clave única al guardar récords, los rankings de 7/30/365 días recalculados en cada petición y un pool de conexiones sin tiempos límite. Meta acordada: llegar bien a **10.000 usuarios**. El encargo completo, con las decisiones del usuario y los números medidos, está en `MEJORAS-ESCALABILIDAD.md` (raíz del repo); cada sección tiene su estado. Saldrá como API `v0.9.0` cuando el usuario ponga el tag. Nada cambia `RULES_VERSION` ni las claves `tb_best6`/`tb_hist6`.
+
+**A. Las partidas rechazadas ya no guardan sus toques** (`d614196`)
+
+- Antes se guardaban por si había que investigar (entrada "El antitrampas actual basta"). Una rechazada puede pesar lo mismo que la partida más larga y nadie la miraba; ahora la fila (puntaje, motivo, fecha) se guarda con `inputs` en `NULL` (SQL) y se borra a los 20 días (B).
+- `MAX_INPUTS` sube de 50.000 a **110.000**: la partida más larga posible son 432.300 ticks; a 45 toques por cada 180 ticks (el tope de 15 toques/s) dan 108.090, más margen.
+- El cuerpo admite **2,5 MB solo en `POST /runs/:id/finish`** y solo con `Content-Type` exactamente `application/json`; el resto de la API sigue en 1 MB. Así la ruta grande no abre la puerta a cuerpos grandes en las demás.
+- CORS se aplica **antes** de los lectores del cuerpo: un 413 o un 400 del lector llevan las cabeceras CORS y el navegador puede leer el error (antes lo veía como un fallo de red).
+- Queda anotado, sin cambio: el costo de `JSON.parse` de un cuerpo grande se paga antes del límite de peticiones (el *throttler* corre después).
+
+**B. Retención de 20 días** (`7fd59f9`)
+
+- La limpieza horaria, en lotes (1.000 filas, máx. 20 lotes por paso en cada pasada; si quedan más, sigue en la siguiente y lo indica con `more`), hace dos cosas nuevas:
+  1. A las partidas **válidas** terminadas hace más de 20 días (`finishedAt`) les quita los toques (`inputs = NULL`). La fila queda: la usan el historial y el récord.
+  2. **Borra** las partidas **rechazadas** con dueño de más de 20 días. Nunca borra partidas válidas: `BestScore.runId` tiene `onDelete: Cascade` y se llevaría los récords.
+- El log (en español) lista solo las partes que hicieron algo.
+- Índice parcial `Run_finishedAt_inputs_idx` (`finishedAt`) `WHERE inputs IS NOT NULL` (migración `20261206050605_run_inputs_partial_index`), para que la búsqueda no recorra las partidas ya limpiadas. Es un `CREATE INDEX IF NOT EXISTS` normal, no `CONCURRENTLY`: `prisma migrate deploy` corre antes de que arranque la API (nadie escribe mientras tanto) y la tabla es chica. Pide `previewFeatures = ["partialIndexes"]` en Prisma.
+- `finish` y `claim` ya no leen la columna `inputs` (la omiten): no hace falta traer megas para revisar el estado.
+- **Espacio en disco**: el *autovacuum* de Postgres reutiliza el espacio liberado, pero el archivo no se achica. No se usa `VACUUM FULL` (bloquea la tabla).
+- `backfill-streaks` queda **obsoleto** (ya corrió en producción el 12 nov 2026): ahora salta las partidas sin toques, así que solo serviría con las de los últimos 20 días.
+
+**C. `BestScore` sin errores de clave y solo con `day` y `all`** (`79c052c`)
+
+- **Medido antes**: cada finish con cuenta causaba en promedio 7,3 errores de clave única y 7,3 conexiones nuevas, porque cada error de clave cerraba una conexión del pool. Ahora cada fila se escribe con `INSERT … ON CONFLICT DO NOTHING` y, si ya existía, un segundo `UPDATE` condicional (`writeIfBetter`): sin errores. Lo mismo en `recordEntry` del reto diario.
+- Ya no se escriben las filas `week`/`month`/`year` (desde la v0.8.0 solo se leían `day` y `all`). La limpieza borra **todas** las `week`/`month`/`year` (de cualquier `rulesVersion`) y las `day` de más de **366 días** (`DAY_ROW_RETENTION_DAYS = WINDOW_DAYS.year + 1`: la ventana móvil de 365 días necesita hasta 2 días de margen y la foto de F, 1).
+- El enum `PeriodType` conserva `week`, `month` y `year`: quitar valores sería una migración destructiva.
+- **Consecuencia aceptada por el usuario**: después del borrado ya no se puede volver a una API anterior a la `v0.8.0` (esas leían las filas de calendario). A la `v0.8.x` sí: lee `day` y `all`, y la columna nueva `Run.result` (D) es opcional.
+
+**D. Finish y claim atómicos e idempotentes, y cola en el cliente** (servidor `181be82`, cliente `96a7760`)
+
+- **Problema**: el finish marcaba la partida y después guardaba en sentencias sueltas récords, estadísticas, reto y reto diario. Si algo fallaba a la mitad (o se cortaba la red al responder), la partida quedaba terminada a medias y un reintento recibía `409 run_already_finished`: la partida se perdía.
+- **Servidor**: `verifyRun` corre antes; después todo va en **una transacción interactiva** (`maxWait` 5 s, `timeout` 10 s, por debajo de los 15 s de `idle_in_transaction_session_timeout` de G). Si algo falla, se deshace entera: la partida sigue `started` y el reintento funciona. Columna nueva opcional `Run.result` (JSONB, migración `20261206051508_run_result`, solo `ALTER TABLE "Run" ADD COLUMN "result" JSONB;`) con el núcleo de la respuesta (`{v, kind: account|guest|rejected, stats, isNewBest, newBestPeriods, isBestToday}`); las posiciones, la vista del reto, la posición/intentos/racha del diario y `claimExpiresAt` se recalculan en cada respuesta.
+- **Finish repetido** por el dueño (el mismo usuario, o el mismo `claimToken` si es de invitado) → `200` con el mismo resultado; la identidad se comprueba antes que el estado y los toques del reintento se ignoran. Dos finish simultáneos: los dos `200`, un solo efecto. Las partidas terminadas por la API anterior (`result` NULL) siguen dando `409 run_already_finished`.
+- **Claim repetido** por la misma cuenta → `200` de nuevo (aunque ya pasara la hora para reclamar); por otra cuenta → `409 run_already_claimed`, sin datos. Una fila reclamada con la API anterior (`result` NULL) repetida por la misma cuenta → `409 run_already_claimed`. Si una partida de invitado ya la reclamó X, un reintento del finish con la sesión de X devuelve el resultado de la cuenta; sin ella, `403`.
+- Las entradas del reto a un amigo usan un *advisory lock* en vez de capturar `P2002`, porque un error de clave aborta la transacción de Postgres entera.
+- **Cliente**: cola persistente `tb_pend1` (`{"v":1,"w":"<marca>","runs":[…]}`, donde `w` cambia en cada escritura para comprobar al leer de vuelta que se guardó; cada partida se pasa a JSON una sola vez, porque volver a serializar la cola entera trababa el final de la partida en Android; `game/pendingRuns.ts` y `game/usePendingRunsFlush.ts`). La partida (con sus toques) se guarda **antes** de llamar al finish y se quita con un `2xx`. Se reenvía al abrir la app, al volver a ella, con el evento `online` de la web, al cambiar la sesión y por temporizador (10 s, 30 s, 2 min, 5 min, 10 min; máx. 8 intentos), y se descarta a las 2 h de `POST /runs` (el plazo del servidor).
+  - Definitivos (se quita de la cola): `400`, `403`, `404`, `410`, `413` y cualquier otro `409`. `409 run_already_finished` cuenta como ya enviada. Se reintenta: red, `5xx` y `429` (al menos 60 s; no hay `Retry-After`). Espera (sin gastar intento): `401` (60 s o hasta que cambie la sesión) u otra sesión.
+  - Una partida con cuenta solo se reenvía con la sesión de esa cuenta (`auth: 'required'`); si no, el cliente caería en silencio a invitado y recibiría `403`.
+  - Tope: 3 partidas y 1,5 M caracteres; una sola, hasta 2,6 M si queda sola. Se lee de vuelta para confirmar que se guardó.
+  - Las partidas de invitado que se guardan tarde y vuelven reclamables se reclaman solas si hay sesión (**decisión provisional**). `useClaimPendingDaily` salta las que siguen en la cola. Al guardarse una en diferido sale el aviso "Se guardó una partida que había quedado pendiente".
+  - `tb_pend1` **no se lleva en la mudanza** de la web vieja: son partidas de menos de 2 h, la web vieja nunca la escribió y una cola con toques supera el tope de 200.000 caracteres (`MAX`) del fragmento. Los APK 0.5.x no tienen la cola.
+
+**E. Caché del ranking de 7 días** (`cd120db`, invalidación `0942eb7`)
+
+- **Medido antes**: 7 días, mundo: 198 req/s con 10k usuarios sintéticos y 10,4 req/s con 100k. Medición después: pendiente.
+- Mundo y país de 7 días salen de una lista completa ordenada en memoria, que dura **60 s**, con una sola carga en curso por clave. País = la lista del mundo filtrada en memoria por el país **actual** de cada jugador (hasta 60 s de atraso después de cambiar de país).
+- `me` e `isMe` siempre en vivo: el mejor de la ventana del jugador (`windowBest`) y búsqueda binaria en la lista sin contar su propia fila vieja; si no está, `total + 1`.
+- Para que un récord no tarde 60 s en verse donde más se mira: después de un finish o claim confirmado cuyo récord del día mejoró y entra al top 100 del mundo o del país del jugador, la caché se invalida.
+- Los nombres de las filas visibles se leen en vivo (un cambio de nombre se ve al tiro); las insignias, en cada petición.
+- **Solo sirve con un proceso de la API.** Con varias réplicas haría falta un canal compartido para invalidar (§5 de `MEJORAS-ESCALABILIDAD.md`).
+
+**F. 30 y 365 días: foto diaria hasta ayer** (`cd120db`)
+
+- Mundo y país de 30 y 365 días son una **foto** de los días UTC completos hasta ayer, `[hoy 00:00 − N días, hoy 00:00)`, armada solo con las filas `day`. Se calcula sola con la primera petición después de las 00:00 UTC (una sola consulta en curso). La respuesta agrega `asOf` (ayer, `AAAA-MM-DD`); `from` es el inicio de la foto. `me` sale de la misma foto (también el país, el de la foto). Las partidas de hoy aparecen mañana; el cliente muestra "Actualizado hasta ayer" cuando viene `asOf`.
+- Amigos sigue en vivo (ventana móvil, sin `asOf`), igual que `improvedWindows` y el historial personal.
+- Una cuenta borrada sale de las listas en memoria (`forgetUser`), y los nombres se leen en vivo.
+- Motivo: medido, el de 30 días tardaba 42 ms con 10k usuarios y 736 ms con 100k; el de 365, más. Una vez al día basta para un ranking de un mes o un año.
+
+**J. Topes y páginas en los rankings** (servidor `cd120db`)
+
+- Parámetros opcionales `page` (≥ 1) y `around=me`; 25 por página. Topes: 100 en 7/30/365 días y 1.000 en el histórico (mundo y país); amigos sin tope. El tope solo limita lo que se muestra: **no se borra ningún dato**. Las posiciones son las globales.
+- `/health` agrega `leaderboardPages` a `features` y el cliente solo manda `page`/`around` si lo ve: la API anterior responde `400` a los parámetros que no conoce. Sin `page` ni `around` la respuesta conserva su forma.
+- El cliente abre en la página del jugador y lo lleva a su fila (**provisional**); si está fuera del tope, abre en la última con "…" y "#4.500 · Tú". "Anterior"/"Siguiente" con "2 / 4", ocultos si hay una sola página.
+
+**G. Tiempos límite del pool** (`bccd158`)
+
+- El pool de `pg` no tenía tope de espera ni `statement_timeout`: una consulta lenta podía retener conexiones y dejar en cola a toda la API. Ahora, por variable de entorno: `DB_POOL_MAX` 10, `DB_CONNECTION_TIMEOUT_MS` 5000, `DB_STATEMENT_TIMEOUT_MS` 10000 (≈10× la consulta legítima más lenta), `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` 15000; `0` desactiva cada límite.
+- Van en la configuración del pool, **no** en `DATABASE_URL`: así no afectan a `prisma migrate deploy`, que usa su propia conexión con la URL.
+- Un tiempo agotado, el pool lleno o una transacción que no puede empezar responden `503 db_unavailable` ("El servidor está ocupado. Inténtalo de nuevo.") en vez de un `500` genérico. Una sesión cortada por `idle_in_transaction` sigue siendo `500` (es un error del código, no sobrecarga).
+
+**H. Respaldos a 7 días** (pendiente, en Dokploy)
+
+- Los respaldos son lo primero que llenaría el disco (≈6–7 veces lo que ocupa la base, estimado). Decisión: guardar **7** en vez de 14 y reordenar la tarea para que borre los viejos aunque falle el `pg_dump`. La tarea vive en Dokploy, no en el repo: lo hace el usuario (`despliegue.md`, "Respaldos").
 
 ---
 

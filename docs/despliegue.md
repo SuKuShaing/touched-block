@@ -107,6 +107,7 @@ Límites:
 - Una web instalada desde Pages (PWA) abre la dirección vieja y la redirección la saca al navegador; conviene instalarla de nuevo desde `web.touchedblock.app`.
 - Safari (ITP) borra el almacenamiento de un sitio que no se visita en 7 días: a quien no abrió la web vieja en una semana ya no le quedan datos que traer. Las protecciones contra *bounce tracking* de los navegadores podrían tratar el salto a `sukushaing.github.io` como rastreo y borrar sus datos más adelante; por eso la mudanza va al primer ingreso.
 - Si se agrega o renombra una clave `tb_*`: sumarla a `CLAVES` de la página vieja y a `REGLAS` del script `tb-mudanza`.
+- **Excepción: `tb_pend1`** (cola de partidas por enviar al servidor, desde el 6 dic 2026) **no se lleva, a propósito**: son partidas de menos de 2 h (después el servidor ya no las acepta), la web vieja nunca la escribió y una cola con toques supera el tope `MAX` de 200.000 caracteres del fragmento. Queda anotado en el comentario de `deploy/gh-pages-redirect/index.html` y `404.html`.
 
 Para probarla en local: una copia de `deploy/gh-pages-redirect/` servida bajo `/touched-block/` con `DESTINO` cambiado a `http://localhost:5182`, y una copia del `dist/` del cliente en el 5182 (`wrangler dev`) con `VIEJA` apuntando a `http://localhost:5181` e `IDA_Y_VUELTA = true`.
 
@@ -162,6 +163,7 @@ El archivo `deploy/.env` (ignorado por git) ya tiene los valores reales generado
 | `ADMIN_TOKEN`                                                           | Moderación (sección 7): secreto de los endpoints `/admin/*` (cabecera `X-Admin-Token`). 48 bytes aleatorios (mínimo 32 caracteres; con menos la API no arranca). Vacía = `/admin/*` responde 404; los scripts de moderación funcionan igual. **Nunca en el repo**                                                                                                                                                                                                                                                              |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`                                | Moderación (sección 7, "Avisos por Telegram"): aviso por Telegram con cada reporte nuevo. Opcionales: si falta alguna, no se envía nada (el log de arranque dice "Avisos de reportes por Telegram desactivados"). El token es **secreto: nunca en el repo**                                                                                                                                                                                                                                                                    |
 | `API_TAG`                                                               | `latest`. Para volver a una versión anterior: `v0.1.0`, etc.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `DB_POOL_MAX`, `DB_CONNECTION_TIMEOUT_MS`, `DB_STATEMENT_TIMEOUT_MS`, `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` | Opcionales, desde la `v0.9.0`: tamaño y tiempos límite del pool de conexiones de la API. **No hace falta crearlas**: sin ellas (o vacías) valen 10 conexiones, 5000 ms, 10000 ms y 15000 ms; `0` desactiva cada límite. `deploy/docker-compose.yml` las pasa como `${VAR:-}`, así que basta agregarlas en Environment para cambiarlas. Van al pool, no a `DATABASE_URL`, y no afectan a las migraciones (`api.md`, "Variables de entorno") |
 
 
 ### Configuración inicial en Dokploy (una vez)
@@ -234,13 +236,15 @@ La migración `20261127000000_add_data_reset` (reglas v6) solo crea la tabla `Da
 
 Las migraciones de Prisma no se deshacen solas. Si la versión nueva cambió el esquema, revisa la compatibilidad antes de volver atrás. Las migraciones del plan de jugabilidad (fases 2 a 5) solo **agregan** tablas, columnas opcionales o con valor por defecto e índices, así que una API anterior sigue funcionando sobre la base nueva (ignora lo que no conoce).
 
+**Límite desde la `v0.9.0`**: la limpieza horaria de la `v0.9.0` borra las filas `week`/`month`/`year` de `BestScore`, que las APIs anteriores a la `v0.8.0` leían. Después de su primera pasada **solo se puede volver a la `v0.8.x`** (lee `day` y `all`; ignora la columna nueva `Run.result`). Las partidas que termine la `v0.8.x` quedan sin `result`: si después se vuelve a la `v0.9.0`, un reintento de su finish responde `409 run_already_finished`, como antes. Decisión aceptada por el usuario (`historia-y-decisiones.md`, "Escalabilidad para 10.000 usuarios").
+
 ### Respaldos
 
 El volumen `tb_pgdata` guarda todo. **Decisión D10 (12 nov 2026)**: respaldos funcionando antes de publicar la fase 2. El usuario eligió un volcado en el mismo VPS, sin servicios pagados (12 nov 2026):
 
 - **Tarea programada de Dokploy** `touched-block-respaldo` (en el Compose **API**, pestaña *Schedules*, servicio `tb-db`), todos los días a las **07:00 UTC** (04:00 en Chile). Corre `pg_dump -Fc` (formato comprimido de Postgres) dentro de `tb-db`.
 - **Dónde quedan**: en el VPS, en `/var/backups/touched-block/` (`touched_block-AAAAMMDD-HHMMSS.dump`). `deploy/docker-compose.yml` monta esa carpeta en `tb-db` como `/respaldos`.
-- **Se borran solos**: la tarea guarda los **14 más recientes** y borra los más viejos.
+- **Se borran solos**: la tarea guarda los **14 más recientes** y borra los más viejos. **Decidido el 6 dic 2026: pasar a 7** (pendiente; lo hace el usuario en Dokploy, ver abajo "Cambiar la retención a 7").
 - **Verifica cada respaldo**: lee el archivo nuevo con `pg_restore -l` (escribe cuántas tablas tienen datos) y solo entonces escribe `OK`. Si `pg_dump` falla, queda un `parcial.tmp` que la próxima corrida sobrescribe; los `.dump` buenos no se tocan. El 12 nov 2026 se probó que corre sola: se movió la hora a unos minutos después, corrió a las 14:24 UTC con `OK` (13 tablas con datos, 142 KB) y se dejó de nuevo a las 07:00.
 - **Antes de cada versión con migraciones nuevas**: correr la tarea a mano (*Run now* en Dokploy) y revisar en su registro que diga `OK`.
 - **El respaldo diario del proveedor del VPS** copia el disco entero, así que también se lleva estos archivos fuera del VPS. Son complementarios: el del proveedor sirve si se pierde el VPS, pero restaurarlo devuelve todo el servidor (también los otros proyectos) al estado de ese día; el `pg_dump` deja volver solo esta base a un momento exacto, por ejemplo justo antes de una migración, y es consistente aunque la base esté en uso.
@@ -253,6 +257,28 @@ pg_restore -U tb -d touched_block --clean --if-exists /respaldos/touched_block-A
 ```
 
 Para bajar uno al computador: `scp root@<vps>:/var/backups/touched-block/<archivo>.dump .`
+
+#### Cambiar la retención a 7 (pendiente, lo hace el usuario)
+
+Decisión del 6 dic 2026 (`historia-y-decisiones.md`, "Escalabilidad para 10.000 usuarios", H): los respaldos son lo primero que llenaría el disco. Además, según lo descrito arriba, si `pg_dump` falla la tarea no borra los viejos, así que con el disco lleno no se recupera sola. **El comando real vive en Dokploy y no se leyó** al escribir esto: los pasos son para adaptarlo, no para pegarlo a ciegas.
+
+1. Dokploy → proyecto → Compose de la **API** → pestaña *Schedules* → `touched-block-respaldo` → editar. Copiar el comando actual a un lado (para poder volver).
+2. Cambiar el número de copias que se guardan de **14 a 7** (en el comando suele estar como `tail -n +15`, `head -n -14` o una variable; con 7 sería `tail -n +8` o `head -n -7`).
+3. Reordenar para que **borre los viejos antes del `pg_dump`** y deje **6** (con el nuevo quedan 7; si el `pg_dump` falla quedan 6 buenos), y para que **borre el `parcial.tmp` al empezar y si el `pg_dump` o la verificación fallan**. Conservar del comando actual el usuario, la base, la verificación con `pg_restore -l` y el `OK` del final. La forma buscada, como referencia:
+
+   ```sh
+   cd /respaldos || exit 1
+   rm -f parcial.tmp
+   ls -1t touched_block-*.dump 2>/dev/null | tail -n +7 | xargs -r rm -f   # deja los 6 más recientes
+   f="touched_block-$(date -u +%Y%m%d-%H%M%S).dump"
+   if pg_dump -U tb -Fc touched_block > parcial.tmp && n=$(pg_restore -l parcial.tmp | grep -c 'TABLE DATA'); then
+     mv parcial.tmp "$f" && echo "OK $f ($n tablas con datos)"
+   else
+     rm -f parcial.tmp; echo "FALLÓ el respaldo"; exit 1
+   fi
+   ```
+4. Guardar y presionar **Run now**. En su registro tiene que salir `OK`, y en la terminal de `tb-db`, `ls -la /respaldos` debe mostrar **como máximo 7** `.dump` y ningún `parcial.tmp`. Los 7 extra de hoy se borran en esa misma corrida.
+5. Anotar la fecha en `pendientes.md` y cambiar "14" por "7" en esta sección.
 
 ### Publicar el plan de jugabilidad (fases 2 a 5)
 
@@ -275,7 +301,7 @@ La API nueva es **compatible con la web anterior** (campos nuevos opcionales y e
 
     Ninguna borra ni reescribe datos de jugadores.
 4. Verifica `https://api.<tu-dominio>/health` (`status: "ok"`, `rulesVersion: 5`, la versión nueva).
-5. **Relleno de rachas** (una vez, después del primer despliegue con la fase 2). La mejor racha no estaba guardada: este script la calcula repitiendo las partidas válidas guardadas de las reglas actuales (las de versiones anteriores no se pueden repetir y quedan sin racha) y sube `UserStats.bestStreak`. Es **idempotente**: si se corta o se corre dos veces, no pasa nada.
+5. **Relleno de rachas** (una vez, después del primer despliegue con la fase 2; **obsoleto**: ya se corrió el 12 nov 2026, y desde la `v0.9.0` salta las partidas sin toques, así que solo alcanzaría a las de los últimos 20 días). La mejor racha no estaba guardada: este script la calcula repitiendo las partidas válidas guardadas de las reglas actuales (las de versiones anteriores no se pueden repetir y quedan sin racha) y sube `UserStats.bestStreak`. Es **idempotente**: si se corta o se corre dos veces, no pasa nada.
    ```bash
     # en el VPS, en la carpeta del Compose (o en la terminal del contenedor "api" de Dokploy, sin "docker compose exec api" y después de `cd /app`)
     docker compose exec api node scripts/backfill-streaks.mjs --dry-run   # prueba: muestra cuántas partidas actualizaría
@@ -284,6 +310,32 @@ La API nueva es **compatible con la web anterior** (campos nuevos opcionales y e
 
     Muestra al final cuántas partidas repitió y actualizó, cuántas no coinciden con su repetición (no se tocan), y cuántos jugadores subieron su mejor racha. Usa la `DATABASE_URL` del contenedor.
 6. **Push de la web** a `main`.
+
+### Publicar las mejoras de escalabilidad (API `v0.9.0`)
+
+**Sin publicar** (6 dic 2026): todo está en la rama `escalabilidad`. Qué cambia y por qué: `historia-y-decisiones.md` ("Escalabilidad para 10.000 usuarios") y `MEJORAS-ESCALABILIDAD.md`; contratos en `api.md`. El tag necesita la **confirmación expresa del usuario**, porque la primera limpieza borra filas para siempre (abajo).
+
+Orden (API primero, web después, como siempre: la web nueva solo usa las páginas de los rankings si `/health` anuncia `leaderboardPages`, y la cola de partidas funciona con cualquier API):
+
+1. **Respaldo manual**: *Run now* de `touched-block-respaldo` en Dokploy y revisar que diga `OK`.
+2. **Tag `v0.9.0`** desde la rama `escalabilidad` (sin empujar `main` todavía, para que la web no salga antes que la API). Al arrancar se aplican dos migraciones que solo agregan:
+
+   | Migración | Qué hace |
+   |---|---|
+   | `20261206050605_run_inputs_partial_index` | Índice parcial `Run_finishedAt_inputs_idx` (`finishedAt`) `WHERE inputs IS NOT NULL` (`CREATE INDEX IF NOT EXISTS`, sin `CONCURRENTLY`: corre antes de que arranque la API y la tabla es chica) |
+   | `20261206051508_run_result` | `ALTER TABLE "Run" ADD COLUMN "result" JSONB;` (opcional) |
+
+3. Comprobar `https://api.touchedblock.app/health`: `version: "v0.9.0"` y `features` con `leaderboardPages`.
+4. **Revisar el log y el disco** en Dokploy. La primera pasada de la limpieza corre **1 h después de arrancar** (`CLEANUP_INTERVAL_MS`) y deja una línea "Limpieza: …" con lo que hizo.
+5. **Merge de `escalabilidad` a `main` y push**: despliega la web. Solo después de que la API esté en producción.
+6. **APK nuevo** con la versión subida (sección 5), después de que la API esté en producción: los APK 0.5.x no tienen la cola de partidas ni las páginas de los rankings (siguen funcionando con la API nueva).
+
+**Qué borra la primera limpieza (irreversible)**:
+
+- **Todas** las filas `week`/`month`/`year` de `BestScore`: unas 25 como mucho (5 jugadores con ranking desde el reinicio del 28 nov 2026). Desde ahí no se puede volver a una API anterior a la `v0.8.0` (ver "Volver a una versión anterior").
+- Toques de partidas válidas y partidas rechazadas de más de 20 días: **ninguna hasta ~18 dic 2026** (todas las partidas son posteriores al reinicio del 28 nov).
+- Filas `day` de más de 366 días: **ninguna hasta ~30 nov 2027**.
+- El espacio liberado lo reutiliza Postgres (*autovacuum*); el archivo de la base no se achica y no se usa `VACUUM FULL`.
 
 ## 4. Desarrollo local con cuentas
 

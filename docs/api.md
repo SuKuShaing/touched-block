@@ -78,19 +78,19 @@ No se aceptan propiedades extra en los cuerpos: devuelven `400 validation_error`
 | 409 | `inviter_already_set` | Ya se indicó quién te invitó |
 | 409 | `user_blocked` | Seguir a alguien que bloqueaste (primero hay que desbloquearlo) |
 | 409 | `already_reported` | Ya reportaste a ese jugador hoy (UTC) |
-| 409 | `run_already_finished` | La partida ya se había terminado |
-| 409 | `run_already_claimed` | La partida de invitado ya tiene dueño |
+| 409 | `run_already_finished` | La partida ya se había terminado: la terminó otro, o la terminó una API anterior a la `v0.9.0` (sin resultado guardado). Desde la `v0.9.0`, el mismo dueño que repite el finish recibe `200` con el mismo resultado (ver "Idempotencia") |
+| 409 | `run_already_claimed` | La partida de invitado ya tiene otro dueño (sin datos de la partida), o la reclamó esta misma cuenta con una API anterior a la `v0.9.0`. La misma cuenta que repite el reclamo recibe `200` |
 | 409 | `run_not_finished` | Reclamar una partida que no se ha terminado |
 | 409 | `run_not_valid` | Reclamar una partida rechazada |
 | 409 | `daily_attempts_exhausted` | Ya se gastaron los 3 intentos del reto diario de esa fecha (al empezar), o se quiere reclamar una partida diaria de invitado cuando la cuenta ya empezó el reto de esa fecha |
 | 409 | `username_generation_failed` | No se pudo generar un nombre libre (muy improbable; reintentar) |
 | 410 | `claim_expired` | Pasó más de 1 h desde que terminó la partida de invitado |
 | 410 | `challenge_expired` | Unirse a un reto vencido (30 días) o creado con otra versión de reglas |
-| 413 | `payload_too_large` | Cuerpo de más de 1 MB |
+| 413 | `payload_too_large` | Cuerpo de más de 1 MB; en `POST /runs/:id/finish` con `Content-Type: application/json`, de más de 2,5 MB (desde la `v0.9.0`). Lleva las cabeceras CORS, así que el navegador puede leerlo |
 | 429 | `too_many_requests` | Límite de peticiones (ver abajo) |
 | 500 | `internal_error` | Error inesperado |
 | 503 | `provider_unavailable` | Login con un proveedor sin configurar (por ejemplo, Apple sin `APPLE_AUDIENCES`) |
-| 503 | `db_unavailable` | `/health` sin base de datos |
+| 503 | `db_unavailable` | `/health` sin base de datos ("La base de datos no responde."). Desde la `v0.9.0`, también cualquier ruta cuando la base está sobrecargada: una consulta pasó `DB_STATEMENT_TIMEOUT_MS`, no hubo conexión libre en `DB_CONNECTION_TIMEOUT_MS` o una transacción no pudo empezar ("El servidor está ocupado. Inténtalo de nuevo."). Se puede reintentar |
 
 ### Límite de peticiones (por IP)
 
@@ -219,10 +219,10 @@ Todos opcionales. Es el tipo `GameMods` del motor y se pasa tal cual a `createGa
 `200`:
 
 ```json
-{ "status": "ok", "db": "ok", "rulesVersion": 6, "version": "v0.8.0", "features": ["moderation"], "time": "2026-11-09T14:13:54.353Z" }
+{ "status": "ok", "db": "ok", "rulesVersion": 6, "version": "v0.9.0", "features": ["moderation", "leaderboardPages"], "time": "2026-11-09T14:13:54.353Z" }
 ```
 
-`features` lista funciones opcionales de esta versión de la API (desde la versión con moderación; v0.4.0 no lo manda). La web se publica antes que la API, así que el cliente solo muestra lo que depende de ellas si aparecen aquí: con `moderation`, el menú para reportar y bloquear.
+`features` lista funciones opcionales de esta versión de la API (desde la versión con moderación; v0.4.0 no lo manda). La web se publica antes que la API, así que el cliente solo muestra lo que depende de ellas si aparecen aquí: con `moderation`, el menú para reportar y bloquear. Con `leaderboardPages` (desde la `v0.9.0`), `GET /leaderboards` acepta `page` y `around=me`; el cliente solo los manda si lo ve, porque una API anterior responde `400` a los parámetros que no conoce.
 
 `503 db_unavailable` si la base no responde. Lo usan el `HEALTHCHECK` de Docker y Dokploy.
 
@@ -639,8 +639,10 @@ Errores:
 
 - Si la partida se creó con sesión, solo su dueño puede terminarla (`403 not_your_run`).
 - Si es de invitado, `claimToken` es obligatorio, haya o no sesión (`403 invalid_claim_token`).
-- `inputs` admite como máximo 50 000 toques.
+- `inputs` admite como máximo 110 000 toques (`MAX_INPUTS`; hasta la `v0.8.0`, 50 000). La partida más larga posible tiene 432.300 ticks y, al tope de 15 toques/s (45 cada 180 ticks), da 108.090 toques.
+- El cuerpo admite hasta **2,5 MB** en esta ruta, solo con `Content-Type` exactamente `application/json`; el resto de la API, 1 MB (`413 payload_too_large`).
 - El cuerpo es el mismo en todos los modos.
+- Los toques de una partida **rechazada** no se guardan (columna en `NULL`); la fila (puntaje, motivo, fecha) se borra a los 20 días. A las partidas **válidas** se les quitan los toques a los 20 días de terminadas; la fila se conserva (historial y récords). Desde la `v0.9.0`.
 
 El servidor repite la partida con el motor (`replay`, con la semilla, las vidas, el campo y los modificadores guardados al crearla) y la **rechaza** en estos casos:
 
@@ -774,7 +776,16 @@ Partida del **reto diario** válida **de invitado**, `200`: `claimable`, `claimE
 
 - `rank`: posición que tendría (cuántos tienen un resultado estrictamente mejor + 1). `total` lo cuenta a él: jugadores con resultado + 1. `betterThanPct` con la misma fórmula. Su resultado **no** entra al ranking del día hasta que se reclame.
 
-Errores: `404 run_not_found`, `403 not_your_run`, `403 invalid_claim_token`, `409 run_already_finished`, `400 validation_error`.
+Errores: `404 run_not_found`, `403 not_your_run`, `403 invalid_claim_token`, `409 run_already_finished`, `400 validation_error`, `413 payload_too_large`, `503 db_unavailable`.
+
+**Idempotencia (desde la `v0.9.0`)**: el finish se valida (`replay`) y después guarda todo en **una sola transacción** (estado de la partida, récords, estadísticas, reto y reto diario). Si algo falla a la mitad, no queda nada: la partida sigue sin terminar y se puede reenviar. El núcleo de la respuesta queda guardado en la partida (columna `result`), así que:
+
+- **Repetir el finish** con la misma identidad (el mismo usuario si la partida es de una cuenta; el mismo `claimToken` si es de invitado) responde **`200` con el mismo resultado**. La identidad se comprueba antes que el estado, y los toques y valores del reintento se ignoran. Las posiciones (`ranks`), la vista del reto (`challenge`), la posición, intentos y racha del diario y `claimExpiresAt` se recalculan en cada respuesta, así que pueden haber cambiado.
+- Dos finish simultáneos de la misma partida: los dos responden `200` y se aplica una sola vez.
+- Si una partida de invitado ya la reclamó una cuenta, repetir el finish con la sesión de esa cuenta devuelve el resultado de la cuenta; sin ella, `403`.
+- Una partida que terminó una API anterior (sin resultado guardado) sigue respondiendo `409 run_already_finished`.
+
+El cliente (desde la web de la `v0.9.0`; los APK 0.5.x no) guarda la partida en la cola local `tb_pend1` antes de enviarla y la reenvía si no recibe respuesta (ver `arquitectura.md`).
 
 ### `POST /runs/:id/claim` (requiere sesión)
 
@@ -790,9 +801,11 @@ Asigna al usuario una partida de invitado **válida** y actualiza sus récords y
 - `duel`: `valid`, `killed`, `missed`, `durationMs`, `stats`, `challenge`. El resultado del reto pasa a la cuenta. Si la cuenta ya tenía un resultado en ese reto, queda el del **primer** intento (por fecha) y el otro se descarta. Si el invitado había creado el reto, la cuenta queda como su creador.
 - `daily`: `valid`, `killed`, `missed`, `durationMs`, `stats`, `daily` (con sesión). El intento de invitado (1, D8) pasa a ser el **primero** de la cuenta: solo se puede reclamar si la cuenta **todavía no empezó** el reto de esa fecha. Así se reclama como máximo **una** partida diaria por cuenta y fecha, y después le quedan 2 intentos con la cuenta. Si la cuenta ya tiene algún intento ese día (empezado, terminado o reclamado), responde `409 daily_attempts_exhausted` y la partida queda sin dueño. Va con el mismo bloqueo que `POST /runs`, así que dos reclamos simultáneos no pasan los dos.
 
-Errores: `404 run_not_found`, `403 invalid_claim_token`, `409 run_already_claimed`, `409 run_not_finished`, `409 run_not_valid`, `409 daily_attempts_exhausted`, `410 claim_expired`.
+Errores: `404 run_not_found`, `403 invalid_claim_token`, `409 run_already_claimed`, `409 run_not_finished`, `409 run_not_valid`, `409 daily_attempts_exhausted`, `410 claim_expired`, `503 db_unavailable`.
 
-Las partidas de invitado sin reclamar, y las que nunca se terminaron, se borran a las 24 h. Excepción: las partidas del reto diario **de una cuenta** que se empezaron y nunca se terminaron son intentos gastados y se borran recién a las **72 h**, cuando su fecha ya no se puede jugar (así no se recupera ningún intento).
+**Idempotencia (desde la `v0.9.0`)**: el reclamo también va en una sola transacción. Si la **misma cuenta** lo repite, responde `200` con el mismo resultado, aunque ya haya pasado la hora para reclamar. Si la partida es de **otra** cuenta, `409 run_already_claimed`, sin datos de la partida. Una partida que esta misma cuenta reclamó con una API anterior (sin resultado guardado) responde `409 run_already_claimed`.
+
+Las partidas de invitado sin reclamar, y las que nunca se terminaron, se borran a las 24 h. Las **rechazadas** con dueño se borran a los 20 días, y a las válidas se les quitan los toques a los 20 días (desde la `v0.9.0`). Excepción: las partidas del reto diario **de una cuenta** que se empezaron y nunca se terminaron son intentos gastados y se borran recién a las **72 h**, cuando su fecha ya no se puede jugar (así no se recupera ningún intento).
 
 ### `GET /me/runs?period=week|month|year|all&limit=50` (requiere sesión)
 
@@ -828,10 +841,21 @@ Devuelve el historial de partidas **válidas de modo normal** de la ventana pedi
 | `scope` | `world`, `country` o `friends` | `world` |
 | `period` | `week`, `month`, `year` o `all` | `all` |
 | `country` | código ISO-2 | el país del usuario (solo para `scope=country`) |
-| `limit` | 1 a 100 | 50 |
+| `limit` | 1 a 100 | 50 (se ignora si viene `page` o `around`) |
+| `page` | entero ≥ 1 (desde la `v0.9.0`) | — |
+| `around` | `me` (desde la `v0.9.0`) | — |
 
 - **Períodos (ventanas móviles, desde `v0.8.0`)**: `week`, `month` y `year` son los últimos **7, 30 y 365 días** contados desde el momento de la consulta (`now − N × 24 h`, en UTC, a la hora exacta), no la semana, el mes ni el año del calendario; `all` es el histórico. Los nombres se mantienen para no romper los clientes instalados (los APK viejos siguen funcionando, con sus etiquetas "Semana", "Mes", "Año"). Hasta `v0.7.0` eran de calendario (`"2026-W46"`, `"2026-11"`, `"2026"`).
-- `periodKey`: `"7d"`, `"30d"`, `"365d"` o `"all"`. `from`: comienzo de la ventana (ISO, inclusive), o `null` en `all`.
+- **Cómo se calcula cada uno (desde la `v0.9.0`)**:
+
+  | `scope` | `week` (7 días) | `month`, `year` (30, 365 días) | `all` |
+  |---|---|---|---|
+  | `world`, `country` | Ventana móvil, desde una lista en memoria que dura hasta **60 s** (se renueva antes si un récord nuevo entra al top 100 del mundo o del país del jugador). `me` e `isMe`, en vivo | **Foto diaria hasta ayer**: los días UTC completos `[hoy 00:00 − N días, hoy 00:00)`, calculada con la primera petición después de las 00:00 UTC. Trae `asOf`. Las partidas de hoy aparecen mañana. `me` sale de la misma foto (con el país de la foto) | En vivo |
+  | `friends` | En vivo, ventana móvil | En vivo, ventana móvil (sin `asOf`) | En vivo |
+
+  En la lista de 7 días, `scope=country` es la lista del mundo filtrada por el país actual de cada jugador: un cambio de país puede tardar hasta 60 s en verse. Los nombres de usuario de las filas siempre están al día; una cuenta borrada desaparece de las listas. `newBestPeriods` del finish y `GET /me/runs` siguen usando la ventana móvil.
+- `periodKey`: `"7d"`, `"30d"`, `"365d"` o `"all"`. `from`: comienzo de la ventana (ISO, inclusive), o `null` en `all`; en la foto de 30/365 días, el comienzo de la foto (un día a las 00:00 UTC).
+- `asOf` (desde la `v0.9.0`, solo en `month`/`year` con `world` o `country`): último día incluido en la foto (`"AAAA-MM-DD"`, ayer en UTC). Va después de `from`. El cliente muestra "Actualizado hasta ayer" cuando viene.
 - En las ventanas, el país de cada fila (y el filtro de `scope=country`) es el país **actual** del jugador.
 - **Orden**: más `killed`; a igualdad, menos `missed`; si sigue el empate, gana quien lo logró antes (`achievedAt`).
 - Cada usuario aparece una vez por período, con su mejor partida.
@@ -865,6 +889,36 @@ Devuelve el historial de partidas **válidas de modo normal** de la ventana pedi
 - `me` es la fila fija con mi posición, calculada como la cantidad de jugadores con un puntaje estrictamente mejor + 1. Aunque esté fuera del top `limit`:
   - Sin sesión, `me` no viene.
   - Con sesión pero sin puntaje en ese período (o si no es de ese país), `me` es `null`.
+
+**Páginas (desde la `v0.9.0`; `/health` lo anuncia con `leaderboardPages` en `features`)**. Sin `page` ni `around` la respuesta es la de arriba, sin cambios (solo se agrega `asOf` donde corresponde). Con alguno de los dos:
+
+- Páginas de **25** filas; `limit` se ignora. `page` manda sobre `around`.
+- **Topes** de lo que se muestra: **100** jugadores en 7, 30 y 365 días y **1.000** en el histórico, en `world` y `country`; `friends` sin tope. El tope solo limita lo visible: no se borra ningún dato y las posiciones (`rank`) son las globales.
+- `page` mayor que `pages` → la última página. `page=0` (o no entero) → `400 validation_error`.
+- `around=me` abre la página donde está el jugador; si está fuera del tope, la última. Sin sesión o sin puntaje en ese ranking, la página 1.
+- En las consultas nuevas, el último desempate es `userId` ascendente. Como la lista de 7 días y la foto cambian entre peticiones, una fila puede pasar de una página a otra.
+
+Campos extra:
+
+```json
+{
+  "page": 2,
+  "pageSize": 25,
+  "pages": 4,
+  "visibleTotal": 100,
+  "cap": 100,
+  "entries": [{ "rank": 26, "…": "…" }],
+  "me": { "rank": 4500, "…": "…", "inTop": false }
+}
+```
+
+| Campo | Qué es |
+|---|---|
+| `page`, `pageSize` | Página devuelta (desde 1) y su tamaño (25) |
+| `visibleTotal` | `min(total, cap)`; en `friends`, `total` |
+| `pages` | `max(1, ceil(visibleTotal / 25))` |
+| `cap` | El tope (100 o 1.000). No viene en `friends` |
+| `me.inTop` | Si el jugador está dentro de lo visible (su lugar ≤ `visibleTotal`). Si es `false`, el cliente muestra "…" y su fila ("#4.500 · Tú") al final de la última página |
 
 ---
 
@@ -1105,7 +1159,11 @@ Al arrancar, el contenedor aplica las migraciones pendientes (`prisma migrate de
 | `CORS_ORIGINS` | no | Orígenes permitidos, separados por coma (por defecto `http://localhost:8081`; `*` permite todos) |
 | `PORT` | no | 3000 |
 | `THROTTLE_LIMIT` | no | Peticiones por minuto por IP (120) |
-| `CLEANUP_INTERVAL_MS` | no | Cada cuánto se limpian partidas viejas y sesiones vencidas (1 h; `0` la desactiva) |
+| `CLEANUP_INTERVAL_MS` | no | Cada cuánto se limpian partidas viejas y sesiones vencidas (1 h; `0` la desactiva). Desde la `v0.9.0` la limpieza también quita los toques de las partidas válidas de más de 20 días, borra las rechazadas de más de 20 días, las filas `week`/`month`/`year` de `BestScore` y las `day` de más de 366 días, en lotes. La primera pasada corre un intervalo después de arrancar |
+| `DB_POOL_MAX` | no | Conexiones máximas del pool de la API (10). Desde la `v0.9.0` |
+| `DB_CONNECTION_TIMEOUT_MS` | no | Cuánto espera una consulta por una conexión libre antes de responder `503 db_unavailable` (5000; `0` = sin límite) |
+| `DB_STATEMENT_TIMEOUT_MS` | no | `statement_timeout` de cada consulta de la API (10000; `0` = sin límite). Pasado, `503 db_unavailable` |
+| `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` | no | `idle_in_transaction_session_timeout` (15000; `0` = sin límite): Postgres cierra la sesión que deja una transacción abierta sin hacer nada. Las cuatro `DB_*` van al pool, no a `DATABASE_URL`, así que no afectan a las migraciones |
 | `TRUST_PROXY` | no | Valor de `trust proxy` de Express (por defecto `loopback, linklocal, uniquelocal`, que sirve detrás de Traefik/Dokploy). En producción, `deploy/docker-compose.yml` le suma los rangos de Cloudflare, porque `api.touchedblock.app` pasa por su proxy |
 | `APP_VERSION` | no | Lo pone la imagen Docker (tag de git) y aparece en `/health` |
 | `APPLE_TOKEN_KEY` | no | Clave para cifrar (AES-256-GCM) el refresh token de Apple guardado; en producción, al menos 32 caracteres si se define. Sin ella se usa la derivada de `JWT_SECRET` (como antes). Los tokens cifrados con la clave anterior se siguen pudiendo leer, así que con `APPLE_TOKEN_KEY` definida se puede rotar `JWT_SECRET` sin perder la revocación. Una vez definida, no cambiarla. **Secreto: nunca en el repo** |

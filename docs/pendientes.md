@@ -1,6 +1,24 @@
 # Pendientes, riesgos e ideas
 
-Estado al **3 dic 2026**.
+Estado al **6 dic 2026**.
+
+## Mejoras de escalabilidad (6 dic 2026; rama `escalabilidad`, sin desplegar)
+
+**Hecho en la rama `escalabilidad`** (A–G, J e I de `MEJORAS-ESCALABILIDAD.md`): partidas rechazadas sin toques, retención de 20 días, `BestScore` sin errores de clave y solo con `day`/`all`, finish y claim atómicos e idempotentes, cola persistente `tb_pend1` en el cliente, caché de 7 días, foto diaria de 30/365 días, topes y páginas en los rankings, tiempos límite del pool y esta documentación. Qué cambia y por qué: `historia-y-decisiones.md` ("Escalabilidad para 10.000 usuarios"); contratos en `api.md`; pasos en `despliegue.md` ("Publicar las mejoras de escalabilidad").
+
+**Falta, en este orden:**
+
+1. **Respaldo manual** en Dokploy (*Run now* de `touched-block-respaldo`, que diga `OK`).
+2. **Tag `v0.9.0`**: necesita la **confirmación expresa del usuario**, porque la primera limpieza (1 h después de arrancar) borra para siempre las filas `week`/`month`/`year` de `BestScore` (unas 25 como mucho) y desde ahí no se puede volver a una API anterior a la `v0.8.0`. Los toques y las partidas rechazadas de más de 20 días no se tocan hasta ~18 dic 2026; las filas `day` de más de 366 días, hasta ~30 nov 2027.
+3. **Después del tag**: revisar `/health` (`v0.9.0`, `leaderboardPages`), el log de Dokploy (línea "Limpieza: …" a la hora del arranque, sin errores ni `503 db_unavailable` repetidos) y el disco del VPS.
+4. **H, en Dokploy (lo hace el usuario)**: retención de respaldos de 14 a **7** y reordenar la tarea para que borre los viejos aunque falle el `pg_dump`, sin acumular `parcial.tmp`. Pasos exactos en `despliegue.md`, "Respaldos" → "Cambiar la retención a 7" (el comando real vive en Dokploy y no se leyó).
+5. **Merge de `escalabilidad` a `main`** (despliega la web): solo **después** de que la API esté en producción.
+6. **Probar en el emulador** (`Pixel_Mi_Device`) la cola de partidas (cortar la red al terminar, cerrar, volver) y las páginas de los rankings; después **APK de release** con la versión subida (los 0.5.x no tienen la cola ni las páginas) para probarlo en el celular.
+7. **Medir el ranking de 7 días después del cambio** con el script de carga (antes: 198 req/s con 10k usuarios sintéticos y 10,4 req/s con 100k) y anotarlo en `MEJORAS-ESCALABILIDAD.md` (E) y en `historia-y-decisiones.md`.
+
+**Decisiones provisionales** (revisar con el usuario cuando las vea): reclamo automático de una partida de invitado que se guardó tarde si hay sesión; el ranking abre en la página del jugador y lo lleva a su fila.
+
+**Fuera de alcance por ahora** (§5 de `MEJORAS-ESCALABILIDAD.md`): monitoreo, copia de respaldos a R2, varias réplicas de la API (la caché de 7 días vive en un solo proceso y necesitaría un canal compartido para invalidarse), base aparte y rankings precalculados en tabla.
 
 ## Rankings de 7/30/365 días, perfil público, explicación de etapas y tutorial interactivo (1 dic 2026)
 
@@ -18,7 +36,7 @@ Estado al **3 dic 2026**.
 - **Probar el APK 0.5.2 en el celular del usuario**, incluido el login con Google (no se puede probar en el emulador). Con la 0.5.1 el login ya funcionó en un Motorola One Fusion con Android 11 (3 dic 2026). Después repartirlo; reemplaza al 0.5.1, al 0.5.0 y al 0.4.0, que no llegaron a repartirse.
 - **Tutorial: textos dobles** (detalle menor): si se toca justo cuando la animación automática dispara su efecto, se ven dos textos a la vez (por ejemplo dos «−30 s»).
 - **Probar el tutorial en Android** (emulador y teléfono): sonido y vibración de la práctica, y que deslizar entre pantallas no cuente como toque.
-- **Ranking de 365 días**: medir su tiempo de respuesta y, si crece mucho la cantidad de jugadores, cachearlo o precalcularlo (hoy junta hasta 365 filas `day` por jugador en cada consulta).
+- ~~**Ranking de 365 días**: medir su tiempo de respuesta y, si crece mucho la cantidad de jugadores, cachearlo o precalcularlo~~: medido y resuelto con la foto diaria de 30/365 días (sección "Mejoras de escalabilidad", sin desplegar).
 
 ## Premios, logros y reinicio de registros (reglas v6)
 

@@ -33,7 +33,7 @@ La documentación completa está en `docs/` (índice en `docs/README.md`). Es la
 - `apps/api` (`@tb/api`): NestJS 12 + Prisma 7 + PostgreSQL. Contrato exacto de cada endpoint en `docs/api.md`.
 - Premios (en `apps/client/src`): `cosmetics/` (catálogo, paletas, insignias, iconos de logros), `components/backgrounds/` (fondos), `lib/fxShapes.ts` (efectos), `game/synth/` (sonidos), `game/celebrations*.ts`.
 - `config_logros/`: maqueta aparte donde se analizan logros y premios (tiene su propio `CLAUDE.md`).
-- Claves locales (v6): `tb_best6`, `tb_hist6`, `tb_stats2`, `tb_daily2`, `tb_miss2`, `tb_me2`, `tb_cele2`, `tb_cele2p`; sin cambio `tb_set1`, `tb_rt1`, `tb_onb1`, `tb_onb_adv1`, `tb_visits1`, `tb_last1`, `tb_unlock1`, `tb_reto1`, `tb_mig1`; nueva (1 dic 2026) `tb_resexp1` (ya vio la explicación del camino de etapas). Las anteriores no se borran ni se leen.
+- Claves locales (v6): `tb_best6`, `tb_hist6`, `tb_stats2`, `tb_daily2`, `tb_miss2`, `tb_me2`, `tb_cele2`, `tb_cele2p`; sin cambio `tb_set1`, `tb_rt1`, `tb_onb1`, `tb_onb_adv1`, `tb_visits1`, `tb_last1`, `tb_unlock1`, `tb_reto1`, `tb_mig1`; nueva (1 dic 2026) `tb_resexp1` (ya vio la explicación del camino de etapas); nueva (6 dic 2026) `tb_pend1` (cola de partidas por enviar; no se migra). Las anteriores no se borran ni se leen.
 - `EXPO_PUBLIC_UNLOCK_ALL=1` y `TB_TEST_APK=1`: solo para probar; nunca en lo que se publica.
 - `apps/api/scripts/reset-progress.mjs` borra datos: no correrlo contra producción sin confirmación expresa del usuario.
 - `legacy/`: el juego original en HTML/CSS/JS (su "v6" de reglas es la numeración antigua, no `RULES_VERSION` 6). Solo referencia; ya no se publica.
