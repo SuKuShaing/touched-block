@@ -63,21 +63,36 @@ export function useMeRefresh() {
   return useQuery({ queryKey: ['me', v.key], queryFn: fetchMe, enabled: features.accounts && v.loggedIn, staleTime: 15_000 });
 }
 
-export function useLeaderboard(scope: Scope, period: Period, country: string | null, enabled = true) {
+/**
+ * Un ranking general. `page` null = abrir en mi página (`around=me`); un número = esa página. Las
+ * páginas solo se piden si la API anuncia 'leaderboardPages' (la vieja responde 400 a `page`); con
+ * la API vieja se pide la lista de siempre y la respuesta no trae `page`. Mientras no se sepa qué
+ * tiene la API (1.ª respuesta de /health), se espera.
+ */
+export function useLeaderboard(scope: Scope, period: Period, country: string | null, page: number | null, enabled = true) {
   const v = useViewer();
+  const qc = useQueryClient();
+  const api = useApiFeatures();
   return useQuery({
-    queryKey: ['lb', scope, period, country, v.key],
-    queryFn: () => fetchLeaderboard(scope, period, country),
-    enabled: features.accounts && enabled,
+    queryKey: ['lb', scope, period, country, page ?? 'me', v.key],
+    queryFn: async () => {
+      if (!api.leaderboardPages) return fetchLeaderboard(scope, period, country);
+      const data = await fetchLeaderboard(scope, period, country, page ? { page } : { around: 'me' });
+      // la página de "mi posición" también queda bajo su número, para no pedirla otra vez
+      if (page == null && typeof data.page === 'number') qc.setQueryData(['lb', scope, period, country, data.page, v.key], data);
+      return data;
+    },
+    enabled: features.accounts && enabled && api.ready,
     // al cambiar de pestaña o filtro se sigue viendo la lista anterior (atenuada) hasta que llega la nueva
     placeholderData: keepPreviousData,
   });
 }
 
 /**
- * Pide el ranking semanal de amigos (con la misma clave de caché que `useLeaderboard`), para los
- * avisos de la partida y la cercanía de la pantalla final. Sin sesión o sin API devuelve null;
- * nunca lanza.
+ * Pide el ranking semanal de amigos **completo** (sin páginas), para los avisos de la partida y la
+ * cercanía de la pantalla final. Su clave (`'full'`) no choca con las páginas de `useLeaderboard`
+ * y comparte el prefijo 'lb', así que se invalida con el resto. Sin sesión o sin API devuelve
+ * null; nunca lanza.
  */
 export function useFetchFriendsWeek() {
   const qc = useQueryClient();
@@ -87,7 +102,7 @@ export function useFetchFriendsWeek() {
     const key = s.user?.id ?? 'authed';
     try {
       return await qc.fetchQuery({
-        queryKey: ['lb', 'friends', 'week', null, key],
+        queryKey: ['lb', 'friends', 'week', null, 'full', key],
         queryFn: () => fetchLeaderboard('friends', 'week', null),
         staleTime: 30_000,
       });
@@ -134,7 +149,12 @@ export function useApiFeatures() {
     staleTime: 10 * 60_000,
     retry: 1,
   });
-  return { moderation: !!q.data?.features?.includes('moderation') };
+  return {
+    moderation: !!q.data?.features?.includes('moderation'),
+    leaderboardPages: !!q.data?.features?.includes('leaderboardPages'),
+    /** Ya se sabe qué tiene la API (respondió /health o falló). */
+    ready: q.isFetched,
+  };
 }
 
 /** Jugadores que bloqueé (GET /me/blocks). */

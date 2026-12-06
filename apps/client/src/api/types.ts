@@ -226,8 +226,21 @@ export interface Leaderboard {
   country?: string;
   total: number;
   entries: LeaderboardEntry[];
-  /** Sin sesión no viene; con sesión es null si no tengo puntaje en ese ranking. */
-  me?: { rank: number; killed: number; missed: number; achievedAt: string; tier?: TierRef | null } | null;
+  /**
+   * Sin sesión no viene; con sesión es null si no tengo puntaje en ese ranking. `inTop` solo con
+   * página: false si mi puesto real queda fuera del tope (100 / 1.000).
+   */
+  me?: { rank: number; killed: number; missed: number; achievedAt: string; tier?: TierRef | null; inTop?: boolean } | null;
+  /** Foto diaria de 30/365 días (mundo y país): último día incluido, "YYYY-MM-DD" (ayer). */
+  asOf?: string;
+  // Solo si se pidió con page/around (API con 'leaderboardPages'):
+  page?: number;
+  pageSize?: number;
+  pages?: number;
+  /** min(total, cap); en amigos, total. */
+  visibleTotal?: number;
+  /** Tope de lo que se muestra (100 o 1.000); no viene en amigos. */
+  cap?: number;
 }
 
 export interface MeRun {

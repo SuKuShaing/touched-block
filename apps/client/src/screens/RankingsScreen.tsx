@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, type LayoutChangeEvent, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorMessage } from '@/api/client';
 import { useDailyLeaderboard } from '@/api/dailyHooks';
@@ -14,8 +14,10 @@ import { TierBadge } from '@/components/TierBadge';
 import { features } from '@/config';
 import { browserCountry, countryName, flag } from '@/lib/countries';
 import { dailyInfo, dailyVisible, playedRuns, todayLine, useToday, useUnlockRemembered } from '@/lib/daily';
+import { fmtCount } from '@/cosmetics/catalog';
 import { fmtDate } from '@/lib/format';
 import { type HistEntry, loadHist } from '@/lib/history';
+import { type PagerState, pager, rankText, showAsOf } from '@/lib/leaderboardPages';
 import { onNewVisit, registerVisit, visitCount } from '@/lib/onboarding';
 import { PERIOD_EMPTY, PERIODS, periodStart } from '@/lib/periods';
 import { useLocalStats } from '@/lib/stats';
@@ -128,12 +130,24 @@ function MyHistory({ period, refreshKey }: { period: Period; refreshKey: number 
   );
 }
 
+/** Mi fila fuera del tope ("#4.500 · Tú"), al final de la última página. */
+interface OutOfTop {
+  rankText: string;
+  killed: number;
+  missed: number;
+}
+
+/** Ancho de la columna "#": 30 alcanza hasta "100"; "1.000" (histórico) necesita más. */
+const rankWidth = (entries: LeaderboardEntry[]) => Math.max(30, ...entries.map((e) => 9 * fmtCount(e.rank).length + 4));
+
 function Board({
   entries,
   emptyText,
   onUser,
   stale,
   menu,
+  outOfTop,
+  scrollMark,
 }: {
   entries: LeaderboardEntry[];
   emptyText: string;
@@ -141,6 +155,9 @@ function Board({
   stale?: boolean;
   /** Reportar/bloquear: "⋯" al pasar el mouse o toque sostenido en la fila. */
   menu: PlayerMenu;
+  outOfTop?: OutOfTop | null;
+  /** Para desplazarse hasta mi fila (`useScrollToMe`). */
+  scrollMark?: ScrollMark;
 }) {
   if (!entries.length)
     return (
@@ -148,22 +165,24 @@ function Board({
         <Text style={styles.muted}>{emptyText}</Text>
       </Center>
     );
+  const rw = rankWidth(entries);
   return (
-    <View style={[styles.list, stale && styles.stale]}>
+    <View style={[styles.list, stale && styles.stale]} onLayout={scrollMark?.onList}>
       <View style={[styles.row, styles.head]}>
-        <Text style={[styles.rank, styles.headT]}>#</Text>
+        <Text style={[styles.rank, { width: rw }, styles.headT]}>#</Text>
         <Text style={[styles.user, styles.headT, styles.flex1]}>Jugador</Text>
         <Text style={[styles.k, styles.headT]}>Bloques</Text>
         <Text style={[styles.m, styles.headT]}>Esc.</Text>
       </View>
-      {entries.map((e, i) => (
+      {entries.map((e, i) => [
+        e.isMe && scrollMark ? <ScrollMarker key={'mark:' + scrollMark.token} mark={scrollMark} /> : null,
         <PlayerHoverArea
           key={e.userId}
           menu={menu}
           user={e.isMe ? null : e}
-          style={[styles.row, e.isMe && styles.rowMe, i === entries.length - 1 && styles.rowLast]}
+          style={[styles.row, e.isMe && styles.rowMe, i === entries.length - 1 && !outOfTop && styles.rowLast]}
         >
-          <Text style={[styles.rank, e.rank <= 3 && styles.gold]}>{e.rank}</Text>
+          <Text style={[styles.rank, { width: rw }, e.rank <= 3 && styles.gold]}>{fmtCount(e.rank)}</Text>
           <Pressable
             accessibilityRole="link"
             accessibilityLabel={`Ver perfil de ${e.username}`}
@@ -181,10 +200,105 @@ function Board({
           </Pressable>
           <Text style={styles.k}>{e.killed}</Text>
           <Text style={styles.m}>{e.missed}</Text>
-        </PlayerHoverArea>
-      ))}
+        </PlayerHoverArea>,
+      ])}
+      {outOfTop ? (
+        <>
+          <View style={styles.row}>
+            <Text style={[styles.rank, { width: rw }, styles.gap]}>…</Text>
+          </View>
+          {scrollMark ? <ScrollMarker key={'mark:' + scrollMark.token} mark={scrollMark} /> : null}
+          <View style={[styles.row, styles.rowMe, styles.rowLast]} accessibilityLabel={`Tu puesto: ${outOfTop.rankText}`}>
+            <Text style={[styles.user, styles.me, styles.flex1]} numberOfLines={1}>
+              {outOfTop.rankText} · Tú
+            </Text>
+            <Text style={styles.k}>{outOfTop.killed}</Text>
+            <Text style={styles.m}>{outOfTop.missed}</Text>
+          </View>
+        </>
+      ) : null}
     </View>
   );
+}
+
+/** "Anterior" · "2 / 4" · "Siguiente". */
+function Pager({ state, onPage }: { state: PagerState; onPage: (p: number) => void }) {
+  if (!state.show) return null;
+  return (
+    <View style={styles.pager}>
+      <SmallButton
+        title="Anterior"
+        kind="ghost"
+        disabled={!state.canPrev}
+        onPress={() => onPage(state.page - 1)}
+        accessibilityLabel="Página anterior"
+      />
+      <Text style={styles.pagerT} accessibilityLabel={`Página ${state.page} de ${state.pages}`}>
+        {state.page} / {state.pages}
+      </Text>
+      <SmallButton
+        title="Siguiente"
+        kind="ghost"
+        disabled={!state.canNext}
+        onPress={() => onPage(state.page + 1)}
+        accessibilityLabel="Página siguiente"
+      />
+    </View>
+  );
+}
+
+// ---- Desplazarse hasta mi fila al abrir una página (provisorio: todo está aquí, fácil de quitar) ----
+
+interface ScrollMark {
+  /** Cambia con cada página nueva: el marcador se vuelve a montar y avisa su posición. */
+  token: string;
+  onList: (e: LayoutChangeEvent) => void;
+  onMe: (token: string, y: number) => void;
+}
+
+/** Marca sin alto justo antes de mi fila: su `y` es la de la fila dentro de la lista. */
+function ScrollMarker({ mark }: { mark: ScrollMark }) {
+  return <View style={styles.marker} onLayout={(e) => mark.onMe(mark.token, e.nativeEvent.layout.y)} />;
+}
+
+/**
+ * Con cada página nueva (`token`), si trae mi fila se desplaza hasta ella; si no, y la eligió el
+ * jugador con "Anterior"/"Siguiente", vuelve arriba. `token` null = todavía no hay datos nuevos.
+ */
+function useScrollToMe(scrollRef: RefObject<ScrollViewInstance | null>, token: string | null, hasMe: boolean, userPage: boolean): ScrollMark {
+  const pos = useRef<{ list: number | null; me: { token: string; y: number } | null; pending: string | null }>({ list: null, me: null, pending: null });
+  const tryScroll = useCallback(() => {
+    const p = pos.current;
+    if (!p.pending || p.list == null || p.me?.token !== p.pending) return;
+    p.pending = null;
+    scrollRef.current?.scrollTo({ y: Math.max(0, p.list + p.me.y - 120), animated: false });
+  }, [scrollRef]);
+  useEffect(() => {
+    if (!token) return;
+    if (hasMe) {
+      pos.current.pending = token;
+      tryScroll();
+    } else {
+      pos.current.pending = null;
+      if (userPage) scrollRef.current?.scrollTo({ y: 0, animated: false });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+  const onList = useCallback(
+    (e: LayoutChangeEvent) => {
+      pos.current.list = e.nativeEvent.layout.y;
+      tryScroll();
+    },
+    [tryScroll],
+  );
+  const onMe = useCallback(
+    (t: string, y: number) => {
+      pos.current.me = { token: t, y };
+      tryScroll();
+    },
+    [tryScroll],
+  );
+  return useMemo(() => ({ token: token ?? '', onList, onMe }), [token, onList, onMe]);
 }
 
 /** Lo que necesita la fila fija: mi posición (o null) y el total del ranking. */
@@ -220,8 +334,8 @@ function MeRow({
       <Text style={styles.meCap}>Tu posición</Text>
       {data.me ? (
         <>
-          <Text style={styles.meRank}>#{data.me.rank}</Text>
-          <Text style={[styles.meT, styles.flex1]}>de {data.total}</Text>
+          <Text style={styles.meRank}>{rankText(data.me.rank)}</Text>
+          <Text style={[styles.meT, styles.flex1]}>de {fmtCount(data.total)}</Text>
           <Text style={styles.k}>{data.me.killed}</Text>
           <Text style={styles.m}>{data.me.missed} esc.</Text>
         </>
@@ -264,9 +378,21 @@ export function RankingsScreen() {
   const needsCountry = scope === 'country' && !myCountry;
   const needsLogin = scope === 'friends' && !viewer.loggedIn;
   const canFetch = !needsCountry && !needsLogin;
-  const general = useLeaderboard(scope, period, scope === 'country' ? myCountry : null, !daily && tab !== 'me' && canFetch);
+  const lbCountry = scope === 'country' ? myCountry : null;
+  // Página elegida con "Anterior"/"Siguiente" (null = la mía, around=me). Vale solo para el ranking
+  // en que se eligió: al cambiar pestaña, período, tipo o país se vuelve a abrir en la mía.
+  const ctx = [tab, period, kind, lbCountry].join('|');
+  const [picked, setPicked] = useState<{ ctx: string; page: number } | null>(null);
+  const page = picked?.ctx === ctx ? picked.page : null;
+  const general = useLeaderboard(scope, period, lbCountry, page, !daily && tab !== 'me' && canFetch);
   const dailyLb = useDailyLeaderboard(today, scope, scope === 'country' ? myCountry : null, daily && canFetch);
   const lb = daily ? dailyLb : general;
+  const pg = pager(general.data, daily);
+  const asOf = showAsOf(general.data, daily);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const gd = !daily && general.isSuccess && !general.isPlaceholderData ? general.data : null;
+  const meShown = !!gd && (gd.entries.some((e) => e.isMe) || !!pg.outOfTop);
+  const scrollMark = useScrollToMe(scrollRef, gd && typeof gd.page === 'number' ? `${ctx}|${gd.page}` : null, meShown, page != null);
   const todayInfo = useMemo(() => dailyInfo(today), [today]);
 
   // Al volver a la pestaña se relee el historial local (los datos del servidor se invalidan al
@@ -306,7 +432,17 @@ export function RankingsScreen() {
         {scope === 'friends' && lb.data.total <= 1 ? (
           <Text style={styles.note}>Sigue a tus amigos desde tu perfil para competir con ellos.</Text>
         ) : null}
-        <Board entries={lb.data.entries} emptyText={emptyText} onUser={openUser} stale={lb.isPlaceholderData} menu={menu} />
+        {asOf ? <Text style={styles.note}>Actualizado hasta ayer</Text> : null}
+        <Board
+          entries={lb.data.entries}
+          emptyText={emptyText}
+          onUser={openUser}
+          stale={lb.isPlaceholderData}
+          menu={menu}
+          outOfTop={!daily && pg.outOfTop && general.data?.me ? { ...pg.outOfTop, killed: general.data.me.killed, missed: general.data.me.missed } : null}
+          scrollMark={daily ? undefined : scrollMark}
+        />
+        <Pager state={pg} onPage={(p) => setPicked({ ctx, page: p })} />
       </>
     );
 
@@ -334,7 +470,7 @@ export function RankingsScreen() {
           </Text>
         ) : null}
       </View>
-      <ScrollView style={styles.flex1} contentContainerStyle={styles.content}>
+      <ScrollView ref={scrollRef} style={styles.flex1} contentContainerStyle={styles.content}>
         {body}
       </ScrollView>
       {showMeRow ? <MeRow data={lb.data} loggedIn={viewer.loggedIn} onLogin={goProfile} noScoreText={noScoreText} /> : null}
@@ -394,4 +530,8 @@ const styles = StyleSheet.create({
   meCap: { color: C.accent, fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
   meRank: { color: C.accent, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
   meT: { color: C.text, opacity: 0.8, fontSize: 14 },
+  gap: { opacity: 0.5 },
+  marker: { height: 0 },
+  pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 },
+  pagerT: { color: C.text, opacity: 0.75, fontSize: 14, minWidth: 48, textAlign: 'center', fontVariant: ['tabular-nums'] },
 });

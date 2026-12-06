@@ -192,5 +192,12 @@ export const fetchChallenge = (code: string, runId?: string | null) =>
 
 // ---- rankings ----
 
-export const fetchLeaderboard = (scope: Scope, period: Period, country?: string | null) =>
-  api<Leaderboard>('GET', '/leaderboards' + q({ scope, period, country: scope === 'country' ? country : undefined, limit: 50 }));
+/**
+ * GET /leaderboards. Con `opts` (page o around=me) pide una página de 25; sin ellos, la lista de
+ * siempre (limit 50). Solo mandar `opts` si la API anuncia 'leaderboardPages': la vieja responde 400
+ * a los parámetros que no conoce.
+ */
+export const fetchLeaderboard = (scope: Scope, period: Period, country?: string | null, opts?: { page?: number; around?: 'me' }) => {
+  const paging = opts?.page ? { page: opts.page } : opts?.around ? { around: opts.around } : { limit: 50 };
+  return api<Leaderboard>('GET', '/leaderboards' + q({ scope, period, country: scope === 'country' ? country : undefined, ...paging }));
+};
