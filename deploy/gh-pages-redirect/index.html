@@ -24,6 +24,8 @@
       las claves del juego, por nombre exacto. Si se agrega o renombra una clave local (tb_*),
       sumarla a CLAVES aquí y a REGLAS en el script tb-mudanza del sitio nuevo. Las claves de antes
       del reinicio de datos (reglas v6) no están en la lista: esos datos no se llevan.
+      tb_pend1 (partidas por enviar al servidor) tampoco se lleva, a propósito: son partidas de
+      menos de 2 h que el sitio viejo nunca guardó, y una cola con toques supera el tope MAX.
     -->
     <meta name="robots" content="noindex" />
     <!-- el sitio nuevo acepta la sesión solo si viene de este origen (document.referrer) -->

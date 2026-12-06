@@ -1,0 +1,387 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { mem, failSet, finishRun } = vi.hoisted(() => ({
+  mem: new Map<string, string>(),
+  failSet: { on: false, maxLen: Infinity },
+  finishRun: vi.fn(),
+}));
+vi.mock('@/platform/storage', () => ({
+  storage: {
+    get: (k: string) => mem.get(k) ?? null,
+    // como localStorage: si no cabe, no guarda nada (y storage.set no avisa)
+    set: (k: string, v: string) => {
+      if (failSet.on || v.length > failSet.maxLen) return;
+      mem.set(k, v);
+    },
+    remove: (k: string) => void mem.delete(k),
+  },
+}));
+vi.mock('@/api/endpoints', () => ({ finishRun }));
+
+import { ApiError } from '@/api/client';
+import { session } from '@/api/session';
+import type { RunResult } from '@/api/types';
+import {
+  BACKOFF_MS,
+  MAX_ATTEMPTS,
+  MAX_CHARS,
+  MAX_RUN_AGE_MS,
+  MAX_SINGLE_CHARS,
+  PEND_KEY,
+  type PendingRun,
+  RATE_LIMIT_WAIT_MS,
+  SESSION_MISMATCH,
+  backoffMs,
+  canSendWith,
+  classifyFailure,
+  enqueue,
+  flushPending,
+  isPendingRun,
+  loadPending,
+  nextPendingAt,
+  parsePending,
+  removePending,
+  resetPendingForTests,
+  sendPending,
+  shouldAutoClaim,
+  submitPending,
+  subscribePending,
+} from './pendingRuns';
+
+const NOW = 1_800_000_000_000;
+
+const run = (id: string, over: Partial<PendingRun> = {}): PendingRun => ({
+  runId: id,
+  mode: 'normal',
+  userId: null,
+  claimToken: 'ct-' + id,
+  startedAt: new Date(NOW).toISOString(),
+  localStart: NOW,
+  killed: 10,
+  missed: 1,
+  inputs: [[1, 2, 3]],
+  attempts: 0,
+  nextAt: 0,
+  ...over,
+});
+
+/** Partida con toques suficientes para ocupar ~`chars` caracteres de JSON. */
+const big = (id: string, chars: number, over: Partial<PendingRun> = {}) => {
+  const n = Math.ceil(chars / 14); // "[12345,111,222]," ~ 16
+  const inputs = Array.from({ length: n }, (_, i) => [10000 + i, 111, 222] as [number, number, number]);
+  return run(id, { inputs, ...over });
+};
+
+const ok = (id: string, over: Partial<RunResult> = {}): RunResult => ({ runId: id, valid: true, killed: 10, missed: 1, durationMs: 1000, ...over });
+const ids = () => loadPending(NOW).map((r) => r.runId);
+const stored = () => JSON.parse(mem.get(PEND_KEY) ?? '{"runs":[]}') as { v: number; runs: PendingRun[] };
+
+const authed = (id: string) =>
+  session.apply({
+    accessToken: 'a',
+    accessTokenExpiresIn: 900,
+    refreshToken: 'r',
+    user: { id, username: 'u' + id } as never,
+  } as never);
+
+beforeEach(() => {
+  mem.clear();
+  failSet.on = false;
+  failSet.maxLen = Infinity;
+  finishRun.mockReset();
+  resetPendingForTests();
+  session.clear();
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+});
+afterEach(() => vi.useRealTimers());
+
+describe('almacenamiento', () => {
+  it('guarda {"v":1,"runs":[…]} y lo lee de vuelta', () => {
+    expect(enqueue(run('a'), NOW)).toBe(true);
+    expect(stored().v).toBe(1);
+    expect(ids()).toEqual(['a']);
+  });
+
+  it('reemplaza por runId conservando los intentos', () => {
+    enqueue(run('a', { attempts: 3 }), NOW);
+    enqueue(run('a', { killed: 99 }), NOW);
+    const all = loadPending(NOW);
+    expect(all).toHaveLength(1);
+    expect(all[0].killed).toBe(99);
+    expect(all[0].attempts).toBe(3);
+  });
+
+  it('tope de 3 partidas: saca la más vieja', () => {
+    for (const [i, id] of ['a', 'b', 'c', 'd'].entries()) enqueue(run(id, { localStart: NOW - 1000 + i }), NOW);
+    expect(ids()).toEqual(['b', 'c', 'd']);
+  });
+
+  it('tope de caracteres: saca las más viejas, nunca la nueva', () => {
+    enqueue(big('a', 600_000, { localStart: NOW - 3 }), NOW);
+    enqueue(big('b', 600_000, { localStart: NOW - 2 }), NOW);
+    enqueue(big('c', 600_000, { localStart: NOW - 1 }), NOW);
+    expect(ids()).toEqual(['b', 'c']);
+    expect(mem.get(PEND_KEY)!.length).toBeLessThanOrEqual(MAX_CHARS);
+  });
+
+  it('excepción: una sola partida de más de MAX_CHARS se guarda si queda sola', () => {
+    enqueue(run('a', { localStart: NOW - 5 }), NOW);
+    expect(enqueue(big('b', 2_000_000), NOW)).toBe(true);
+    expect(ids()).toEqual(['b']);
+    expect(mem.get(PEND_KEY)!.length).toBeGreaterThan(MAX_CHARS);
+  });
+
+  it('más de MAX_SINGLE_CHARS no se guarda y no toca la cola', () => {
+    enqueue(run('a'), NOW);
+    expect(enqueue(big('b', MAX_SINGLE_CHARS + 50_000), NOW)).toBe(false);
+    expect(ids()).toEqual(['a']);
+  });
+
+  it('si storage.set falla en silencio, saca la más vieja y reintenta una vez', () => {
+    enqueue(big('a', 300_000, { localStart: NOW - 2 }), NOW);
+    enqueue(big('b', 300_000, { localStart: NOW - 1 }), NOW);
+    // el navegador ya no acepta 3 partidas, pero sí 2
+    failSet.maxLen = 700_000;
+    expect(enqueue(big('c', 300_000), NOW)).toBe(true);
+    expect(ids()).toEqual(['b', 'c']);
+  });
+
+  it('si storage.set sigue fallando, no se guarda (devuelve false)', () => {
+    enqueue(run('a'), NOW);
+    failSet.on = true;
+    expect(enqueue(run('b'), NOW)).toBe(false);
+    expect(ids()).toEqual(['a']);
+  });
+
+  it('descarta las de más de 2 h (desde localStart) y lo inválido', () => {
+    enqueue(run('viejo', { localStart: NOW - MAX_RUN_AGE_MS + 1000 }), NOW);
+    enqueue(run('nuevo'), NOW);
+    expect(loadPending(NOW + 2000).map((r) => r.runId)).toEqual(['nuevo']);
+    // se borró también del almacenamiento
+    expect(stored().runs.map((r) => r.runId)).toEqual(['nuevo']);
+    expect(enqueue(run('x', { localStart: NOW - MAX_RUN_AGE_MS - 1 }), NOW)).toBe(false);
+  });
+
+  it('parsePending tolera basura', () => {
+    expect(parsePending(null)).toEqual([]);
+    expect(parsePending('{no es json')).toEqual([]);
+    expect(parsePending('{"v":2,"runs":[]}')).toEqual([]);
+    const good = run('a');
+    expect(parsePending(JSON.stringify({ v: 1, runs: [good, { runId: 'b' }, null] }), NOW)).toEqual([good]);
+  });
+
+  it('removePending y isPendingRun', () => {
+    enqueue(run('a'), NOW);
+    expect(isPendingRun('a', NOW)).toBe(true);
+    removePending('a', NOW);
+    expect(isPendingRun('a', NOW)).toBe(false);
+    expect(mem.has(PEND_KEY)).toBe(false);
+  });
+
+  it('subscribePending avisa los cambios guardados', () => {
+    const fn = vi.fn();
+    subscribePending(fn);
+    enqueue(run('a'), NOW);
+    expect(fn).toHaveBeenCalled();
+  });
+});
+
+describe('clasificación de errores y espera', () => {
+  it.each([
+    [new ApiError(0, 'network', ''), 'retry'],
+    [new ApiError(0, 'timeout', ''), 'retry'],
+    [new ApiError(0, 'aborted', ''), 'retry'],
+    [new ApiError(0, 'no_api', ''), 'final'],
+    [new ApiError(500, 'http_500', ''), 'retry'],
+    [new ApiError(503, 'http_503', ''), 'retry'],
+    [new ApiError(429, 'http_429', ''), 'retry'],
+    [new ApiError(401, 'unauthorized', ''), 'wait'],
+    [new ApiError(409, 'run_already_finished', ''), 'already'],
+    [new ApiError(409, 'run_already_claimed', ''), 'final'],
+    [new ApiError(400, 'bad', ''), 'final'],
+    [new ApiError(403, 'not_your_run', ''), 'final'],
+    [new ApiError(404, 'run_not_found', ''), 'final'],
+    [new ApiError(410, 'gone', ''), 'final'],
+    [new ApiError(413, 'too_large', ''), 'final'],
+    [new Error('x'), 'retry'],
+  ])('%s → %s', (e, kind) => expect(classifyFailure(e)).toBe(kind));
+
+  it('espera creciente (10 s, 30 s, 2 min, 5 min, 10 min…) y mínimo tras 429', () => {
+    expect([1, 2, 3, 4, 5, 6, 9].map((n) => backoffMs(n))).toEqual([10_000, 30_000, 120_000, 300_000, 600_000, 600_000, 600_000]);
+    expect(backoffMs(1, new ApiError(429, 'x', ''))).toBe(RATE_LIMIT_WAIT_MS);
+    expect(backoffMs(5, new ApiError(429, 'x', ''))).toBe(BACKOFF_MS[4]);
+  });
+});
+
+describe('sesión', () => {
+  it('con cuenta solo se manda con la sesión de esa cuenta', () => {
+    const r = run('a', { userId: 'u1', claimToken: undefined });
+    expect(canSendWith(r, { status: 'guest', user: null })).toBe(false);
+    expect(canSendWith(r, { status: 'authed', user: null })).toBe(false);
+    expect(canSendWith(r, { status: 'authed', user: { id: 'u2' } as never })).toBe(false);
+    expect(canSendWith(r, { status: 'authed', user: { id: 'u1' } as never })).toBe(true);
+    expect(canSendWith(run('b'), { status: 'guest', user: null })).toBe(true);
+  });
+
+  it('otra cuenta: no se envía, no gasta intento, queda esperando', async () => {
+    authed('u2');
+    const r = run('a', { userId: 'u1', claimToken: undefined });
+    enqueue(r, NOW);
+    await expect(sendPending(r)).rejects.toMatchObject({ status: 401, code: SESSION_MISMATCH });
+    expect(finishRun).not.toHaveBeenCalled();
+    expect(loadPending(NOW)[0].attempts).toBe(0);
+    expect(nextPendingAt(NOW)).toBeNull();
+  });
+
+  it('con cuenta usa auth "required"; invitado "optional" con claimToken', async () => {
+    authed('u1');
+    finishRun.mockResolvedValue(ok('a'));
+    await sendPending(run('a', { userId: 'u1', claimToken: undefined }));
+    expect(finishRun).toHaveBeenLastCalledWith('a', { inputs: [[1, 2, 3]], killed: 10, missed: 1 }, 'required');
+    await sendPending(run('b'));
+    expect(finishRun).toHaveBeenLastCalledWith('b', { inputs: [[1, 2, 3]], killed: 10, missed: 1, claimToken: 'ct-b' }, 'optional');
+  });
+
+  it('401 (se cayó la sesión): queda esperando sin gastar intento', async () => {
+    authed('u1');
+    const r = run('a', { userId: 'u1', claimToken: undefined });
+    enqueue(r, NOW);
+    finishRun.mockRejectedValue(new ApiError(401, 'invalid_refresh_token', ''));
+    await expect(sendPending(r)).rejects.toThrow();
+    expect(loadPending(NOW)[0]).toMatchObject({ attempts: 0, nextAt: 0 });
+  });
+});
+
+describe('submitPending / sendPending', () => {
+  const base = { runId: 'a', mode: 'normal' as const, userId: null, claimToken: 'ct', startedAt: 'x', localStart: NOW };
+  const result = { inputs: [[1, 2, 3]] as [number, number, number][], killed: 5, missed: 0 };
+
+  it('guarda antes de enviar y borra con 2xx', async () => {
+    let seen: string[] = [];
+    finishRun.mockImplementation(async () => {
+      seen = ids();
+      return ok('a');
+    });
+    await expect(submitPending(base, result)).resolves.toMatchObject({ valid: true });
+    expect(seen).toEqual(['a']);
+    expect(ids()).toEqual([]);
+  });
+
+  it('error de red: queda con intento y espera, y lanza el error', async () => {
+    finishRun.mockRejectedValue(new ApiError(0, 'network', 'sin red'));
+    await expect(submitPending(base, result)).rejects.toMatchObject({ code: 'network' });
+    expect(loadPending(NOW)[0]).toMatchObject({ attempts: 1, nextAt: NOW + BACKOFF_MS[0] });
+  });
+
+  it('error definitivo: se descarta y lanza', async () => {
+    finishRun.mockRejectedValue(new ApiError(403, 'invalid_claim_token', ''));
+    await expect(submitPending(base, result)).rejects.toMatchObject({ status: 403 });
+    expect(ids()).toEqual([]);
+  });
+
+  it('409 run_already_finished (API vieja): se saca de la cola y lanza como hoy', async () => {
+    finishRun.mockRejectedValue(new ApiError(409, 'run_already_finished', ''));
+    await expect(submitPending(base, result)).rejects.toMatchObject({ status: 409 });
+    expect(ids()).toEqual([]);
+  });
+
+  it(`se descarta tras ${MAX_ATTEMPTS} intentos fallidos`, async () => {
+    finishRun.mockRejectedValue(new ApiError(503, 'http_503', ''));
+    enqueue(run('a', { attempts: MAX_ATTEMPTS - 2 }), NOW);
+    await expect(sendPending(run('a'))).rejects.toThrow();
+    expect(loadPending(NOW)[0].attempts).toBe(MAX_ATTEMPTS - 1);
+    await expect(sendPending(run('a'))).rejects.toThrow();
+    expect(ids()).toEqual([]);
+  });
+
+  it('un solo envío a la vez por partida', async () => {
+    let resolve!: (r: RunResult) => void;
+    finishRun.mockImplementation(() => new Promise((r) => (resolve = r)));
+    const p1 = submitPending(base, result);
+    const p2 = submitPending(base, result);
+    const p3 = sendPending(run('a'));
+    expect(p2).toBe(p1);
+    expect(p3).toBe(p1);
+    expect(isPendingRun('a', NOW)).toBe(true);
+    resolve(ok('a'));
+    await p1;
+    expect(finishRun).toHaveBeenCalledTimes(1);
+    expect(isPendingRun('a', NOW)).toBe(false);
+  });
+
+  it('sin almacenamiento igual se envía desde la memoria', async () => {
+    failSet.on = true;
+    finishRun.mockResolvedValue(ok('a'));
+    await expect(submitPending(base, result)).resolves.toMatchObject({ valid: true });
+  });
+});
+
+describe('flushPending', () => {
+  it('manda en orden las que tocan, de a una, y salta las que no', async () => {
+    authed('u1');
+    enqueue(run('a', { localStart: NOW - 3 }), NOW);
+    enqueue(run('b', { localStart: NOW - 2, nextAt: NOW + 60_000 }), NOW); // todavía no toca
+    enqueue(run('c', { localStart: NOW - 1, userId: 'u2', claimToken: undefined }), NOW); // otra cuenta
+    const order: string[] = [];
+    let active = 0;
+    finishRun.mockImplementation(async (id: string) => {
+      active++;
+      expect(active).toBe(1);
+      order.push(id);
+      await Promise.resolve();
+      active--;
+      return ok(id);
+    });
+    const onSent = vi.fn();
+    await flushPending({ onSent });
+    expect(order).toEqual(['a']);
+    expect(onSent).toHaveBeenCalledTimes(1);
+    expect(ids()).toEqual(['b', 'c']);
+    expect(nextPendingAt(NOW)).toBe(NOW + 60_000);
+  });
+
+  it('409 run_already_finished cuenta como enviada (onAlready), sin onSent', async () => {
+    enqueue(run('a'), NOW);
+    finishRun.mockRejectedValue(new ApiError(409, 'run_already_finished', ''));
+    const onSent = vi.fn();
+    const onAlready = vi.fn();
+    await flushPending({ onSent, onAlready });
+    expect(onSent).not.toHaveBeenCalled();
+    expect(onAlready).toHaveBeenCalledTimes(1);
+    expect(ids()).toEqual([]);
+  });
+
+  it('error de red: sigue en la cola con la próxima espera', async () => {
+    enqueue(run('a'), NOW);
+    finishRun.mockRejectedValue(new ApiError(0, 'network', ''));
+    await flushPending({ onSent: vi.fn() });
+    expect(loadPending(NOW)[0]).toMatchObject({ attempts: 1, nextAt: NOW + BACKOFF_MS[0] });
+    expect(nextPendingAt(NOW)).toBe(NOW + BACKOFF_MS[0]);
+  });
+
+  it('salta la que ya se está enviando', async () => {
+    enqueue(run('a'), NOW);
+    let resolve!: (r: RunResult) => void;
+    finishRun.mockImplementation(() => new Promise((r) => (resolve = r)));
+    const p = sendPending(run('a'));
+    const onSent = vi.fn();
+    await flushPending({ onSent });
+    expect(finishRun).toHaveBeenCalledTimes(1);
+    expect(onSent).not.toHaveBeenCalled();
+    resolve(ok('a'));
+    await p;
+  });
+});
+
+describe('reclamo automático (provisional)', () => {
+  const guest = run('a');
+  const res = ok('a', { claimable: true });
+  it('solo invitado válido y reclamable, con sesión', () => {
+    expect(shouldAutoClaim(guest, res, { status: 'authed', user: { id: 'u1' } as never })).toBe(true);
+    expect(shouldAutoClaim(guest, res, { status: 'guest', user: null })).toBe(false);
+    expect(shouldAutoClaim(guest, ok('a'), { status: 'authed', user: { id: 'u1' } as never })).toBe(false);
+    expect(shouldAutoClaim(guest, { ...res, valid: false }, { status: 'authed', user: { id: 'u1' } as never })).toBe(false);
+    expect(shouldAutoClaim(run('a', { userId: 'u1', claimToken: undefined }), res, { status: 'authed', user: { id: 'u1' } as never })).toBe(false);
+  });
+});

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { type DateKey, isDateKey } from '@tb/engine';
 import { toast } from '@/components/Toast';
 import { features } from '@/config';
+import { isPendingRun } from '@/game/pendingRuns';
 import { type DailyStatus, dailyStatus, loadDailyLocal, markDailyClaimed, pendingDailyClaims, tzOffsetMinutes, useDailyLocal } from '@/lib/daily';
 import { loadHist } from '@/lib/history';
 import { guestMissions, rewardMissions } from '@/lib/missions';
@@ -123,7 +124,9 @@ export function useClaimPendingDaily(exclude?: string | null) {
 
   useEffect(() => {
     if (!features.accounts || !v.loggedIn || busy.current) return;
-    const pending = pendingDailyClaims(loadDailyLocal()).filter((p) => p.runId !== excludeRef.current);
+    // las que siguen en la cola de envío (tb_pend1) aún no están terminadas en el servidor: las
+    // reclama el reenvío en segundo plano (usePendingRunsFlush) cuando el servidor las acepte
+    const pending = pendingDailyClaims(loadDailyLocal()).filter((p) => p.runId !== excludeRef.current && !isPendingRun(p.runId));
     if (pending.length === 0) return;
     busy.current = true;
     void (async () => {
@@ -134,7 +137,9 @@ export function useClaimPendingDaily(exclude?: string | null) {
           markDailyClaimed(p.date);
           claimed = true;
         } catch (e) {
-          if (isApiError(e) && FINAL_CLAIM_ERRORS.has(e.code)) markDailyClaimed(p.date);
+          // run_not_finished de una partida que se volvió a encolar: todavía puede terminarse
+          const stillPending = isApiError(e) && e.code === 'run_not_finished' && isPendingRun(p.runId);
+          if (isApiError(e) && FINAL_CLAIM_ERRORS.has(e.code) && !stillPending) markDailyClaimed(p.date);
           // sin red u otro error: se reintenta la próxima vez
         }
       }

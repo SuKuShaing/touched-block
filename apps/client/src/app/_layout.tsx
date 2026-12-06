@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ApiError, warmSession } from '@/api/client';
 import { ShareCardHost } from '@/components/ShareCardHost';
 import { ToastHost } from '@/components/Toast';
+import { usePendingRunsFlush } from '@/game/usePendingRunsFlush';
 import { startVisitTracking } from '@/lib/onboarding';
 import { TAB_BAR_GAP, TAB_BAR_H } from '@/lib/tabBar';
 import { features } from '@/config';
@@ -46,6 +47,9 @@ function App() {
 
   // Cuenta las visitas de este dispositivo (deciden cuándo se abre cada tutorial).
   useEffect(() => startVisitTracking(), []);
+
+  // Reenvía las partidas que quedaron sin enviar al servidor (cola tb_pend1; solo con cuentas).
+  usePendingRunsFlush(qc);
 
   return (
     <QueryClientProvider client={qc}>

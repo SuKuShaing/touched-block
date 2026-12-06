@@ -2,7 +2,7 @@ import { RULES_VERSION, type TapInput } from '@tb/engine';
 import { browserCountry } from '@/lib/countries';
 import { auth } from '@/platform/auth';
 import { runPlatform } from '@/platform/runPlatform';
-import { ApiError, api } from './client';
+import { ApiError, type AuthMode, api } from './client';
 import { session } from './session';
 import type {
   BlockedUser,
@@ -172,8 +172,12 @@ export async function startRun(body: StartRunBody, timeoutMs: number): Promise<R
   }
 }
 
-export const finishRun = (runId: string, body: { inputs: TapInput[]; killed: number; missed: number; claimToken?: string }) =>
-  api<RunResult>('POST', `/runs/${runId}/finish`, { body, timeoutMs: 20_000 });
+/** `auth`: 'required' en las partidas con cuenta (así nunca se reenvían como invitado si se cae la sesión). */
+export const finishRun = (
+  runId: string,
+  body: { inputs: TapInput[]; killed: number; missed: number; claimToken?: string },
+  auth: AuthMode = 'optional',
+) => api<RunResult>('POST', `/runs/${runId}/finish`, { auth, body, timeoutMs: 20_000 });
 
 export const claimRun = (runId: string, claimToken: string) =>
   api<RunResult>('POST', `/runs/${runId}/claim`, { auth: 'required', body: { claimToken } });

@@ -1,9 +1,11 @@
 import { type GameMods, RULES_VERSION } from '@tb/engine';
 import { ApiError } from '@/api/client';
-import { finishRun, startRun } from '@/api/endpoints';
+import { startRun } from '@/api/endpoints';
+import { session } from '@/api/session';
 import type { ChallengeStartInfo, DailyStartInfo, RunModeName, RunResult } from '@/api/types';
 import { features } from '@/config';
 import { type RunStartFailReason, startFailureText } from '@/lib/challenge';
+import { submitPending } from './pendingRuns';
 import { FIELD_MAX, FIELD_MIN, serverField } from './playArea';
 import type { GameResult } from './types';
 
@@ -31,6 +33,11 @@ export interface ServerRun {
   maxLives: number;
   /** Solo invitados: para terminar y reclamar la partida. */
   claimToken?: string;
+  /** Cuenta con que se empezó (null: invitado). El envío pendiente solo sale con esa sesión. */
+  userId: string | null;
+  /** `startedAt` de POST /runs (hora del servidor) y Date.now() al recibirlo. */
+  startedAt: string;
+  localStart: number;
   /** Campo a jugar (el de la respuesta: en los retos lo decide el servidor). */
   fieldW: number;
   fieldH: number;
@@ -128,6 +135,10 @@ export async function prepareRun(fieldW: number, fieldH: number, opts: RunOption
       seed: r.seed,
       maxLives: r.maxLives,
       claimToken: r.claimToken,
+      // con claimToken la partida es de invitado (aunque haya sesión guardada: no se pudo usar)
+      userId: r.claimToken ? null : (session.get().user?.id ?? null),
+      startedAt: r.startedAt,
+      localStart: Date.now(),
       fieldW: field.fieldW,
       fieldH: field.fieldH,
       mods: r.mods ?? null,
@@ -141,14 +152,23 @@ export async function prepareRun(fieldW: number, fieldH: number, opts: RunOption
   }
 }
 
-/** POST /runs/:id/finish con los toques y el resultado. */
+/**
+ * POST /runs/:id/finish con los toques y el resultado. Antes de enviarla la guarda en la cola
+ * persistente (`tb_pend1`): si falla la red o se cierra la app, se reenvía después.
+ */
 export function submitRun(mode: ServerRun, r: GameResult): Promise<RunResult> {
-  return finishRun(mode.runId, {
-    inputs: r.inputs,
-    killed: r.killed,
-    missed: r.missed,
-    ...(mode.claimToken ? { claimToken: mode.claimToken } : {}),
-  });
+  return submitPending(
+    {
+      runId: mode.runId,
+      mode: mode.mode,
+      userId: mode.userId,
+      ...(mode.claimToken ? { claimToken: mode.claimToken } : {}),
+      startedAt: mode.startedAt,
+      localStart: mode.localStart,
+      ...(mode.mode === 'daily' && mode.daily?.date ? { dailyDate: mode.daily.date } : {}),
+    },
+    r,
+  );
 }
 
 /** ¿La partida es de un reto (duel o daily)? Esas no tocan el récord ni el historial local (D6). */
