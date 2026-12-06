@@ -226,7 +226,8 @@ export class RunsService {
         durationMs: ticks === null ? null : ticksToMs(ticks),
         bestStreak: v.bestStreak ?? null,
         endReason: v.endReason ?? null,
-        inputs: dto.inputs as unknown as Prisma.InputJsonValue,
+        // las rechazadas no guardan los toques (NULL de SQL, no el JSON null, para que cumpla `inputs IS NULL`)
+        inputs: v.valid ? (dto.inputs as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
         finishedAt: now,
       },
     });

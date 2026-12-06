@@ -30,6 +30,7 @@ describe('partidas', () => {
     });
     const run = await t.prisma.run.findUnique({ where: { id: start.runId } });
     expect(run?.status).toBe('valid');
+    expect(run?.inputs).toEqual(game.inputs); // las válidas sí guardan los toques
 
     // una peor no reemplaza el récord
     const worse = await t.playRun(u, { kills: 2 });
@@ -48,7 +49,10 @@ describe('partidas', () => {
     expect(finish.body).toMatchObject({ valid: false, reason: 'mismatch', killed: game.killed });
     expect(finish.body.message).toMatch(/no coincide/);
     const run = await t.prisma.run.findUnique({ where: { id: start.runId } });
-    expect(run).toMatchObject({ status: 'rejected', rejectReason: 'mismatch' });
+    expect(run).toMatchObject({ status: 'rejected', rejectReason: 'mismatch', killed: game.killed });
+    // no guarda los toques: NULL de SQL (findUnique no distingue NULL del JSON null)
+    const [row] = await t.prisma.$queryRaw<{ isNull: boolean }[]>`SELECT inputs IS NULL AS "isNull" FROM "Run" WHERE id = ${start.runId}`;
+    expect(row.isNull).toBe(true);
     expect(await t.prisma.bestScore.count({ where: { userId: u.id } })).toBe(0);
   });
 

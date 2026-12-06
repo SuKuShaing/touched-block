@@ -19,7 +19,13 @@ export const MAX_TAPS_PER_SEC = 15;
 export const RATE_WINDOW_TICKS = 3 * TICKS_PER_SECOND;
 /** Ráfaga máxima en 1 s. */
 export const MAX_BURST_PER_SEC = 25;
-export const MAX_INPUTS = 50_000;
+/**
+ * Tope de toques por partida. La partida más larga que puede pasar la verificación dura
+ * MAX_RUN_AGE_MS + WALL_CLOCK_SLACK_MS: ⌈(7.200 + 5) s × 60⌉ = 432.300 ticks, o sea
+ * ⌈432.300 / 180⌉ = 2.402 ventanas de 3 s × 45 toques = 108.090 toques; más margen.
+ * El finish acepta hasta 2,5 MB de cuerpo para que quepan (app.setup.ts).
+ */
+export const MAX_INPUTS = 110_000;
 
 export type RejectReason =
   | 'rules_version'

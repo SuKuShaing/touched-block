@@ -1,7 +1,14 @@
 import { BASE_LIVES, RULES_VERSION, TICKS_PER_SECOND, type TapInput } from '@tb/engine';
 import { describe, expect, it } from 'vitest';
 import { playBot } from '../../test/helpers/bot';
-import { type RunToVerify, WALL_CLOCK_SLACK_MS, exceedsRate, verifyRun } from './run-verification';
+import {
+  MAX_INPUTS,
+  MAX_RUN_AGE_MS,
+  type RunToVerify,
+  WALL_CLOCK_SLACK_MS,
+  exceedsRate,
+  verifyRun,
+} from './run-verification';
 
 const FIELD = { fieldW: 390, fieldH: 640 };
 const now = new Date('2026-11-09T12:00:00Z');
@@ -104,6 +111,20 @@ describe('verifyRun', () => {
     expect(verifyRun(r, { ...game, inputs: [[0, -5, 1]] }, now)).toMatchObject({ reason: 'out_of_bounds' });
     const spam: TapInput[] = Array.from({ length: 30 }, (_, i) => [i, 1, 1]);
     expect(verifyRun(r, { ...game, inputs: spam }, now)).toMatchObject({ reason: 'tap_rate' });
+  });
+
+  it('el tope de toques alcanza para una partida de 2 h a 15 toques/s', () => {
+    // 108.090 toques, uno cada 4 ticks: 45 por ventana de 3 s (el máximo permitido)
+    const max: TapInput[] = Array.from({ length: 108_090 }, (_, i) => [i * 4, 10, 10]);
+    expect(MAX_INPUTS).toBeGreaterThanOrEqual(max.length);
+    const v = verifyRun(run({ startedAt: new Date(now.getTime() - MAX_RUN_AGE_MS) }), { inputs: max, killed: 0, missed: 0 }, now);
+    // termina por vidas mucho antes; lo que importa es que no la cortan el tope ni la frecuencia
+    expect(v.valid).toBe(false);
+    expect(v).not.toMatchObject({ reason: 'invalid_inputs' });
+    expect(v).not.toMatchObject({ reason: 'tap_rate' });
+
+    const tooMany: TapInput[] = Array.from({ length: MAX_INPUTS + 1 }, (_, i) => [i * 4, 10, 10]);
+    expect(verifyRun(r, { inputs: tooMany, killed: 0, missed: 0 }, now)).toMatchObject({ reason: 'invalid_inputs' });
   });
 
   it('rechaza toques después del final', () => {
