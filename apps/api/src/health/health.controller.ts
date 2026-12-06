@@ -9,9 +9,10 @@ const VERSION = process.env.APP_VERSION ?? 'dev';
 
 /**
  * Funciones opcionales que tiene esta versión de la API. La web se publica antes que la API: el
- * cliente muestra lo que depende de ellas solo si aparecen aquí (p. ej. el menú de reportar/bloquear).
+ * cliente muestra lo que depende de ellas solo si aparecen aquí (p. ej. el menú de reportar/bloquear;
+ * `leaderboardPages`: GET /leaderboards acepta `page` y `around=me`).
  */
-export const API_FEATURES = ['moderation'] as const;
+export const API_FEATURES = ['moderation', 'leaderboardPages'] as const;
 
 @Controller('health')
 @Public()

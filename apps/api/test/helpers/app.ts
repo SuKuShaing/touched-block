@@ -7,6 +7,7 @@ import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
 import { GoogleVerifier, type VerifiedIdentity } from '../../src/auth/verifiers';
 import { unauthorized } from '../../src/common/errors';
+import { LeaderboardCacheService } from '../../src/leaderboards/leaderboard-cache.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { CommonFieldService } from '../../src/runs/common-field.service';
 import { type BotResult, playBot } from './bot';
@@ -47,6 +48,7 @@ export async function createTestApp() {
         '"BestScore", "Follow", "Run", "RefreshToken", "AuthIdentity", "User" RESTART IDENTITY CASCADE',
     );
     app.get(CommonFieldService).invalidate();
+    app.get(LeaderboardCacheService).clear();
   }
 
   async function login(sub: string, name: string, country?: string): Promise<TestUser> {

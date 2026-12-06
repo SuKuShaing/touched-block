@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { LeaderboardsService } from '../src/leaderboards/leaderboards.service';
 import { type TestApp, type TestUser, bearer, createTestApp } from './helpers/app';
 
 let t: TestApp;
@@ -35,12 +36,22 @@ describe('rankings', () => {
   });
 
   it('mundial: ordenado por destruidos, con mi posición', async () => {
-    for (const period of ['week', 'month', 'year', 'all']) {
+    for (const period of ['week', 'all']) {
       const res = await t.http().get('/leaderboards').query({ scope: 'world', period }).set(bearer(ana)).expect(200);
       expect(names(res.body)).toEqual(['ciro', 'ana', 'beto']);
       expect(res.body.entries[0]).toMatchObject({ rank: 1, username: 'ciro', country: 'AR', killed: 7 });
       expect(res.body.me).toMatchObject({ rank: 2, killed: 5 });
       expect(res.body.total).toBe(3);
+    }
+    // 30 y 365 días: la foto hasta ayer todavía no tiene las partidas de hoy; mañana sí
+    const tomorrow = new Date(Date.now() + 24 * 3_600_000);
+    for (const period of ['month', 'year'] as const) {
+      const res = await t.http().get('/leaderboards').query({ scope: 'world', period }).set(bearer(ana)).expect(200);
+      expect(res.body).toMatchObject({ total: 0, entries: [], me: null });
+      const next = await t.app.get(LeaderboardsService).get({ scope: 'world', period, limit: 50, userId: ana.id, now: tomorrow });
+      expect(names(next)).toEqual(['ciro', 'ana', 'beto']);
+      expect(next.me).toMatchObject({ rank: 2, killed: 5 });
+      expect(next.asOf).toBe(new Date().toISOString().slice(0, 10));
     }
     const anon = await t.http().get('/leaderboards').query({ scope: 'world', period: 'week' }).expect(200);
     expect(anon.body.me).toBeUndefined();
@@ -50,7 +61,7 @@ describe('rankings', () => {
   });
 
   it('país: usa mi país por defecto o el indicado', async () => {
-    let res = await t.http().get('/leaderboards').query({ scope: 'country', period: 'month' }).set(bearer(beto)).expect(200);
+    let res = await t.http().get('/leaderboards').query({ scope: 'country', period: 'week' }).set(bearer(beto)).expect(200);
     expect(res.body.country).toBe('CL');
     expect(names(res.body)).toEqual(['ana', 'beto']);
     expect(res.body.me).toMatchObject({ rank: 2, killed: 3 });

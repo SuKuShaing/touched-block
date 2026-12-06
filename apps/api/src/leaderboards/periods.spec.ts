@@ -7,6 +7,7 @@ import {
   dayKey,
   dayRowsCutoffKey,
   nextDayStart,
+  snapshotWindow,
   storedKey,
   storedKeysFor,
   windowKey,
@@ -103,5 +104,23 @@ describe('orden del ranking', () => {
     expect(isBetter(c, a)).toBe(true);
     expect(isBetter(b, e)).toBe(false);
     expect(compareScores(a, a)).toBe(0);
+  });
+});
+
+describe('foto diaria (snapshotWindow)', () => {
+  it('a las 00:00:00.000 y a las 23:59:59.999 UTC da los días completos que terminan ayer', () => {
+    for (const iso of ['2026-12-06T00:00:00.000Z', '2026-12-06T23:59:59.999Z']) {
+      const m = snapshotWindow('month', d(iso));
+      expect(m.start.toISOString()).toBe('2026-11-06T00:00:00.000Z');
+      expect(m.end.toISOString()).toBe('2026-12-06T00:00:00.000Z');
+      expect(m.asOf).toBe('2026-12-05');
+      const y = snapshotWindow('year', d(iso));
+      expect(y.start.toISOString()).toBe('2025-12-06T00:00:00.000Z');
+      expect(y.asOf).toBe('2026-12-05');
+    }
+  });
+
+  it('no cambia windowStart (sigue móvil)', () => {
+    expect(windowStart('month', d('2026-12-06T12:00:00Z'))!.toISOString()).toBe('2026-11-06T12:00:00.000Z');
   });
 });

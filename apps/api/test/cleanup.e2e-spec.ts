@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { RULES_VERSION } from '@tb/engine';
 import { BestScoresService } from '../src/leaderboards/best-scores.service';
+import { LeaderboardCacheService } from '../src/leaderboards/leaderboard-cache.service';
 import { LeaderboardsService } from '../src/leaderboards/leaderboards.service';
 import { dayKey } from '../src/leaderboards/periods';
 import { RunsService } from '../src/runs/runs.service';
@@ -195,8 +196,10 @@ describe('limpieza: filas viejas de BestScore', () => {
           lbs.get({ scope: 'world', period: 'all', limit: 50, userId: eva.id, now }),
         ]);
       const before = await boards();
+      // mundo y país: la foto de los días UTC completos hasta ayer, que incluye todo el día del corte
+      // (dani 90); amigos: la ventana móvil, en vivo (dani 40)
       expect(before[0].entries.map((e) => [e.username, e.killed])).toEqual([
-        ['dani', 40],
+        ['dani', 90],
         ['ciro', 30],
         ['eva', 15],
         ['ana', 10],
@@ -212,6 +215,13 @@ describe('limpieza: filas viejas de BestScore', () => {
       expect(keys).toContain(dayKey(ago(366)));
       expect(keys).not.toContain(dayKey(ago(367)));
       expect(keys).toContain(dayKey(ago(364)));
+      expect(before[1].entries.map((e) => [e.username, e.killed])).toEqual([
+        ['dani', 40],
+        ['eva', 15],
+        ['ana', 10],
+        ['beto', 8],
+      ]);
+      t.app.get(LeaderboardCacheService).clear(); // que la foto se vuelva a calcular
       expect(await boards()).toEqual(before);
     });
   });

@@ -81,12 +81,13 @@ describe('ventanas móviles con un reloj fijo (cortes exactos de 7/30/365 días)
 
   it('mes = últimos 30 días; año = últimos 365 días; histórico = todo', async () => {
     const month = await lb('month');
-    expect(month).toMatchObject({ periodKey: '30d', from: '2030-05-16T12:00:00.000Z', total: 5 });
+    // mundo y país de 30/365 días: la foto de los días UTC completos hasta ayer (sin la partida de hoy de ana)
+    expect(month).toMatchObject({ periodKey: '30d', from: '2030-05-16T00:00:00.000Z', asOf: '2030-06-14', total: 5 });
     expect(names(month)).toEqual(['ana', 'gabi', 'eva', 'beto', 'fede']);
     expect(month.me).toBeUndefined();
 
     const year = await lb('year');
-    expect(year).toMatchObject({ periodKey: '365d', from: '2029-06-15T12:00:00.000Z', total: 6 });
+    expect(year).toMatchObject({ periodKey: '365d', from: '2029-06-15T00:00:00.000Z', asOf: '2030-06-14', total: 6 });
     expect(names(year)).toEqual(['ana', 'gabi', 'eva', 'ciro', 'beto', 'fede']);
 
     const all = await lb('all');
@@ -118,6 +119,9 @@ describe('ventanas móviles con un reloj fijo (cortes exactos de 7/30/365 días)
     res = await lb('month', { scope: 'friends', userId: eva.id });
     expect(names(res)).toEqual(['ana', 'gabi', 'eva']);
     expect(res.me).toMatchObject({ rank: 3, killed: 20 });
+    // amigos: en vivo y con la ventana móvil, sin asOf
+    expect(res.from).toBe('2030-05-16T12:00:00.000Z');
+    expect(res).not.toHaveProperty('asOf');
   });
 
   it('historial: la mejor de la ventana y solo sus partidas', async () => {

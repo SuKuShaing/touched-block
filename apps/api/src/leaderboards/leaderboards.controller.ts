@@ -25,6 +25,18 @@ export class LeaderboardQuery {
   @Min(1)
   @Max(100)
   limit?: number;
+
+  /** Página (desde 1, de a 25). Con `page` o `around` se pagina y `limit` se ignora. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  /** `me`: abre en la página del jugador. Si también viene `page`, manda `page`. */
+  @IsOptional()
+  @IsIn(['me'])
+  around?: 'me';
 }
 
 @Controller('leaderboards')
@@ -40,6 +52,8 @@ export class LeaderboardsController {
       country: q.country,
       limit: q.limit ?? 50,
       userId: user?.id,
+      page: q.page,
+      around: q.around,
     });
   }
 }

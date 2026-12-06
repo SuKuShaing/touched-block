@@ -5,6 +5,7 @@ import type { AppConfig } from '../config/app-config';
 import type { PrismaService } from '../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import type { StatsService } from '../stats/stats.service';
+import type { LeaderboardCacheService } from '../leaderboards/leaderboard-cache.service';
 import {
   APPLE_ORIGIN,
   AppleTokensService,
@@ -262,7 +263,7 @@ describe('UsersService.deleteMe con Apple', () => {
     const db = fakePrisma([{ id: 'i1', userId: 'u1', provider: 'apple', subject: 'sub1', providerRefreshToken: enc }]);
     const f = fakeFetch(reply);
     const tokens = new AppleTokensService(cfg(), db.prisma, f.fn);
-    const users = new UsersService(db.prisma, {} as StatsService, tokens);
+    const users = new UsersService(db.prisma, {} as StatsService, tokens, { forgetUser: () => {} } as unknown as LeaderboardCacheService);
     return { users, f, db };
   };
 

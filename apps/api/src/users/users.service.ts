@@ -4,6 +4,7 @@ import { AppleTokensService } from '../auth/apple-tokens';
 import { normalizeCountry } from '../common/countries';
 import { badRequest, conflict, notFound } from '../common/errors';
 import { Prisma } from '../generated/prisma/client';
+import { LeaderboardCacheService } from '../leaderboards/leaderboard-cache.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { blockBetween } from '../moderation/blocks';
 import { StatsService } from '../stats/stats.service';
@@ -34,6 +35,7 @@ export class UsersService {
     private readonly prisma: PrismaService,
     private readonly stats: StatsService,
     private readonly appleTokens: AppleTokensService,
+    private readonly leaderboards: LeaderboardCacheService,
   ) {}
 
   /** Vidas (corazones) del usuario: 5 + invitados, con tope 8. */
@@ -169,6 +171,8 @@ export class UsersService {
     // resultados de retos y del reto diario, y premios de misiones (los retos que creó quedan sin creador)
     // deleteMany: si otra petición ya la borró (dos avisos o dos DELETE /me a la vez), no es un error
     await this.prisma.user.deleteMany({ where: { id: userId } });
+    // que no siga apareciendo en las listas guardadas de los rankings (7 días y fotos de 30/365)
+    this.leaderboards.forgetUser(userId);
   }
 
   async checkUsername(raw: string, userId?: string) {

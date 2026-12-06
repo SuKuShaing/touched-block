@@ -62,3 +62,18 @@ export function windowStart(period: Period, now: Date): Date | null {
 
 /** `periodKey` de las respuestas: "7d", "30d", "365d" o "all". */
 export const windowKey = (period: Period): string => (period === 'all' ? 'all' : `${WINDOW_DAYS[period]}d`);
+
+/** Períodos con foto diaria (rankings mundial y de país de 30 y 365 días). */
+export type SnapshotPeriod = 'month' | 'year';
+
+/**
+ * Ventana de la foto diaria de `period` (rankings mundial y de país de 30 y 365 días): los N días
+ * UTC completos que terminan ayer, `[hoy 00:00 − N días, hoy 00:00)`. `asOf` es el último día que
+ * incluye ("AAAA-MM-DD"). Es distinta de windowStart, que sigue siendo móvil (la usan el
+ * historial, windowBest e improvedWindows).
+ */
+export function snapshotWindow(period: SnapshotPeriod, now: Date): { start: Date; end: Date; asOf: string } {
+  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const start = new Date(end.getTime() - WINDOW_DAYS[period] * DAY_MS);
+  return { start, end, asOf: dayKey(new Date(end.getTime() - DAY_MS)) };
+}
