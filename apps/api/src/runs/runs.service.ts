@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   BASE_LIVES,
   DAILY_ATTEMPTS_ACCOUNT,
@@ -19,6 +19,7 @@ import { utcTs } from '../common/sql';
 import { DailyService, attemptsExhausted, dailyDateInvalid, guestClaimNotAllowed } from '../daily/daily.service';
 import { Prisma, type Run } from '../generated/prisma/client';
 import { BestScoresService, RANKED_RUN } from '../leaderboards/best-scores.service';
+import { LeaderboardCacheService } from '../leaderboards/leaderboard-cache.service';
 import { type Period, type StoredPeriod, windowKey, windowStart } from '../leaderboards/periods';
 import type { Score } from '../leaderboards/ranking';
 import type { Db } from '../prisma/db';
@@ -153,6 +154,8 @@ const modeFieldError = (field: 'challenge' | 'date') =>
 
 @Injectable()
 export class RunsService {
+  private readonly log = new Logger('Runs');
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
@@ -161,6 +164,7 @@ export class RunsService {
     private readonly field: CommonFieldService,
     private readonly challenges: ChallengesService,
     private readonly daily: DailyService,
+    private readonly lists: LeaderboardCacheService,
   ) {}
 
   async create(userId: string | undefined, dto: CreateRunDto, userAgent?: string) {
@@ -435,13 +439,18 @@ export class RunsService {
 
   /**
    * Después del commit de un finish o claim con cuenta en modo normal: qué filas de BestScore
-   * mejoraron (`best.improved`), con el puntaje y el país actual del usuario. No hace nada todavía.
-   * >>> Punto de enganche de la mejora E (regla 2: invalidar el caché del ranking de 7 días si la
-   * partida entra en él). Corre fuera de la transacción; no debe lanzar.
+   * mejoraron (`best.improved`), con el puntaje y el país actual del usuario. Si mejoró el mejor
+   * del día, avisa a la caché del ranking de 7 días (mejora E, regla 2: la invalida solo si el
+   * puntaje entra en el top visible del mundo o de su país). Corre fuera de la transacción y no
+   * lanza: un error de la caché no puede hacer fallar una partida ya guardada.
    */
   private afterRecorded(best: RecordedBest | null): void {
     if (!best) return;
-    // E: invalidar aquí (best.userId, best.improved, best.score, best.country)
+    try {
+      if (best.improved.includes('day')) this.lists.noteImproved(best.userId, best.score, best.country, new Date());
+    } catch (err) {
+      this.log.warn(`No se pudo avisar a la caché del ranking de 7 días: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   /**

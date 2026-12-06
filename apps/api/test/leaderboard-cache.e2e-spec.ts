@@ -147,6 +147,91 @@ describe('E: caché de 7 días (60 s)', () => {
   });
 });
 
+describe('E, regla 2 por HTTP: finish y claim avisan a la caché de 7 días', () => {
+  let loadWeek: ReturnType<typeof vi.spyOn>;
+  const top = (body: { entries: { username: string; isMe?: boolean }[] }, username: string) =>
+    body.entries.find((e) => e.username === username);
+
+  describe('con 60 por encima y 100 por debajo', () => {
+    let other: TestUser;
+    beforeEach(async () => {
+      await t.reset();
+      // 60 mejores (1000 − i) y 100 peores (1 destruido, 99 escapados): un bot con 5 queda 61.º
+      await seed('hi', 60, { killed: '1000 - i', at: new Date(Date.now() - HOUR) });
+      await seed('lo', 100, { killed: '1', missed: 99, at: new Date(Date.now() - HOUR) });
+      other = await t.login('r2-o', 'Otro', 'CL');
+      lists.clear();
+      loadWeek = vi.spyOn(lists, 'loadWeek');
+      loadWeek.mockClear();
+    });
+
+    it('un finish que entra al top se ve en la petición siguiente, suya y de otro, sin esperar 60 s', async () => {
+      let res = await lb({ scope: 'world', period: 'week', limit: 100 }, other).expect(200);
+      expect(res.body.total).toBe(160);
+      expect(loadWeek).toHaveBeenCalledTimes(1);
+
+      const a = await t.login('r2-a', 'Ana', 'CL');
+      const mine = await play(a, 5);
+      expect(mine.killed).toBeGreaterThan(1);
+
+      res = await lb({ scope: 'world', period: 'week', limit: 100 }, a).expect(200);
+      expect(loadWeek).toHaveBeenCalledTimes(2);
+      expect(top(res.body, a.username)).toMatchObject({ rank: 61, killed: mine.killed, isMe: true });
+      expect(res.body.me).toMatchObject({ rank: 61, killed: mine.killed });
+      expect(res.body.total).toBe(161);
+
+      res = await lb({ scope: 'world', period: 'week', limit: 100 }, other).expect(200);
+      expect(loadWeek).toHaveBeenCalledTimes(2);
+      expect(top(res.body, a.username)).toMatchObject({ rank: 61, isMe: false });
+      res = await lb({ scope: 'country', period: 'week', limit: 100 }, other).expect(200);
+      expect(top(res.body, a.username)).toMatchObject({ rank: 61 });
+      expect(loadWeek).toHaveBeenCalledTimes(2);
+    });
+
+    it('una partida de invitado reclamada que entra al top también invalida', async () => {
+      await lb({ scope: 'world', period: 'week', limit: 100 }, other).expect(200);
+      expect(loadWeek).toHaveBeenCalledTimes(1);
+
+      const { start, finish } = await t.playRun(null, { kills: 5 });
+      expect(finish.body).toMatchObject({ valid: true, claimable: true });
+      // el finish de invitado no toca la caché
+      await lb({ scope: 'world', period: 'week', limit: 100 }, other).expect(200);
+      expect(loadWeek).toHaveBeenCalledTimes(1);
+
+      const c = await t.login('r2-c', 'Cata', 'CL');
+      await t.http().post(`/runs/${start.runId}/claim`).set(bearer(c)).send({ claimToken: start.claimToken }).expect(200);
+      const res = await lb({ scope: 'world', period: 'week', limit: 100 }, other).expect(200);
+      expect(loadWeek).toHaveBeenCalledTimes(2);
+      expect(top(res.body, c.username)).toMatchObject({ rank: 61, killed: finish.body.killed });
+    });
+  });
+
+  it('un récord que no entra al top no vuelve a cargar la lista, pero su `me` cambia al instante', async () => {
+    await t.reset();
+    await seed('hi', 120, { killed: '1000 - i', at: new Date(Date.now() - HOUR) });
+    await seed('lo', 3, { killed: '4', missed: 0, at: new Date(Date.now() - HOUR) });
+    const b = await t.login('r2-b', 'Beto', 'CL');
+    const first = await play(b, 3);
+    expect(first.killed).toBeLessThan(4);
+    lists.clear();
+    loadWeek = vi.spyOn(lists, 'loadWeek');
+    loadWeek.mockClear();
+
+    let res = await lb({ scope: 'world', period: 'week' }, b).expect(200);
+    expect(res.body.me).toMatchObject({ rank: 124, killed: first.killed });
+    expect(loadWeek).toHaveBeenCalledTimes(1);
+
+    const second = await play(b, 6);
+    expect(second.killed).toBeGreaterThan(4);
+    res = await lb({ scope: 'world', period: 'week' }, b).expect(200);
+    expect(loadWeek).toHaveBeenCalledTimes(1);
+    expect(res.body.me).toMatchObject({ rank: 121, killed: second.killed });
+    res = await lb({ scope: 'country', period: 'week' }, b).expect(200);
+    expect(res.body.me).toMatchObject({ rank: 121 });
+    expect(loadWeek).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('F: foto diaria de 30 y 365 días', () => {
   let p: TestUser;
   let friend: TestUser;
