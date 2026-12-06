@@ -427,6 +427,53 @@ describe('flushPending', () => {
     expect(nextPendingAt(NOW)).toBe(NOW + BACKOFF_MS[0]);
   });
 
+  it('un pedido con opciones durante un reenvío en curso no se pierde: se hace una pasada más', async () => {
+    enqueue(run('a', { localStart: NOW - 2 }), NOW);
+    // falló por red hace 1 min: solo se manda con networkBack
+    enqueue(run('b', { localStart: NOW - 1, attempts: 3, nextAt: NOW + 60_000, lastFail: 'net' }), NOW);
+    let resolveA!: (r: RunResult) => void;
+    const sent: string[] = [];
+    finishRun.mockImplementation((id: string) => {
+      sent.push(id);
+      return id === 'a' ? new Promise((r) => (resolveA = r)) : Promise.resolve(ok(id));
+    });
+    const onSent = vi.fn();
+    const first = flushPending({ onSent });
+    await vi.waitFor(() => expect(sent).toEqual(['a']));
+    // llega `online` (y otro pedido sin opciones) mientras se manda 'a'
+    const second = flushPending({ onSent }, { networkBack: true });
+    const third = flushPending({ onSent });
+    expect(second).toBe(first);
+    expect(third).toBe(first);
+    resolveA(ok('a'));
+    await second;
+    expect(sent).toEqual(['a', 'b']);
+    expect(onSent).toHaveBeenCalledTimes(2);
+    expect(ids()).toEqual([]);
+    // terminó: un pedido nuevo empieza otro reenvío
+    expect(flushPending({ onSent })).not.toBe(first);
+  });
+
+  it('junta las opciones de varios pedidos en curso', async () => {
+    authed('u1');
+    enqueue(run('a', { localStart: NOW - 3 }), NOW);
+    enqueue(run('srv', { localStart: NOW - 2, attempts: 3, nextAt: NOW + 60_000, lastFail: 'server' }), NOW);
+    enqueue(run('auth', { localStart: NOW - 1, userId: 'u1', claimToken: undefined, attempts: 1, nextAt: NOW + AUTH_WAIT_MS, authWait: true }), NOW);
+    let resolveA!: (r: RunResult) => void;
+    const sent: string[] = [];
+    finishRun.mockImplementation((id: string) => {
+      sent.push(id);
+      return id === 'a' ? new Promise((r) => (resolveA = r)) : Promise.resolve(ok(id));
+    });
+    const p = flushPending({ onSent: vi.fn() });
+    await vi.waitFor(() => expect(sent).toEqual(['a']));
+    void flushPending({ onSent: vi.fn() }, { appResumed: true });
+    void flushPending({ onSent: vi.fn() }, { sessionChanged: true });
+    resolveA(ok('a'));
+    await p;
+    expect(sent).toEqual(['a', 'srv', 'auth']);
+  });
+
   it('salta la que ya se está enviando', async () => {
     enqueue(run('a'), NOW);
     let resolve!: (r: RunResult) => void;
@@ -497,11 +544,53 @@ describe('volver la conexión adelanta la espera', () => {
     expect(ids()).toEqual([]);
   });
 
-  it('si vuelve a fallar, cuenta el intento como siempre', async () => {
-    await failed('a', net, 3, 60_000);
+  it('si el adelantado vuelve a fallar por red, no gasta intento y la espera se corre desde ahora', async () => {
+    await failed('a', net, 3, 60_000); // nextAt = NOW + 1 min
     finishRun.mockRejectedValue(net);
     await flushPending({ onSent: vi.fn() }, { networkBack: true });
-    expect(loadPending(NOW)[0]).toMatchObject({ attempts: 4, nextAt: NOW + BACKOFF_MS[3], lastFail: 'net' });
+    expect(finishRun).toHaveBeenCalledTimes(1);
+    expect(loadPending(NOW)[0]).toMatchObject({ attempts: 3, nextAt: NOW + BACKOFF_MS[2], lastFail: 'net' });
+  });
+
+  it('sin red, cambiar de app cada 10 s durante 10 min no gasta intentos ni pierde la partida', async () => {
+    await failed('a', net, 4, 0); // espera 5 min: cada cambio de app es un intento adelantado
+    finishRun.mockRejectedValue(net);
+    let t = NOW;
+    for (let i = 0; i < 60; i++) {
+      t += EARLY_RETRY_MIN_MS;
+      vi.setSystemTime(t);
+      await flushPending({ onSent: vi.fn() }, { networkBack: true, appResumed: true });
+    }
+    expect(finishRun.mock.calls.length).toBeGreaterThan(MAX_ATTEMPTS);
+    expect(loadPending(t)[0]).toMatchObject({ attempts: 4, nextAt: t + BACKOFF_MS[3], lastFail: 'net' });
+  });
+
+  it('el adelantado con 5xx tampoco gasta intento; con 429 sí (y ya no se adelanta)', async () => {
+    await failed('a', s503, 3, 60_000); // nextAt = NOW + 1 min
+    finishRun.mockRejectedValue(s503);
+    await flushPending({ onSent: vi.fn() }, { appResumed: true });
+    expect(loadPending(NOW)[0]).toMatchObject({ attempts: 3, nextAt: NOW + BACKOFF_MS[2], lastFail: 'server' });
+    vi.setSystemTime(NOW + EARLY_RETRY_MIN_MS);
+    finishRun.mockRejectedValue(s429);
+    await flushPending({ onSent: vi.fn() }, { appResumed: true });
+    const r = loadPending(NOW)[0];
+    expect(r).toMatchObject({ attempts: 4, nextAt: NOW + EARLY_RETRY_MIN_MS + backoffMs(4, s429), lastFail: 'rate' });
+    expect(isDue(r, { networkBack: true, appResumed: true }, NOW + 2 * EARLY_RETRY_MIN_MS)).toBe(false);
+  });
+
+  it('un intento que ya tocaba (nextAt pasado) cuenta aunque venga con networkBack', async () => {
+    await failed('a', net, 2, BACKOFF_MS[1] + 1);
+    finishRun.mockRejectedValue(net);
+    await flushPending({ onSent: vi.fn() }, { networkBack: true, appResumed: true });
+    expect(loadPending(NOW)[0]).toMatchObject({ attempts: 3, nextAt: NOW + BACKOFF_MS[2] });
+  });
+
+  it('el adelantado que falla nunca acorta la espera guardada', async () => {
+    const r = run('a', { attempts: 2, nextAt: NOW + 3_600_000, lastFail: 'net' });
+    enqueue(r, NOW);
+    finishRun.mockRejectedValue(net);
+    await expect(sendPending(r, { early: true })).rejects.toThrow();
+    expect(loadPending(NOW)[0]).toMatchObject({ attempts: 2, nextAt: NOW + 3_600_000 });
   });
 
   it('online no adelanta 5xx, 429 ni 401; abrir la app adelanta red y 5xx pero no 429 ni 401', async () => {

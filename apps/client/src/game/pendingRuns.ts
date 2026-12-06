@@ -300,12 +300,21 @@ export const SESSION_MISMATCH = 'pending_session_mismatch';
 
 const inflight = new Map<string, Promise<RunResult>>();
 
+export interface SendOptions {
+  /**
+   * Envío adelantado: se mandó antes de `nextAt` solo porque pudo volver la red o se abrió la app
+   * (`FlushOptions.networkBack` / `appResumed`). Si vuelve a fallar sin respuesta o con un 5xx, no
+   * gasta un intento (ver `afterFailure`).
+   */
+  early?: boolean;
+}
+
 /**
  * Manda el finish de una partida (un solo envío a la vez por partida en este cliente: si ya se está
  * enviando, devuelve esa misma promesa). Con 2xx la saca de la cola; con un error la deja para
  * reintentar o la descarta según `classifyFailure`, y lanza el error.
  */
-export function sendPending(rec: PendingRun): Promise<RunResult> {
+export function sendPending(rec: PendingRun, opts: SendOptions = {}): Promise<RunResult> {
   const cur = inflight.get(rec.runId);
   if (cur) return cur;
   const p = (async () => {
@@ -327,7 +336,7 @@ export function sendPending(rec: PendingRun): Promise<RunResult> {
       removePending(rec.runId);
       return res;
     } catch (e) {
-      afterFailure(rec, e);
+      afterFailure(rec, e, opts.early === true);
       throw e;
     }
   })();
@@ -339,7 +348,7 @@ export function sendPending(rec: PendingRun): Promise<RunResult> {
   return p;
 }
 
-function afterFailure(rec: PendingRun, e: unknown) {
+function afterFailure(rec: PendingRun, e: unknown, early: boolean) {
   const now = Date.now();
   const kind = classifyFailure(e);
   if (kind === 'wait') {
@@ -353,11 +362,28 @@ function afterFailure(rec: PendingRun, e: unknown) {
   }
   if (kind !== 'retry') return removePending(rec.runId, now);
   const stored = loadPending(now).find((r) => r.runId === rec.runId);
+  const lastFail = failKindOf(e);
+  if (early && (lastFail === 'net' || lastFail === 'server')) {
+    /*
+     * Intento adelantado que vuelve a fallar sin respuesta o con un 5xx: no cuenta para MAX_ATTEMPTS.
+     * Si contara, sin red (o con el servidor caído) cambiar de app cada 10 s gastaría los 8 intentos
+     * en un minuto y se perdería la partida. Los 5xx tampoco cuentan: perder una partida por abrir la
+     * app durante una caída es peor que un reintento de más; un 5xx que se repite siempre igual se
+     * descarta con los intentos programados (que sí cuentan) o a las 2 h. La espera se corre desde
+     * ahora (y nunca se acorta), así `isDue` cuenta EARLY_RETRY_MIN_MS desde este fallo.
+     */
+    const attempts = Math.max(stored?.attempts ?? 0, rec.attempts);
+    const nextAt = Math.max(stored?.nextAt ?? rec.nextAt, rec.nextAt, now + backoffMs(attempts));
+    rec.attempts = attempts;
+    rec.nextAt = nextAt;
+    delete rec.authWait;
+    rec.lastFail = lastFail;
+    return updatePending(rec.runId, { attempts, nextAt, authWait: undefined, lastFail }, now);
+  }
   const attempts = Math.max(stored?.attempts ?? 0, rec.attempts) + 1;
   rec.attempts = attempts;
   if (attempts >= MAX_ATTEMPTS) return removePending(rec.runId, now);
   const nextAt = now + backoffMs(attempts, e);
-  const lastFail = failKindOf(e);
   rec.nextAt = nextAt;
   delete rec.authWait;
   if (lastFail) rec.lastFail = lastFail;
@@ -435,9 +461,9 @@ export interface FlushOptions {
 }
 
 /**
- * Entre dos intentos adelantados de la misma partida, al menos esto desde el último fallo: cada
- * intento cuenta para MAX_ATTEMPTS, y abrir y cerrar la app sin red no debe gastarlos todos en
- * segundos.
+ * Entre dos intentos adelantados de la misma partida, al menos esto desde el último fallo: abrir y
+ * cerrar la app sin red no debe mandar un envío cada pocos segundos. (Un adelantado que vuelve a
+ * fallar por red o 5xx no gasta intento; ver `afterFailure`.)
  */
 export const EARLY_RETRY_MIN_MS = BACKOFF_MS[0];
 
@@ -454,39 +480,65 @@ export function isDue(rec: PendingRun, opts: FlushOptions = {}, now = Date.now()
 }
 
 let flushing: Promise<void> | null = null;
+/** Pedidos que llegaron con un reenvío en curso: se juntan y se hace una pasada más al terminar. */
+let queued: { h: FlushHandlers; opts: FlushOptions } | null = null;
+
+const mergeOpts = (a: FlushOptions, b: FlushOptions): FlushOptions => {
+  const m: FlushOptions = {};
+  if (a.sessionChanged || b.sessionChanged) m.sessionChanged = true;
+  if (a.networkBack || b.networkBack) m.networkBack = true;
+  if (a.appResumed || b.appResumed) m.appResumed = true;
+  return m;
+};
 
 /**
  * Reenvía, una por una, las partidas de la cola que ya tocan y que se pueden mandar con la sesión
- * actual. Si ya hay un reenvío en curso, devuelve ese. Si la pantalla final se sumó al mismo envío
- * ("Reintentar"), el resultado lo maneja ella y aquí no se llama a `onSent`.
+ * actual. Si ya hay un reenvío en curso, el pedido (con sus opciones, juntas con las de otros que
+ * lleguen mientras tanto) se hace en una pasada más al terminar ese, y se devuelve la promesa de todo.
+ * Si la pantalla final se sumó al mismo envío ("Reintentar"), el resultado lo maneja ella y aquí no
+ * se llama a `onSent`.
  */
 export function flushPending(h: FlushHandlers, opts: FlushOptions = {}): Promise<void> {
-  if (!flushing) {
-    flushing = (async () => {
-      for (const rec of loadPending()) {
-        if (inflight.has(rec.runId) || !isDue(rec, opts) || !canSendWith(rec, session.get())) continue;
-        // pudo enviarse (y salir de la cola) mientras se reenviaba la anterior
-        if (!loadPending().some((r) => r.runId === rec.runId)) continue;
-        let res: RunResult;
-        const p = sendPending(rec);
+  if (flushing) {
+    // no se pierde el aviso (p. ej. `online` mientras corre el reenvío al abrir la app)
+    queued = { h, opts: mergeOpts(queued?.opts ?? {}, opts) };
+    return flushing;
+  }
+  flushing = (async () => {
+    let next: { h: FlushHandlers; opts: FlushOptions } | null = { h, opts };
+    while (next) {
+      await flushOnce(next.h, next.opts);
+      next = queued;
+      queued = null;
+    }
+  })().finally(() => (flushing = null));
+  return flushing;
+}
+
+async function flushOnce(h: FlushHandlers, opts: FlushOptions): Promise<void> {
+  for (const rec of loadPending()) {
+    if (inflight.has(rec.runId) || !isDue(rec, opts) || !canSendWith(rec, session.get())) continue;
+    // pudo enviarse (y salir de la cola) mientras se reenviaba la anterior
+    if (!loadPending().some((r) => r.runId === rec.runId)) continue;
+    let res: RunResult;
+    // adelantado: antes de nextAt solo por volver la red o abrir la app (no la espera de un 401)
+    const early = rec.nextAt > Date.now() && !rec.authWait;
+    const p = sendPending(rec, { early });
+    try {
+      res = await p;
+    } catch (e) {
+      if (classifyFailure(e) === 'already') {
         try {
-          res = await p;
-        } catch (e) {
-          if (classifyFailure(e) === 'already') {
-            try {
-              h.onAlready?.(rec);
-            } catch {}
-          }
-          continue;
-        }
-        if (uiOwned.has(p)) continue;
-        try {
-          await h.onSent(rec, res);
+          h.onAlready?.(rec);
         } catch {}
       }
-    })().finally(() => (flushing = null));
+      continue;
+    }
+    if (uiOwned.has(p)) continue;
+    try {
+      await h.onSent(rec, res);
+    } catch {}
   }
-  return flushing;
 }
 
 /** Cuándo toca el próximo reenvío posible con la sesión actual (null si no hay ninguno). */
@@ -511,5 +563,6 @@ export function shouldAutoClaim(rec: PendingRun, res: RunResult, s: SessionState
 export function resetPendingForTests() {
   inflight.clear();
   flushing = null;
+  queued = null;
   listeners.clear();
 }
