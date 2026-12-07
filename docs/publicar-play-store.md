@@ -1,7 +1,14 @@
 # Publicar en Google Play: pasos y pendientes
 
-**Última actualización**: 3 dic 2026.
-**Estado**: el código no tiene bloqueos conocidos. Decididas la clave, la edad, el tipo de cuenta y salir sin anuncios; faltan los países, crear la cuenta de Play Console, el AAB, la ficha y la prueba cerrada.
+**Última actualización**: 6 dic 2026.
+**Estado**: el código no tiene bloqueos conocidos. Decididas la clave (la genera Google; 6 dic 2026), la edad, el tipo de cuenta y salir sin anuncios; faltan los países, crear la cuenta de Play Console, el AAB, la ficha y la prueba cerrada.
+
+## Lo que sigue para ti (6 dic 2026)
+
+1. **Respaldar la clave de firma actual** (`~/.touched-block/`) fuera del PC. Sigue haciendo falta: será la clave de **subida** a Play y firma los APK repartidos a mano. → fase 2, paso 1.
+2. **Crear la cuenta personal** en Play Console. → fase 1.
+3. **Ir juntando entre 15 y 20 testers** con Android y cuenta de Google. Avisarles que tendrán que desinstalar el APK actual (pierden los datos locales; lo que está en su cuenta se conserva) e instalar desde Play. → fase 7.
+4. **Conectar el Motorola One Fusion** (Android 11) para instalarle la 0.5.2 y ver la pantalla de arranque. → fase 3.
 
 **Cómo usarlo**: al terminar un paso, cambia `[ ]` por `[x]` y agrega la fecha al final, por ejemplo "(hecho: 5 dic 2026)". Cada paso dice quién lo hace: **Tú** (el dueño del proyecto) o **Claude**. Las fases van en orden, pero las de Claude (3, 4 y 5) pueden avanzar mientras se verifica la cuenta. Lo marcado sin fecha de "hecho" se comprobó en la revisión del 3 dic 2026 sobre el APK 0.5.1.
 
@@ -9,7 +16,7 @@ Los requisitos de Google cambian: antes de cada fase, revisar el enlace oficial.
 
 ## 0. Decisiones
 
-- [x] **Tú** · **Clave de firma en Play: la misma del APK actual** (decidido: 3 dic 2026). Así quienes ya tienen el APK deberían poder actualizar sin desinstalar ni perder datos locales, y la SHA-1 registrada para el login debería seguir sirviendo. Se configura **antes** de la prueba abierta o de producción ([Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)); ver la fase 2.
+- [x] **Tú** · **Clave de firma en Play: la genera Google** (decidido: 6 dic 2026; reemplaza la decisión del 3 dic de usar la clave actual). Es la opción por defecto y la recomendada por Google, que la guarda y protege. Costo aceptado: quien tiene el APK actual debe **desinstalarlo** (pierde los datos locales; lo guardado en su cuenta se conserva) e instalar desde Play, porque las firmas distintas no se actualizan entre sí. Los testers saben que el juego está en beta. La clave actual pasa a ser la clave de **subida** ([Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)); ver la fase 2.
 - [x] **Tú** · **Público objetivo: 13 años o más** (decidido: 3 dic 2026), como dice la política de privacidad. Incluir menores de 13 activaría la [política de Familias](https://support.google.com/googleplay/android-developer/answer/9893335).
 - [x] **Tú** · **Cuenta personal** (decidido: 3 dic 2026). Todavía no existe, así que le toca la prueba cerrada de la fase 7. Más adelante se puede convertir en cuenta de organización; ver "Pasar a cuenta de organización".
 - [x] **Tú** · **Salir sin anuncios** (decidido: 3 dic 2026). Se evaluarán si el juego supera los 10 000 usuarios; ver "Si más adelante hay anuncios".
@@ -26,10 +33,16 @@ Los requisitos de Google cambian: antes de cada fase, revisar el enlace oficial.
 
 ## 2. Clave de firma
 
+Cómo funciona ([Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756), [firmar la app](https://developer.android.com/studio/publish/app-signing), consultados el 6 dic 2026): en una app nueva, Google **genera solo** la clave de firma y la inscribe en la firma híbrida (tres claves: una clásica para Android 16 o anterior, y una clásica y otra poscuántica para Android 17 o posterior). Nosotros firmamos el AAB con la clave de **subida**: "la clave con la que firmas tu primera versión pasa a ser tu clave de subida". Usamos la clave actual como clave de subida: ya está configurada (`plugins/withReleaseSigning.js`) y es distinta de la de Google, como pide el consejo oficial. Si se pierde, Google la puede restablecer.
+
 - [x] **Claude** · El release se firma con la clave propia, no con la debug (firma del APK 0.5.2 comprobada; `despliegue.md`, sección 5).
-- [ ] **Tú** · Respaldar `~/.touched-block/` (el keystore y sus contraseñas) fuera del PC, en un gestor de contraseñas o una nube privada.
-- [ ] **Tú** + **Claude** · Configurar en Play App Signing la clave del APK actual: "Cambiar clave" y subir una copia, sin aceptar la que genera Google por defecto.
-- [ ] **Claude** · Crear una clave de **subida** aparte (recomendación de Google al usar la clave propia) y respaldarla también.
+- [ ] **Tú** · 1. Respaldar `~/.touched-block/` (el keystore y sus contraseñas) fuera del PC, en un gestor de contraseñas o una nube privada. Aunque se puede restablecer, sin ella no se puede subir nada mientras dure el trámite, ni firmar APK que actualicen los ya repartidos.
+- [ ] **Tú** · 2. Al crear la app en la consola, **no** tocar "Cambiar clave de firma": dejar la opción por defecto (claves generadas por Google).
+- [ ] **Claude** · 3. Generar el AAB firmado con la clave actual (fase 3).
+- [ ] **Tú** · 4. Subir ese AAB a la prueba interna (Probar y publicar → Pruebas internas → Crear versión). Al subir la primera versión, Google crea la clave de firma y registra la nuestra como clave de subida.
+- [ ] **Tú** · 5. En Probar y publicar → Configuración de la app → **Firma de apps de Play** (Play app signing), copiar las SHA-1 de las **tres** claves de la sección "Clave de firma de apps" y pasármelas (no son secretas). En "Certificado de la clave de subida" debe aparecer la SHA-1 `B5:7F:…:58:0A`.
+- [ ] **Tú** + **Claude** · 6. Registrar las tres SHA-1 en Google Cloud (fase 3, huellas) y anotarlas en `despliegue.md`.
+- [ ] **Tú** + **Claude** · 7. Probar el login con Google instalando **desde Play** (fase 7).
 
 ## 3. Técnico
 
@@ -41,7 +54,7 @@ Los requisitos de Google cambian: antes de cada fase, revisar el enlace oficial.
 - [x] **Tú** · Login con Google en un celular real: funcionó con la 0.5.1 en un Motorola One Fusion con Android 11 (informado: 3 dic 2026).
 - [ ] **Tú** · Probar la 0.5.2 en el celular, repitiendo el login con Google.
 - [ ] **Tú** · Pantalla de inicio (splash) propia: ya está configurada en la 0.5.2 y se vio bien en el emulador (Android 16). Falta comprobarla en el Motorola One Fusion (Android 11), donde con la 0.5.1 salía la de Expo, y en un celular con Android 12 o posterior.
-- [ ] **Tú** + **Claude** · Huellas para el login con Google: registrar en Google Cloud un cliente Android por cada SHA-1 de **firma** que muestre Play Console. Con la clave actual, la SHA-1 ya está registrada; confirmar si aparece alguna más (con claves generadas por Google son tres) ([Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)).
+- [ ] **Tú** + **Claude** · Huellas para el login con Google: registrar en Google Cloud (proyecto Touched Block → Clientes) un cliente **Android** con el paquete `app.touchedblock` por cada una de las **tres** SHA-1 de firma que muestre Play Console (fase 2, paso 5). Google lo exige con la firma híbrida: "debes copiar las huellas de tres claves y registrar cada una" ([Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)). Los clientes "Android release APK" y "Android debug" **se mantienen**: cada cliente va por huella, así que siguen sirviendo para el APK repartido a mano y para desarrollo.
 - [ ] **Claude** · Respaldo de Android: `allowBackup` está activo y el token de sesión se guarda en la base local. Excluirlo o desactivar el respaldo.
 - [ ] **Claude** · Comprobar que se aceptan los términos **antes** de crear el nombre de usuario, y agregarlo si falta ([contenido de usuarios](https://support.google.com/googleplay/android-developer/answer/9876937)).
 - [ ] **Tú** + **Claude** · Acceso para quien revise la app: el login en Android es solo con Google. Preparar una cuenta de prueba y las instrucciones; las credenciales van solo en Play Console ([requisitos](https://support.google.com/googleplay/android-developer/answer/10788890)).
@@ -89,7 +102,9 @@ Nos toca, porque la cuenta será personal y nueva (obligatoria para las creadas 
 
 - [ ] **Tú** · Reunir de 15 a 20 personas con Android y cuenta de Google, como margen.
 - [ ] **Tú** + **Claude** · Subir el AAB a la prueba interna, instalarlo **desde Play** y probar el login con Google.
-- [ ] **Tú** + **Claude** · Comprobar que se instala encima del APK actual sin perder datos.
+- [ ] **Tú** · Avisar a los testers: desinstalan el APK actual (pierden los datos locales; lo guardado en su cuenta se conserva al volver a entrar) e instalan desde Play. La versión de Play y el APK actual tienen firmas distintas y no se pueden instalar uno encima del otro.
+- [ ] **Tú** + **Claude** · Comprobar en un celular que, después de desinstalar, la versión de Play se instala, el login funciona y la cuenta recupera sus datos del servidor.
+- [ ] **Tú** · Para quien no pueda entrar a la prueba de Play: el APK universal firmado por Google se descarga en Probar y publicar → Últimas versiones y paquetes → el paquete → pestaña **Descargas** ([Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)). Mejor instalar desde la prueba cerrada: solo esa instalación cuenta para los 12 testers.
 - [ ] **Tú** · Publicar la prueba cerrada y pasar el enlace. Fecha de inicio: ____
 - [ ] **Tú** · Mantener 12 o más inscritos por 14 días y pedirles que jueguen; Google mira la participación.
 - [ ] **Tú** + **Claude** · Anotar los comentarios y qué se corrigió: se preguntan al pedir producción.
@@ -105,7 +120,8 @@ Nos toca, porque la cuenta será personal y nueva (obligatoria para las creadas 
 
 - [ ] **Claude** · Cambiar los "Próximamente en Google Play" de la landing por el enlace real.
 - [ ] **Claude** · Instalar desde Play y repasar login, rankings, compartir y borrado de cuenta.
-- [ ] **Tú** · Avisar a quienes tienen el APK: deben instalar o actualizar una vez desde la ficha para que Play lo actualice después.
+- [ ] **Tú** · Avisar a quienes aún tienen el APK repartido a mano: desinstalarlo (pierden los datos locales; lo de su cuenta se conserva) e instalar desde la ficha de Play, que desde ahí se actualiza sola.
+- [ ] **Tú** + **Claude** · Decidir si se siguen repartiendo APK a mano. Si sí, usar el APK universal firmado por Google (pestaña Descargas) para que se actualicen desde Play; un APK firmado con la clave de subida no se actualiza con la versión de Play.
 - [ ] **Claude** · Opcional: App Links, para que los enlaces de reto abran la app. `assetlinks.json` va en `web.touchedblock.app`, el dominio de esos enlaces, con las huellas de firma de Play.
 - [ ] **Claude** · Actualizar `CLAUDE.md`, `despliegue.md` y `pendientes.md`.
 
@@ -129,7 +145,7 @@ Nos toca, porque la cuenta será personal y nueva (obligatoria para las creadas 
 
 ## Sin confirmar
 
-- Si la firma híbrida de Google (tres huellas) también se aplica al usar la clave propia. Mirarlo en la consola.
+- Si la [verificación de desarrolladores](https://developer.android.com/developer-verification/guides) exige registrar aparte la clave de un APK repartido fuera de Play cuando es distinta de la de Play. La revisión del 3 dic 2026 lo indicaba; el 6 dic no se encontró en las páginas oficiales. Repartir el APK universal firmado por Google lo evita.
 - Que `bundleRelease` funcione y cuánto pese el AAB: no se ha ejecutado.
 - Si el paquete `app.touchedblock` está disponible en Play.
 - Si convertir la cuenta en organización antes de publicar quita la prueba de 12 testers: la página solo habla de cuentas personales y no trata la conversión.
