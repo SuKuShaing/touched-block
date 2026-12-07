@@ -13,9 +13,11 @@ Estado al **7 dic 2026**.
 
 **Falta:**
 
-1. **Revisar la primera limpieza de la `v0.9.0`** en el log de la API en Dokploy (Compose API → contenedor `api`): una línea `[Limpieza] Limpieza: …` hacia las 01:15 UTC del 7 dic (debería decir unos 25 "récords de semana/mes/año") y ninguna `Falló la limpieza`. Una pasada sin nada que borrar no escribe nada.
-2. **Probar en el emulador** (`Pixel_Mi_Device`) la cola de partidas (cortar la red al terminar, cerrar, volver) y las páginas de los rankings; después **APK de release** con la versión subida (los 0.5.x no tienen la cola ni las páginas) para probarlo en el celular.
+1. ~~Revisar la primera limpieza de la `v0.9.0`~~: hecho. A las 01:15:12 UTC del 7 dic el log dijo `[Limpieza] Limpieza: 17 récords de semana/mes/año` (se esperaban "unos 25 como mucho"), sin `Falló la limpieza`, sin `ERROR` en la API desde el arranque y sin errores de clave duplicada en Postgres.
+2. ~~Probar la cola y los rankings en el emulador y generar el APK~~: hecho con el **APK 0.5.3** (ver abajo). Falta **probarlo en el celular** del usuario.
 3. Ver el paginador con datos reales cuando haya más de 25 jugadores en un ranking (hoy no se puede ver en producción).
+
+**APK 0.5.3** (`versionCode` 10, 7 dic 2026): `entregas/touched-block-0.5.3.apk` (ignorado por git, 87,0 MB), compilado desde `58df5a0` (lo de la 0.5.2 más la cola de partidas `tb_pend1`, "Actualizado hasta ayer" y el paginador de los rankings), con `https://api.touchedblock.app` y la misma firma de release (SHA-1 `B5:7F:…:58:0A`). En el emulador (Android 16) se instaló encima de la 0.5.2 (`adb install -r`) y, como invitado, se comprobó contra producción: arranque en frío con el bloque sobre el fondo oscuro y después el inicio, sin "MODO PRUEBA"; Rankings de 7 días sin aviso y de 30 y 365 días con "Actualizado hasta ayer" (una sola página: sin "Anterior"/"Siguiente"); y la cola: partida de invitado empezada con red (POST /runs) y terminada en modo avión ("No se pudo conectar con el servidor"), app cerrada, red de vuelta y al reabrir el aviso "Se guardó una partida que había quedado pendiente" (la API no registró errores). Capturas en `entregas/capturas-0.5.3/`. Ojo: una partida que **empieza** sin red se juega con semilla local y no entra en la cola (así está diseñado).
 
 **Hecho (6 dic 2026):** medición antes y después con datos sintéticos (p. ej. finish de 27,1 a 115,1 req/s y 7 días, mundo, de 198 a 521 req/s con 10k usuarios; tabla en `mejoras-escalabilidad.md`, §6, punto 3, y resumen en `historia-y-decisiones.md`).
 
@@ -38,8 +40,8 @@ Estado al **7 dic 2026**.
 
 **Falta:**
 
-- **Probar la pantalla de arranque de la 0.5.2 en el celular antiguo** (Android 11 o anterior, donde salía la imagen de Expo) **y en un teléfono con Android 12 o posterior**: bloque entero, sin esquinas cortadas, y que se quite sola. Probar también una instalación nueva, que abre el tutorial (no se probó en el emulador para no borrar sus datos).
-- **Probar el APK 0.5.2 en el celular del usuario**, incluido el login con Google (no se puede probar en el emulador). Con la 0.5.1 el login ya funcionó en un Motorola One Fusion con Android 11 (3 dic 2026). Después repartirlo; reemplaza al 0.5.1, al 0.5.0 y al 0.4.0, que no llegaron a repartirse.
+- **Probar la pantalla de arranque (0.5.2 o 0.5.3) en el celular antiguo** (Android 11 o anterior, donde salía la imagen de Expo) **y en un teléfono con Android 12 o posterior**: bloque entero, sin esquinas cortadas, y que se quite sola. Probar también una instalación nueva, que abre el tutorial (no se probó en el emulador para no borrar sus datos).
+- **Probar el APK 0.5.3 en el celular del usuario** (reemplaza a la 0.5.2; sección "Mejoras de escalabilidad"), incluido el login con Google (no se puede probar en el emulador). Con la 0.5.1 el login ya funcionó en un Motorola One Fusion con Android 11 (3 dic 2026). Después repartirlo; reemplaza al 0.5.2, al 0.5.1, al 0.5.0 y al 0.4.0, que no llegaron a repartirse.
 - **Tutorial: textos dobles** (detalle menor): si se toca justo cuando la animación automática dispara su efecto, se ven dos textos a la vez (por ejemplo dos «−30 s»).
 - **Probar el tutorial en Android** (emulador y teléfono): sonido y vibración de la práctica, y que deslizar entre pantallas no cuente como toque.
 - ~~**Ranking de 365 días**: medir su tiempo de respuesta y, si crece mucho la cantidad de jugadores, cachearlo o precalcularlo~~: medido y resuelto con la foto diaria de 30/365 días (sección "Mejoras de escalabilidad", desplegada el 7 dic 2026).
@@ -50,7 +52,7 @@ Estado al **7 dic 2026**.
 
 **Falta:**
 
-- ~~Probar el login con Google en el APK de release 0.4.0~~: lo reemplaza el **0.5.2** (ver la sección del 1 dic). Al repartir el 0.5.2, avisar a quienes tengan el 0.3.1 de que deben actualizar (el 0.3.1 ya no entra al ranking) y de que sus registros parten de cero.
+- ~~Probar el login con Google en el APK de release 0.4.0~~: lo reemplaza el **0.5.3** (ver la sección "Mejoras de escalabilidad"). Al repartir el 0.5.3, avisar a quienes tengan el 0.3.1 de que deben actualizar (el 0.3.1 ya no entra al ranking) y de que sus registros parten de cero.
 - **Aviso de BlurView en el teléfono**: logcat muestra `dimezisBlurViewSdk31Plus ... blurTarget not configured`, desde `TabBarBlur.tsx` (código sin cambios en esta entrega). En algunas pantallas el desenfoque del menú puede quedar sin efecto. Revisar si se ve mal.
 - Flujos con cuenta (misión de seguir, celebraciones desde la cuenta) comprobarlos ya en producción con una cuenta real.
 

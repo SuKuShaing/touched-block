@@ -1,6 +1,6 @@
 # Publicar en Google Play: pasos y pendientes
 
-**Última actualización**: 6 dic 2026.
+**Última actualización**: 7 dic 2026.
 **Estado**: el código no tiene bloqueos conocidos. Decididas la clave (la genera Google; 6 dic 2026), la edad, el tipo de cuenta y salir sin anuncios; faltan los países, crear la cuenta de Play Console, el AAB, la ficha y la prueba cerrada.
 
 ## Lo que sigue para ti (6 dic 2026)
@@ -8,7 +8,7 @@
 1. **Respaldar la clave de firma actual** (`~/.touched-block/`) fuera del PC. Sigue haciendo falta: será la clave de **subida** a Play y firma los APK repartidos a mano. → fase 2, paso 1.
 2. **Crear la cuenta personal** en Play Console. → fase 1.
 3. **Ir juntando entre 15 y 20 testers** con Android y cuenta de Google. Avisarles que tendrán que desinstalar el APK actual (pierden los datos locales; lo que está en su cuenta se conserva) e instalar desde Play. → fase 7.
-4. **Conectar el Motorola One Fusion** (Android 11) para instalarle la 0.5.2 y ver la pantalla de arranque. → fase 3.
+4. **Conectar el Motorola One Fusion** (Android 11) para instalarle la 0.5.3 (`entregas/touched-block-0.5.3.apk`) y ver la pantalla de arranque. → fase 3.
 
 **Cómo usarlo**: al terminar un paso, cambia `[ ]` por `[x]` y agrega la fecha al final, por ejemplo "(hecho: 5 dic 2026)". Cada paso dice quién lo hace: **Tú** (el dueño del proyecto) o **Claude**. Las fases van en orden, pero las de Claude (3, 4 y 5) pueden avanzar mientras se verifica la cuenta. Lo marcado sin fecha de "hecho" se comprobó en la revisión del 3 dic 2026 sobre el APK 0.5.1.
 
@@ -35,7 +35,7 @@ Los requisitos de Google cambian: antes de cada fase, revisar el enlace oficial.
 
 Cómo funciona ([Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756), [firmar la app](https://developer.android.com/studio/publish/app-signing), consultados el 6 dic 2026): en una app nueva, Google **genera solo** la clave de firma y la inscribe en la firma híbrida (tres claves: una clásica para Android 16 o anterior, y una clásica y otra poscuántica para Android 17 o posterior). Nosotros firmamos el AAB con la clave de **subida**: "la clave con la que firmas tu primera versión pasa a ser tu clave de subida". Usamos la clave actual como clave de subida: ya está configurada (`plugins/withReleaseSigning.js`) y es distinta de la de Google, como pide el consejo oficial. Si se pierde, Google la puede restablecer.
 
-- [x] **Claude** · El release se firma con la clave propia, no con la debug (firma del APK 0.5.2 comprobada; `despliegue.md`, sección 5).
+- [x] **Claude** · El release se firma con la clave propia, no con la debug (firma del APK 0.5.3 comprobada el 7 dic 2026; `despliegue.md`, sección 5).
 - [ ] **Tú** · 1. Respaldar `~/.touched-block/` (el keystore y sus contraseñas) fuera del PC, en un gestor de contraseñas o una nube privada. Aunque se puede restablecer, sin ella no se puede subir nada mientras dure el trámite, ni firmar APK que actualicen los ya repartidos.
 - [ ] **Tú** · 2. Al crear la app en la consola, **no** tocar "Cambiar clave de firma": dejar la opción por defecto (claves generadas por Google).
 - [ ] **Claude** · 3. Generar el AAB firmado con la clave actual (fase 3).
@@ -52,8 +52,8 @@ Cómo funciona ([Play App Signing](https://support.google.com/googleplay/android
 - [x] **Claude** · Sin enlaces de descarga del APK ni actualizador propio en la app o la landing.
 - [ ] **Claude** · Generar el **AAB** de release (`app:bundleRelease`, con la misma limpieza y variables que el APK) y comprobar firma, `versionCode`, API y tamaño. Documentarlo en `despliegue.md`.
 - [x] **Tú** · Login con Google en un celular real: funcionó con la 0.5.1 en un Motorola One Fusion con Android 11 (informado: 3 dic 2026).
-- [ ] **Tú** · Probar la 0.5.2 en el celular, repitiendo el login con Google.
-- [ ] **Tú** · Pantalla de inicio (splash) propia: ya está configurada en la 0.5.2 y se vio bien en el emulador (Android 16). Falta comprobarla en el Motorola One Fusion (Android 11), donde con la 0.5.1 salía la de Expo, y en un celular con Android 12 o posterior.
+- [ ] **Tú** · Probar la 0.5.3 en el celular, repitiendo el login con Google.
+- [ ] **Tú** · Pantalla de inicio (splash) propia: ya está configurada desde la 0.5.2 y se vio bien en el emulador (Android 16; también con la 0.5.3). Falta comprobarla en el Motorola One Fusion (Android 11), donde con la 0.5.1 salía la de Expo, y en un celular con Android 12 o posterior.
 - [ ] **Tú** + **Claude** · Huellas para el login con Google: registrar en Google Cloud (proyecto Touched Block → Clientes) un cliente **Android** con el paquete `app.touchedblock` por cada una de las **tres** SHA-1 de firma que muestre Play Console (fase 2, paso 5). Google lo exige con la firma híbrida: "debes copiar las huellas de tres claves y registrar cada una" ([Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)). Los clientes "Android release APK" y "Android debug" **se mantienen**: cada cliente va por huella, así que siguen sirviendo para el APK repartido a mano y para desarrollo.
 - [ ] **Claude** · Respaldo de Android: `allowBackup` está activo y el token de sesión se guarda en la base local. Excluirlo o desactivar el respaldo.
 - [ ] **Claude** · Comprobar que se aceptan los términos **antes** de crear el nombre de usuario, y agregarlo si falta ([contenido de usuarios](https://support.google.com/googleplay/android-developer/answer/9876937)).
