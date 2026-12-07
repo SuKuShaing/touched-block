@@ -244,8 +244,8 @@ El volumen `tb_pgdata` guarda todo. **Decisión D10 (12 nov 2026)**: respaldos f
 
 - **Tarea programada de Dokploy** `touched-block-respaldo` (en el Compose **API**, pestaña *Schedules*, servicio `tb-db`), todos los días a las **07:00 UTC** (04:00 en Chile). Corre `pg_dump -Fc` (formato comprimido de Postgres) dentro de `tb-db`.
 - **Dónde quedan**: en el VPS, en `/var/backups/touched-block/` (`touched_block-AAAAMMDD-HHMMSS.dump`). `deploy/docker-compose.yml` monta esa carpeta en `tb-db` como `/respaldos`.
-- **Se borran solos**: la tarea guarda los **14 más recientes** y borra los más viejos. **Decidido el 6 dic 2026: pasar a 7** (pendiente; lo hace el usuario en Dokploy, ver abajo "Cambiar la retención a 7").
-- **Verifica cada respaldo**: lee el archivo nuevo con `pg_restore -l` (escribe cuántas tablas tienen datos) y solo entonces escribe `OK`. Si `pg_dump` falla, queda un `parcial.tmp` que la próxima corrida sobrescribe; los `.dump` buenos no se tocan. El 12 nov 2026 se probó que corre sola: se movió la hora a unos minutos después, corrió a las 14:24 UTC con `OK` (13 tablas con datos, 142 KB) y se dejó de nuevo a las 07:00.
+- **Se borran solos**: la tarea guarda los **7 más recientes** y borra los más viejos (eran 14 hasta el 6 dic 2026; ver abajo "Retención a 7"). Los borra **aunque falle el `pg_dump`**, para que con el disco lleno se recupere sola.
+- **Verifica cada respaldo**: lee el archivo nuevo con `pg_restore -l` (escribe cuántas tablas tienen datos) y solo entonces escribe `OK`. Si `pg_dump` falla, borra el `parcial.tmp`, escribe `FALLO` y termina con error; los `.dump` buenos no se tocan (salvo los que pasan de 7). El 12 nov 2026 se probó que corre sola: se movió la hora a unos minutos después, corrió a las 14:24 UTC con `OK` (13 tablas con datos, 142 KB) y se dejó de nuevo a las 07:00.
 - **Antes de cada versión con migraciones nuevas**: correr la tarea a mano (*Run now* en Dokploy) y revisar en su registro que diga `OK`.
 - **El respaldo diario del proveedor del VPS** copia el disco entero, así que también se lleva estos archivos fuera del VPS. Son complementarios: el del proveedor sirve si se pierde el VPS, pero restaurarlo devuelve todo el servidor (también los otros proyectos) al estado de ese día; el `pg_dump` deja volver solo esta base a un momento exacto, por ejemplo justo antes de una migración, y es consistente aunque la base esté en uso.
 
@@ -258,27 +258,17 @@ pg_restore -U tb -d touched_block --clean --if-exists /respaldos/touched_block-A
 
 Para bajar uno al computador: `scp root@<vps>:/var/backups/touched-block/<archivo>.dump .`
 
-#### Cambiar la retención a 7 (pendiente, lo hace el usuario)
+#### Retención a 7 (hecho el 6 dic 2026)
 
-Decisión del 6 dic 2026 (`historia-y-decisiones.md`, "Escalabilidad para 10.000 usuarios", H): los respaldos son lo primero que llenaría el disco. Además, según lo descrito arriba, si `pg_dump` falla la tarea no borra los viejos, así que con el disco lleno no se recupera sola. **El comando real vive en Dokploy y no se leyó** al escribir esto: los pasos son para adaptarlo, no para pegarlo a ciegas.
+Decisión del 6 dic 2026 (`historia-y-decisiones.md`, "Escalabilidad para 10.000 usuarios", H): los respaldos son lo primero que llenaría el disco, y con el comando anterior (`pg_dump … && mv … && borrar viejos && verificar && echo OK`) un `pg_dump` fallido cortaba la cadena antes de borrar los viejos, así que con el disco lleno no se recuperaba sola. El usuario autorizó el cambio y borrar los respaldos del 23 al 30 nov (incluidos los de antes del reinicio de la v6).
 
-1. Dokploy → proyecto → Compose de la **API** → pestaña *Schedules* → `touched-block-respaldo` → editar. Copiar el comando actual a un lado (para poder volver).
-2. Cambiar el número de copias que se guardan de **14 a 7** (en el comando suele estar como `tail -n +15`, `head -n -14` o una variable; con 7 sería `tail -n +8` o `head -n -7`).
-3. Reordenar para que **borre los viejos antes del `pg_dump`** y deje **6** (con el nuevo quedan 7; si el `pg_dump` falla quedan 6 buenos), y para que **borre el `parcial.tmp` al empezar y si el `pg_dump` o la verificación fallan**. Conservar del comando actual el usuario, la base, la verificación con `pg_restore -l` y el `OK` del final. La forma buscada, como referencia:
+Cambiado en Dokploy (tarea `touched-block-respaldo`, id `6AtsUsz9l_pscqlbRMFJ0`; misma hora, servicio y shell `sh`). Dokploy lo corre como `docker exec <tb-db> sh -c '<comando>'`. Comando actual (sin variables de shell, a propósito):
 
-   ```sh
-   cd /respaldos || exit 1
-   rm -f parcial.tmp
-   ls -1t touched_block-*.dump 2>/dev/null | tail -n +7 | xargs -r rm -f   # deja los 6 más recientes
-   f="touched_block-$(date -u +%Y%m%d-%H%M%S).dump"
-   if pg_dump -U tb -Fc touched_block > parcial.tmp && n=$(pg_restore -l parcial.tmp | grep -c 'TABLE DATA'); then
-     mv parcial.tmp "$f" && echo "OK $f ($n tablas con datos)"
-   else
-     rm -f parcial.tmp; echo "FALLÓ el respaldo"; exit 1
-   fi
-   ```
-4. Guardar y presionar **Run now**. En su registro tiene que salir `OK`, y en la terminal de `tb-db`, `ls -la /respaldos` debe mostrar **como máximo 7** `.dump` y ningún `parcial.tmp`. Los 7 extra de hoy se borran en esa misma corrida.
-5. Anotar la fecha en `pendientes.md` y cambiar "14" por "7" en esta sección.
+```sh
+rm -f /respaldos/parcial.tmp; if pg_dump -U tb -d touched_block -Fc -f /respaldos/parcial.tmp && mv /respaldos/parcial.tmp /respaldos/touched_block-$(date -u +%Y%m%d-%H%M%S).dump; then ls -1t /respaldos/*.dump | tail -n +8 | xargs -r rm -f; ls -1t /respaldos/*.dump | head -n 1 | xargs pg_restore -l | grep -c "TABLE DATA" && ls -la /respaldos && echo OK; else rm -f /respaldos/parcial.tmp; ls -1t /respaldos/*.dump | tail -n +8 | xargs -r rm -f; ls -la /respaldos; echo FALLO; exit 1; fi
+```
+
+Comprobado con *Run now* el 7 dic 2026 a las 00:08 UTC: `touched_block-20261207-000845.dump` (162 KB), 16 tablas con datos, `OK`, 7 `.dump` en `/respaldos` y ningún `parcial.tmp`.
 
 ### Publicar el plan de jugabilidad (fases 2 a 5)
 
@@ -313,7 +303,7 @@ La API nueva es **compatible con la web anterior** (campos nuevos opcionales y e
 
 ### Publicar las mejoras de escalabilidad (API `v0.9.0`)
 
-**Sin publicar** (6 dic 2026): todo está en la rama `escalabilidad`. Qué cambia y por qué: `historia-y-decisiones.md` ("Escalabilidad para 10.000 usuarios") y `MEJORAS-ESCALABILIDAD.md`; contratos en `api.md`. El tag necesita la **confirmación expresa del usuario**, porque la primera limpieza borra filas para siempre (abajo).
+**Publicado el 7 dic 2026** (UTC; 6 dic en Chile), con la confirmación expresa del usuario: respaldo manual a las 00:08 UTC (`touched_block-20261207-000845.dump`, `OK`), tag `v0.9.0` (`f7f2bd5`) a las 00:11 UTC (la API arrancó a las 00:15:12 con las dos migraciones aplicadas) y la web desde `main` (`f7f2bd5`) a las 00:17 UTC. La primera limpieza (prevista hacia las 01:15 UTC, 1 h después del arranque) **quedó sin revisar**: ver `pendientes.md`. Qué cambia y por qué: `historia-y-decisiones.md` ("Escalabilidad para 10.000 usuarios") y [`mejoras-escalabilidad.md`](mejoras-escalabilidad.md); contratos en `api.md`. Los pasos quedan como referencia.
 
 Orden (API primero, web después, como siempre: la web nueva solo usa las páginas de los rankings si `/health` anuncia `leaderboardPages`, y la cola de partidas funciona con cualquier API):
 

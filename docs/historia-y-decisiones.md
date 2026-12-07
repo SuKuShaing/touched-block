@@ -543,9 +543,9 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 - **Por qué un bloque**: el ícono de la app es un fondo azul completo que recorta el teléfono; sobre el fondo oscuro se vería como un cuadrado con puntas. Se usa el mismo dibujo con las esquinas redondeadas del bloque de `favicon.svg`, que es lo que se toca en el juego. Mide 140 dp para caber entero en el círculo de 192 dp con que Android recorta la imagen.
 - **Barra de estado**: no se configuró nada más. Ni el tema de la pantalla de arranque ni `AppTheme` activan `windowLightStatusBar`, así que según los temas de Android los íconos salen blancos también con el teléfono en modo claro (comprobado en el emulador, Android 16; un fabricante puede cambiarlo). La opción `style` de `expo-status-bar` solo toca `AppTheme` y escribiría el mismo valor.
 
-### Escalabilidad para 10.000 usuarios (2 a 6 dic 2026; en la rama `escalabilidad`, sin desplegar)
+### Escalabilidad para 10.000 usuarios (2 a 6 dic 2026; desplegado el 7 dic 2026 UTC: API `v0.9.0` y web)
 
-- **Motivo**: un análisis (2–5 dic 2026, medido en el notebook del usuario con datos sintéticos y en el VPS de producción) mostró lo que se rompería primero al crecer: los toques guardados para siempre, los errores de clave única al guardar récords, los rankings de 7/30/365 días recalculados en cada petición y un pool de conexiones sin tiempos límite. Meta acordada: llegar bien a **10.000 usuarios**. El encargo completo, con las decisiones del usuario y los números medidos, está en `MEJORAS-ESCALABILIDAD.md` (raíz del repo); cada sección tiene su estado. Saldrá como API `v0.9.0` cuando el usuario ponga el tag. Nada cambia `RULES_VERSION` ni las claves `tb_best6`/`tb_hist6`.
+- **Motivo**: un análisis (2–5 dic 2026, medido en el notebook del usuario con datos sintéticos y en el VPS de producción) mostró lo que se rompería primero al crecer: los toques guardados para siempre, los errores de clave única al guardar récords, los rankings de 7/30/365 días recalculados en cada petición y un pool de conexiones sin tiempos límite. Meta acordada: llegar bien a **10.000 usuarios**. El encargo completo, con las decisiones del usuario y los números medidos, está en `mejoras-escalabilidad.md` (antes en la raíz del repo, como `MEJORAS-ESCALABILIDAD.md`); cada sección tiene su estado. Salió como API `v0.9.0` el 7 dic 2026 (UTC), con la confirmación expresa del usuario; registro en `pendientes.md` y `despliegue.md`. Nada cambia `RULES_VERSION` ni las claves `tb_best6`/`tb_hist6`.
 
 **A. Las partidas rechazadas ya no guardan sus toques** (`d614196`)
 
@@ -595,7 +595,7 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 - Si el jugador aún no está en la lista guardada (hasta 60 s de atraso): `inTop: false`, `around=me` abre la última página y `pages`/`visibleTotal` salen del largo real de la lista, no de `total`. Así `visibleTotal` puede quedar uno menos que `min(total, cap)`, a cambio de no mostrar una página vacía (**pendiente de confirmar con el usuario**). Antes se usaba su posición calculada, que podía apuntar a una fila que no existía (`0ee1022`).
 - Para que un récord no tarde 60 s en verse donde más se mira: después de un finish o claim confirmado cuyo récord del día mejoró y entra al top 100 del mundo o del país del jugador, la caché se invalida.
 - Los nombres de las filas visibles se leen en vivo (un cambio de nombre se ve al tiro); las insignias, en cada petición.
-- **Solo sirve con un proceso de la API.** Con varias réplicas haría falta un canal compartido para invalidar (§5 de `MEJORAS-ESCALABILIDAD.md`).
+- **Solo sirve con un proceso de la API.** Con varias réplicas haría falta un canal compartido para invalidar (§5 de `mejoras-escalabilidad.md`).
 
 **F. 30 y 365 días: foto diaria hasta ayer** (`cd120db`)
 
@@ -617,9 +617,11 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 - Van en la configuración del pool, **no** en `DATABASE_URL`: así no afectan a `prisma migrate deploy`, que usa su propia conexión con la URL.
 - Un tiempo agotado, el pool lleno o una transacción que no puede empezar responden `503 db_unavailable` ("El servidor está ocupado. Inténtalo de nuevo.") en vez de un `500` genérico. Una sesión cortada por `idle_in_transaction` sigue siendo `500` (es un error del código, no sobrecarga).
 
-**H. Respaldos a 7 días** (pendiente, en Dokploy)
+**H. Respaldos a 7 días** (hecho en Dokploy el 6 dic 2026, autorizado por el usuario)
 
-- Los respaldos son lo primero que llenaría el disco (≈6–7 veces lo que ocupa la base, estimado). Decisión: guardar **7** en vez de 14 y reordenar la tarea para que borre los viejos aunque falle el `pg_dump`. La tarea vive en Dokploy, no en el repo: lo hace el usuario (`despliegue.md`, "Respaldos").
+- Los respaldos son lo primero que llenaría el disco (≈6–7 veces lo que ocupa la base, estimado). Decisión: guardar **7** en vez de 14 y reordenar la tarea para que borre los viejos aunque falle el `pg_dump`. La tarea vive en Dokploy, no en el repo (comando en `despliegue.md`, "Respaldos").
+- El comando anterior encadenaba todo con `&&`: si fallaba el `pg_dump`, no llegaba a borrar los viejos. Ahora el borrado corre en las dos ramas de un `if` y el `parcial.tmp` se borra al empezar y si falla. Se escribió sin variables de shell para no depender de cómo Dokploy arma el `sh -c`.
+- El usuario autorizó borrar los respaldos del 23 al 30 nov 2026, incluidos los de antes del reinicio de la v6.
 
 **Medición antes y después** (6 dic 2026; notebook i7-11370H, Postgres 17 desechable, datos sintéticos, mismo script; sirve para comparar, no son tiempos del VPS)
 
@@ -633,7 +635,7 @@ El usuario analizó insignias, logros, retos y premios en una réplica aparte (`
 | 365 días, mundo (en caliente) | 20,4 → **631 req/s** | 0,7 → **792 req/s** |
 | `/me` con 20 rankings de 365 días en paralelo, p50 | 722 → **43 ms** | 14,1 s → **44 ms** |
 
-Detalle (p50, país, en frío, SQL de cada consulta) en `MEJORAS-ESCALABILIDAD.md`, §6, punto 3.
+Detalle (p50, país, en frío, SQL de cada consulta) en `mejoras-escalabilidad.md`, §6, punto 3.
 
 ---
 

@@ -17,6 +17,7 @@ Esta carpeta es la memoria del proyecto: qué se hizo, cómo funciona y, sobre t
 | [`pendientes.md`](pendientes.md) | Estado actual, tareas pendientes, riesgos e ideas. |
 | [`publicar-play-store.md`](publicar-play-store.md) | Lista de pasos para publicar en Google Play, con casillas: qué está hecho, qué falta y quién lo hace. |
 | [`plan-jugabilidad.md`](plan-jugabilidad.md) | Plan por fases para que la gente vuelva y comparta: camino de etapas, insignias y premios, reto a un amigo, reto diario, misiones y logros. Incluye las decisiones del usuario y el estado de cada fase. |
+| [`mejoras-escalabilidad.md`](mejoras-escalabilidad.md) | Plan de las mejoras de escalabilidad A–J (retención de toques, `BestScore`, finish idempotente, cola de partidas, caché y foto de los rankings, páginas, pool, respaldos a 7), con su prompt, el orden de ejecución, la verificación y la medición antes y después. Desplegado el 7 dic 2026 (API `v0.9.0`). |
 
 **Estado al 27 nov 2026**: las reglas v6, los premios y logros nuevos están **en producción** (API `v0.7.0`, web desde `main`) y el reinicio de registros se aplicó (se conservaron las cuentas). El APK `0.4.0` está listo; falta probar su login con Google en un teléfono (ver `pendientes.md`). El detalle de cada cambio pedido está en `../config_logros/cambios.md` y el plan en `../config_logros/PLAN_IMPLEMENTACION.md`.
 

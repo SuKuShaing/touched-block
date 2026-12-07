@@ -122,7 +122,7 @@ Este documento es para el LLM que haga las correcciones. Explica cada mejora, po
 
 ### A. No guardar los toques de las partidas rechazadas, y validar mejor el DTO — **urgente**
 
-**Estado (6 dic 2026): hecho en la rama `escalabilidad`, sin desplegar** (`d614196`).
+**Estado: hecho (6 dic 2026) y desplegado el 7 dic 2026 UTC (API `v0.9.0` y web)** (`d614196`).
 
 **Problema**
 - `finish` (`apps/api/src/runs/runs.service.ts:205-260`) hace un único `updateMany` (`:218-232`) que guarda `inputs: dto.inputs` (`:229`) **también cuando `verifyRun` rechaza la partida** (`status: 'rejected'`, `rejectReason`).
@@ -186,7 +186,7 @@ Este documento es para el LLM que haga las correcciones. Explica cada mejora, po
 
 ### B. Retención de toques y de partidas rechazadas (20 días)
 
-**Estado (6 dic 2026): hecho en la rama `escalabilidad`, sin desplegar** (`7fd59f9`).
+**Estado: hecho (6 dic 2026) y desplegado el 7 dic 2026 UTC (API `v0.9.0` y web)** (`7fd59f9`).
 
 **Problema**
 - `Run.inputs` (`Json?`, `apps/api/prisma/schema.prisma:123`) ocupa ~90 % de cada fila `Run`, y nunca se borra en las partidas con dueño.
@@ -253,7 +253,7 @@ Este documento es para el LLM que haga las correcciones. Explica cada mejora, po
 
 ### C. `BestScore`: guardar sin errores, dejar de escribir `week`/`month`/`year` y limpiar filas viejas
 
-**Estado (6 dic 2026): hecho en la rama `escalabilidad`, sin desplegar** (`79c052c`).
+**Estado: hecho (6 dic 2026) y desplegado el 7 dic 2026 UTC (API `v0.9.0` y web)** (`79c052c`).
 
 **Problema**
 - Al terminar una partida normal con cuenta, `record` (`apps/api/src/leaderboards/best-scores.service.ts:35-58`) escribe 5 filas (`STORED_PERIODS`, `periods.ts:25`; `storedKeysFor`, `:62-64`): `day`, `week`, `month`, `year` y `all`.
@@ -320,7 +320,7 @@ Este documento es para el LLM que haga las correcciones. Explica cada mejora, po
 
 ### D. Finish y claim atómicos e idempotentes, más cola persistente en el cliente
 
-**Estado (6 dic 2026): hecho en la rama `escalabilidad`, sin desplegar** (servidor `181be82`, cliente `96a7760`).
+**Estado: hecho (6 dic 2026) y desplegado el 7 dic 2026 UTC (API `v0.9.0` y web)** (servidor `181be82`, cliente `96a7760`).
 
 **Problema en el servidor**
 - `finish` (`runs.service.ts:205-260`) primero marca la partida como `valid`/`rejected` con un `updateMany` condicional (`:218-233`).
@@ -397,7 +397,7 @@ Este documento es para el LLM que haga las correcciones. Explica cada mejora, po
 
 ### E. Caché del ranking de 7 días (60 s)
 
-**Estado (6 dic 2026): hecho en la rama `escalabilidad`, sin desplegar** (`cd120db`; invalidación por récord en el top, `0942eb7`). **Medido después** (6 dic 2026, mismo notebook y datos sintéticos; tabla completa en §6, punto 3): 7 días, mundo, de 198 a **521 req/s** con 10k usuarios y de 10,4 a **81 req/s** con 100k (país: de 248 a 525 y de 12,5 a 432).
+**Estado: hecho (6 dic 2026) y desplegado el 7 dic 2026 UTC (API `v0.9.0` y web)** (`cd120db`; invalidación por récord en el top, `0942eb7`). **Medido después** (6 dic 2026, mismo notebook y datos sintéticos; tabla completa en §6, punto 3): 7 días, mundo, de 198 a **521 req/s** con 10k usuarios y de 10,4 a **81 req/s** con 100k (país: de 248 a 525 y de 12,5 a 432).
 
 **Problema**
 - `GET /leaderboards` (`leaderboards.controller.ts:34-44`, `@OptionalAuth`; `limit` de 1 a 100, por defecto 50, `:22-27`) arma la ventana en cada petición (`windowBoard`, `leaderboards.service.ts:139-192`).
@@ -478,7 +478,7 @@ Este documento es para el LLM que haga las correcciones. Explica cada mejora, po
 
 ### F. Rankings de 30 y 365 días: foto diaria hasta ayer (corte 00:00 UTC)
 
-**Estado (6 dic 2026): hecho en la rama `escalabilidad`, sin desplegar** (servidor `cd120db`; el cliente muestra "Actualizado hasta ayer"). **Medido después** (§6, punto 3): 365 días, mundo, de 20,4 a **631 req/s** con 10k usuarios y de 0,7 a **792 req/s** con 100k, con la foto ya calculada; la consulta de la foto corre una vez al día.
+**Estado: hecho (6 dic 2026) y desplegado el 7 dic 2026 UTC (API `v0.9.0` y web)** (servidor `cd120db`; el cliente muestra "Actualizado hasta ayer"). **Medido después** (§6, punto 3): 365 días, mundo, de 20,4 a **631 req/s** con 10k usuarios y de 0,7 a **792 req/s** con 100k, con la foto ya calculada; la consulta de la foto corre una vez al día.
 
 **Problema:** igual que en E, pero más caro. Medido (SQL solo):
 
@@ -534,7 +534,7 @@ Este documento es para el LLM que haga las correcciones. Explica cada mejora, po
 
 ### J. Topes y paginación de rankings (se abre en la página del jugador)
 
-**Estado (6 dic 2026): hecho en la rama `escalabilidad`, sin desplegar** (servidor `cd120db`; cliente con "Anterior"/"Siguiente").
+**Estado: hecho (6 dic 2026) y desplegado el 7 dic 2026 UTC (API `v0.9.0` y web)** (servidor `cd120db`; cliente con "Anterior"/"Siguiente").
 
 Esta sección va aquí porque depende de E y F, pero conserva la letra J para no renombrar las demás.
 
@@ -613,7 +613,7 @@ Esta sección va aquí porque depende de E y F, pero conserva la letra J para no
 
 ### G. Pool de conexiones: `statement_timeout` y tiempo de espera
 
-**Estado (6 dic 2026): hecho en la rama `escalabilidad`, sin desplegar** (`bccd158`).
+**Estado: hecho (6 dic 2026) y desplegado el 7 dic 2026 UTC (API `v0.9.0` y web)** (`bccd158`).
 
 **Problema:** `apps/api/src/prisma/prisma.service.ts:9` crea el adaptador (`@prisma/adapter-pg` 7.10.1) solo con `connectionString`, y la URL del Compose no trae parámetros (`deploy/docker-compose.yml:18`). Eso deja (confirmado en `pg-pool` 3.14.0):
 - máximo 10 conexiones (`pg-pool/index.js:89`);
@@ -643,7 +643,7 @@ Las `$transaction` interactivas sí tienen los límites de Prisma, pero las cons
 
 ### H. Respaldos locales a 7 días
 
-**Estado (6 dic 2026): pendiente, en Dokploy, lo hace el usuario** (pasos exactos en `docs/despliegue.md`, "Respaldos", y en `docs/pendientes.md`).
+**Estado: hecho en Dokploy el 6 dic 2026** (autorizado por el usuario; comando y prueba en `despliegue.md`, "Respaldos" → "Retención a 7"). *Run now* el 7 dic 00:08 UTC: `OK`, 7 `.dump`, sin `parcial.tmp`.
 
 **Problema:** la tarea programada `touched-block-respaldo` de Dokploy (Compose de la API, pestaña Schedules, servicio `tb-db`):
 - corre a diario a las 07:00 UTC;
@@ -666,7 +666,7 @@ El comando completo **vive en Dokploy, no en el repo**, y no se revisó en esta 
 
 ### I. Documentación
 
-**Estado (6 dic 2026): hecho en la rama `escalabilidad`, sin desplegar** (`docs/` y `CLAUDE.md` al día; la versión de la API será `v0.9.0` cuando el usuario ponga el tag).
+**Estado: hecho (6 dic 2026) y desplegado el 7 dic 2026 UTC (API `v0.9.0` y web)** (`docs/` y `CLAUDE.md` al día; este archivo se movió a `docs/mejoras-escalabilidad.md` el 7 dic 2026).
 
 Al terminar cada mejora, actualizar:
 - **`docs/historia-y-decisiones.md`:** cada decisión con su motivo.

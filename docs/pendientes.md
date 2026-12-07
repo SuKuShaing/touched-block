@@ -1,28 +1,30 @@
 # Pendientes, riesgos e ideas
 
-Estado al **6 dic 2026**.
+Estado al **7 dic 2026**.
 
-## Mejoras de escalabilidad (6 dic 2026; rama `escalabilidad`, sin desplegar)
+## Mejoras de escalabilidad (6 dic 2026; desplegadas el 7 dic 2026 UTC)
 
-**Hecho en la rama `escalabilidad`** (A–G, J e I de `MEJORAS-ESCALABILIDAD.md`): partidas rechazadas sin toques, retención de 20 días, `BestScore` sin errores de clave y solo con `day`/`all`, finish y claim atómicos e idempotentes, cola persistente `tb_pend1` en el cliente, caché de 7 días, foto diaria de 30/365 días, topes y páginas en los rankings, tiempos límite del pool y esta documentación. Qué cambia y por qué: `historia-y-decisiones.md` ("Escalabilidad para 10.000 usuarios"); contratos en `api.md`; pasos en `despliegue.md` ("Publicar las mejoras de escalabilidad").
+**Hecho** (A–J e I de `mejoras-escalabilidad.md`): partidas rechazadas sin toques, retención de 20 días, `BestScore` sin errores de clave y solo con `day`/`all`, finish y claim atómicos e idempotentes, cola persistente `tb_pend1` en el cliente, caché de 7 días, foto diaria de 30/365 días, topes y páginas en los rankings, tiempos límite del pool, respaldos a 7 y esta documentación. Qué cambia y por qué: `historia-y-decisiones.md` ("Escalabilidad para 10.000 usuarios"); contratos en `api.md`; pasos y registro en `despliegue.md` ("Publicar las mejoras de escalabilidad").
 
-**Falta, en este orden:**
+**Desplegado** (con la confirmación expresa del usuario del 6 dic 2026):
+- **H** en Dokploy: retención de 14 a 7 y la tarea reordenada (borra los viejos aunque falle el `pg_dump`, sin `parcial.tmp`). Respaldo manual el 7 dic 00:08 UTC: `touched_block-20261207-000845.dump`, `OK`, 16 tablas con datos, 7 `.dump`.
+- **API `v0.9.0`** (tag sobre `f7f2bd5`, 7 dic 00:11 UTC): arrancó a las 00:15:12 UTC con las dos migraciones aplicadas; `/health` con `v0.9.0` y `leaderboardPages`; `/leaderboards` de 7/30/365 días e histórico, con y sin `page`/`around=me`, responde como dice `api.md` (30/365 con `asOf`). Sin errores de clave duplicada en Postgres desde el arranque. Hasta las 00:40 UTC el log de la API no tenía errores; la primera limpieza (prevista hacia las 01:15 UTC) quedó sin revisar. Disco del VPS: 16,7 GB usados de 105,5 GB.
+- **Web** desde `main` (`f7f2bd5`, 7 dic 00:17 UTC): en producción, con viewport de celular y sin sesión, los rankings piden `around=me`, muestran "Actualizado hasta ayer" en 30 y 365 días (no en 7) y no muestran "Anterior"/"Siguiente" porque hay una sola página (5 jugadores).
 
-1. **Respaldo manual** en Dokploy (*Run now* de `touched-block-respaldo`, que diga `OK`).
-2. **Tag `v0.9.0`**: necesita la **confirmación expresa del usuario**, porque la primera limpieza (1 h después de arrancar) borra para siempre las filas `week`/`month`/`year` de `BestScore` (unas 25 como mucho) y desde ahí no se puede volver a una API anterior a la `v0.8.0`. Los toques y las partidas rechazadas de más de 20 días no se tocan hasta ~18 dic 2026; las filas `day` de más de 366 días, hasta ~30 nov 2027.
-3. **Después del tag**: revisar `/health` (`v0.9.0`, `leaderboardPages`), el log de Dokploy (línea "Limpieza: …" a la hora del arranque, sin errores ni `503 db_unavailable` repetidos) y el disco del VPS.
-4. **H, en Dokploy (lo hace el usuario)**: retención de respaldos de 14 a **7** y reordenar la tarea para que borre los viejos aunque falle el `pg_dump`, sin acumular `parcial.tmp`. Pasos exactos en `despliegue.md`, "Respaldos" → "Cambiar la retención a 7" (el comando real vive en Dokploy y no se leyó).
-5. **Merge de `escalabilidad` a `main`** (despliega la web): solo **después** de que la API esté en producción.
-6. **Cuando la API esté en producción, probar en el emulador** (`Pixel_Mi_Device`) la cola de partidas (cortar la red al terminar, cerrar, volver) y las páginas de los rankings; después **APK de release** con la versión subida (los 0.5.x no tienen la cola ni las páginas) para probarlo en el celular.
+**Falta:**
 
-**Hecho (6 dic 2026):** medición antes y después con datos sintéticos (p. ej. finish de 27,1 a 115,1 req/s y 7 días, mundo, de 198 a 521 req/s con 10k usuarios; tabla en `MEJORAS-ESCALABILIDAD.md`, §6, punto 3, y resumen en `historia-y-decisiones.md`).
+1. **Revisar la primera limpieza de la `v0.9.0`** en el log de la API en Dokploy (Compose API → contenedor `api`): una línea `[Limpieza] Limpieza: …` hacia las 01:15 UTC del 7 dic (debería decir unos 25 "récords de semana/mes/año") y ninguna `Falló la limpieza`. Una pasada sin nada que borrar no escribe nada.
+2. **Probar en el emulador** (`Pixel_Mi_Device`) la cola de partidas (cortar la red al terminar, cerrar, volver) y las páginas de los rankings; después **APK de release** con la versión subida (los 0.5.x no tienen la cola ni las páginas) para probarlo en el celular.
+3. Ver el paginador con datos reales cuando haya más de 25 jugadores en un ranking (hoy no se puede ver en producción).
+
+**Hecho (6 dic 2026):** medición antes y después con datos sintéticos (p. ej. finish de 27,1 a 115,1 req/s y 7 días, mundo, de 198 a 521 req/s con 10k usuarios; tabla en `mejoras-escalabilidad.md`, §6, punto 3, y resumen en `historia-y-decisiones.md`).
 
 **Decisiones provisionales** (revisar con el usuario cuando las vea):
 - **Cliente**: reclamo automático de una partida de invitado que se guardó tarde (cola `tb_pend1`) si hay sesión; las cuentas borradas o sacadas nunca aparecen en los rankings y los nombres se muestran siempre al día; el ranking abre en la página del jugador y se desplaza solo hasta su fila, y "Anterior"/"Siguiente" se ocultan si hay una sola página.
 - **API, 7 días**: si el jugador aún no está en la lista guardada (hasta 60 s de atraso), `inTop` es `false`, `around=me` abre la última página y `pages`/`visibleTotal` salen del largo real de la lista, así que `visibleTotal` puede quedar uno menos que `min(total, cap)` (para no mostrar una página vacía). Confirmar con el usuario que el comportamiento le sirve.
 - **API, aceptado**: una cuenta borrada desde la CLI de moderación (otro proceso) puede seguir contando en `total` hasta que su fila se muestra o la lista se recarga (≤ 60 s en 7 días, ≤ 24 h en 30/365 días).
 
-**Fuera de alcance por ahora** (§5 de `MEJORAS-ESCALABILIDAD.md`): monitoreo, copia de respaldos a R2, varias réplicas de la API (la caché de 7 días vive en un solo proceso y necesitaría un canal compartido para invalidarse), base aparte y rankings precalculados en tabla.
+**Fuera de alcance por ahora** (§5 de `mejoras-escalabilidad.md`): monitoreo, copia de respaldos a R2, varias réplicas de la API (la caché de 7 días vive en un solo proceso y necesitaría un canal compartido para invalidarse), base aparte y rankings precalculados en tabla.
 
 ## Rankings de 7/30/365 días, perfil público, explicación de etapas y tutorial interactivo (1 dic 2026)
 
@@ -40,7 +42,7 @@ Estado al **6 dic 2026**.
 - **Probar el APK 0.5.2 en el celular del usuario**, incluido el login con Google (no se puede probar en el emulador). Con la 0.5.1 el login ya funcionó en un Motorola One Fusion con Android 11 (3 dic 2026). Después repartirlo; reemplaza al 0.5.1, al 0.5.0 y al 0.4.0, que no llegaron a repartirse.
 - **Tutorial: textos dobles** (detalle menor): si se toca justo cuando la animación automática dispara su efecto, se ven dos textos a la vez (por ejemplo dos «−30 s»).
 - **Probar el tutorial en Android** (emulador y teléfono): sonido y vibración de la práctica, y que deslizar entre pantallas no cuente como toque.
-- ~~**Ranking de 365 días**: medir su tiempo de respuesta y, si crece mucho la cantidad de jugadores, cachearlo o precalcularlo~~: medido y resuelto con la foto diaria de 30/365 días (sección "Mejoras de escalabilidad", sin desplegar).
+- ~~**Ranking de 365 días**: medir su tiempo de respuesta y, si crece mucho la cantidad de jugadores, cachearlo o precalcularlo~~: medido y resuelto con la foto diaria de 30/365 días (sección "Mejoras de escalabilidad", desplegada el 7 dic 2026).
 
 ## Premios, logros y reinicio de registros (reglas v6)
 
