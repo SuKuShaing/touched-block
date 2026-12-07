@@ -3,14 +3,14 @@
     "name": "Touched Block",
     "slug": "touched-block",
     "scheme": "touchedblock",
-    "version": "0.5.3",
+    "version": "0.5.4",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#12121a",
     "icon": "./public/icon-512.png",
     "android": {
       "package": "app.touchedblock",
-      "versionCode": 10,
+      "versionCode": 11,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icono/android-foreground.png",
         "backgroundImage": "./assets/icono/android-background.png",
@@ -22,7 +22,9 @@
       ],
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
-        "android.permission.SYSTEM_ALERT_WINDOW"
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "icon": "./assets/icono/icon-movil.png"
     },
@@ -102,12 +104,20 @@
       "expo-apple-authentication",
       "./plugins/withShortCxxPath",
       "./plugins/withReleaseSigning",
+      "./plugins/withBackupRules",
       [
         "react-native-audio-api",
         {
           "iosBackgroundMode": false,
           "androidForegroundService": false,
           "androidPermissions": []
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": false,
+          "faceIDPermission": false
         }
       ]
     ]

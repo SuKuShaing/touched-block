@@ -1,12 +1,14 @@
 import { useSyncExternalStore } from 'react';
+import { sessionToken } from '@/platform/sessionToken';
 import { storage } from '@/platform/storage';
 import type { LoginResponse, Me } from './types';
 
 /**
  * Sesión: el access token vive solo en memoria; el refresh token (rota en cada uso) y una copia
- * del usuario quedan en el almacenamiento para seguir con la sesión al volver a abrir la web.
+ * del usuario quedan guardados para seguir con la sesión al volver a abrir la web o la app. El
+ * token va en `platform/sessionToken` (en la app, en expo-secure-store: fuera de la copia de
+ * seguridad de Android).
  */
-const RT_KEY = 'tb_rt1';
 const ME_KEY = 'tb_me2';
 
 export interface SessionState {
@@ -25,7 +27,7 @@ function readUser(): Me | null {
   }
 }
 
-let state: SessionState = storage.get(RT_KEY) ? { status: 'authed', user: readUser() } : { status: 'guest', user: null };
+let state: SessionState = sessionToken.get() ? { status: 'authed', user: readUser() } : { status: 'guest', user: null };
 let access: { token: string; exp: number } | null = null;
 const listeners = new Set<() => void>();
 
@@ -48,11 +50,11 @@ export const session = {
   accessToken(): string | null {
     return access && access.exp - 20_000 > Date.now() ? access.token : null;
   },
-  refreshToken: () => storage.get(RT_KEY),
+  refreshToken: () => sessionToken.get(),
   /** Guarda la sesión de un login o refresh. */
   apply(r: LoginResponse) {
     access = { token: r.accessToken, exp: Date.now() + r.accessTokenExpiresIn * 1000 };
-    storage.set(RT_KEY, r.refreshToken);
+    sessionToken.set(r.refreshToken);
     storage.set(ME_KEY, JSON.stringify(r.user));
     emit({ status: 'authed', user: r.user });
   },
@@ -64,7 +66,7 @@ export const session = {
   /** Cierra la sesión local (sin llamar a la API). */
   clear() {
     access = null;
-    storage.remove(RT_KEY);
+    sessionToken.remove();
     storage.remove(ME_KEY);
     if (state.status !== 'guest' || state.user) emit({ status: 'guest', user: null });
   },
