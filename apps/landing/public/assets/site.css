@@ -1372,6 +1372,12 @@ details > div p + p {
   border-radius: 7px;
   white-space: nowrap;
 }
+/* Nombres de menú largos: pueden partirse en dos líneas en pantallas angostas. */
+.ui-wrap {
+  white-space: normal;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
 .danger-ui {
   color: #ffb3b6;
   background: rgba(229, 72, 77, 0.22);

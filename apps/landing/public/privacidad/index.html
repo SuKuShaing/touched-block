@@ -45,7 +45,7 @@
 
     <main id="contenido" class="wrap doc">
       <h1>Política de privacidad</h1>
-      <p class="updated">Vigente desde el 27 de noviembre de 2026</p>
+      <p class="updated">Vigente desde el 7 de diciembre de 2026</p>
       <p class="intro">
         Esta política explica qué datos usa Touched Block, para qué, con quién se comparten, cuánto tiempo se guardan y cómo puedes
         borrarlos. Vale para el juego en la web (<a href="https://web.touchedblock.app/">web.touchedblock.app</a>), para la app
@@ -57,7 +57,7 @@
         <ul>
           <li>Puedes jugar sin cuenta. Como invitado no te pedimos ningún dato personal.</li>
           <li>La cuenta es opcional, se crea con Google y es para mayores de 13 años. Tu correo y tu nombre de Google nunca se muestran.</li>
-          <li>Lo público es tu nombre de usuario, tu país, tus puntajes y tu insignia.</li>
+          <li>Lo público es tu nombre de usuario, tu país, tus puntajes, tu insignia y tus logros.</li>
           <li>No te rastreamos: no hay publicidad, no vendemos datos y no usamos analítica ni rastreadores de terceros.</li>
           <li>Puedes borrar tu cuenta cuando quieras desde el juego: <span class="ui">Perfil</span> → <span class="ui danger-ui">Eliminar cuenta</span>.</li>
           <li>Puedes <a href="#retirar-consentimiento">retirar tu consentimiento</a> cuando quieras, también quitándole el acceso a Touched Block desde Apple o Google.</li>
@@ -161,13 +161,17 @@
           <li>
             <strong>Tus partidas</strong>: semilla, tamaño del área de juego, modo, tipo de plataforma, resultado (bloques destruidos
             y escapados, máximo combo, motivo del fin), duración, fechas y los toques de la partida (momento y posición). Guardamos
-            los toques porque el servidor vuelve a jugar cada partida para comprobar que el puntaje es real.
+            los toques porque el servidor vuelve a jugar cada partida para comprobar que el puntaje es real. Después de 20 días
+            borramos los toques y la partida queda solo con su resultado.
           </li>
-          <li><strong>Tus récords</strong> por semana, mes, año e histórico, para los rankings.</li>
           <li>
-            <strong>Tus estadísticas</strong>: partida más larga, máximo combo, bloques destruidos y partidas jugadas en total, y los
-            bloques extra ganados con misiones. Con ellas se calculan tu insignia, tu nivel de experiencia y los premios de la
-            Colección.
+            <strong>Tus récords</strong>: tu mejor puntaje de cada día y tu récord histórico, para los rankings de los últimos 7, 30 y
+            365 días y el de todos los tiempos.
+          </li>
+          <li>
+            <strong>Tus estadísticas</strong>: partida más larga, máximo combo, bloques destruidos y partidas jugadas en total, los
+            bloques extra ganados con misiones, tu mejor racha de días seguidos jugando el reto diario y tu mejor resultado en un
+            reto diario. Con ellas se calculan tu insignia, tu nivel de experiencia, tus logros y los premios de la Colección.
           </li>
           <li>
             <strong>Retos</strong>: tus resultados en el reto diario y en los retos a un amigo, los intentos usados y los premios de
@@ -209,6 +213,14 @@
           la app.
         </p>
         <p>
+          En Android, si tienes activada la copia de seguridad de Google en tu teléfono, Android puede guardar una copia de estos
+          datos en tu cuenta de Google, para que los recuperes al cambiar de teléfono. Esa copia la maneja Google y nosotros no
+          tenemos acceso a ella. El token de sesión se guarda aparte, en el almacenamiento seguro del teléfono, y queda fuera de
+          esa copia, así que en un teléfono nuevo tienes que volver a iniciar sesión. Solo si el almacenamiento seguro de tu
+          teléfono falla, el token se guarda junto con el resto de los datos; aun así, el token de una copia deja de servir en
+          cuanto la app lo vuelve a usar, porque cambia con cada uso.
+        </p>
+        <p>
           Esta página (touchedblock.app) guarda en tu navegador solo el número de bloques que rompiste aquí y si pausaste los
           bloques. No envía nada.
         </p>
@@ -237,6 +249,11 @@
           <li>
             Tu perfil público: récord histórico, insignia, fecha de creación de la cuenta, y cuántos seguidores tienes, a cuántos
             sigues y cuántas personas invitaste.
+          </li>
+          <li>
+            Tus logros, también en tu perfil público: tu mejor racha (el máximo combo en una partida), cuántas partidas has jugado,
+            tu mejor racha de días seguidos jugando el reto diario (días de reto) y tu mejor resultado en un reto diario (mejor
+            reto, «mejor que el N %»), con el nivel que alcanzaste en cada uno. Tus demás estadísticas no se muestran.
           </li>
           <li>Cualquiera puede buscarte por tu nombre de usuario.</li>
         </ul>
@@ -282,8 +299,9 @@
             arrendado a un proveedor de alojamiento. La base de datos no está expuesta a internet.
           </li>
           <li>
-            <strong>Cloudflare</strong>, que publica las páginas web (touchedblock.app y web.touchedblock.app) y puede procesar
-            datos técnicos de las visitas, como la dirección IP:
+            <strong>Cloudflare</strong>, que publica las páginas web (touchedblock.app y web.touchedblock.app) y por el que pasan
+            todas las conexiones del juego con nuestro servidor (api.touchedblock.app), desde la web y desde la app. Puede procesar
+            datos técnicos de las visitas y de esas conexiones, como la dirección IP:
             <a href="https://www.cloudflare.com/es-es/privacypolicy/">política de privacidad de Cloudflare</a>.
           </li>
           <li>
@@ -313,8 +331,14 @@
           <li>Partidas de invitado que no se guardan en una cuenta: se borran a las 24 horas.</li>
           <li>Partidas empezadas y nunca terminadas: se borran a las 24 horas (las del reto diario, a las 72 horas).</li>
           <li>Sesiones: hasta 60 días, o hasta que cierras sesión.</li>
+          <li>Toques de cada partida: se borran 20 días después de que termina; la partida y su resultado se conservan.</li>
+          <li>Partidas que el servidor rechaza (porque no pudo comprobar el puntaje): se borran a los 20 días.</li>
+          <li>Tu mejor puntaje de cada día: 366 días, lo necesario para el ranking de los últimos 365 días.</li>
           <li>Datos de tu cuenta, partidas y resultados: mientras tengas la cuenta. Al eliminarla se borran de inmediato.</li>
-          <li>Resultados de invitado en un reto a un amigo: mientras exista el reto (no identifican a nadie).</li>
+          <li>
+            Resultados de invitado en un reto a un amigo: quedan guardados como parte del reto y no se borran, porque los retos no
+            se borran (después de 30 días ya no se pueden jugar, pero sus resultados se siguen viendo). No identifican a nadie.
+          </li>
           <li>
             Reportes: se borran 1 año después de creados. Si antes se elimina una de las cuentas, el reporte queda desvinculado de
             ella hasta cumplir ese año, como registro de moderación (ver el punto 3).
@@ -376,7 +400,7 @@
           </li>
           <li>
             <strong>Google</strong>: en <a href="https://myaccount.google.com/connections">myaccount.google.com</a>, ve a
-            <span class="ui">Seguridad</span> → <span class="ui">Tus conexiones con apps y servicios de terceros</span> →
+            <span class="ui">Seguridad</span> → <span class="ui ui-wrap">Tus conexiones con apps y servicios de terceros</span> →
             <span class="ui">Touched Block</span> → <span class="ui">Eliminar todas las conexiones</span>. Quitar el acceso de
             Google <strong>no borra</strong> tu cuenta de Touched Block: si vuelves a autorizar a Google, entras a la misma cuenta.
             Para borrar la cuenta y tus datos, usa <span class="ui danger-ui">Eliminar cuenta</span> en el Perfil o escríbenos a
