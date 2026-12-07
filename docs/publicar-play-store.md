@@ -24,7 +24,7 @@ Los requisitos de Google cambian: antes de cada fase, revisar el enlace oficial.
 
 ## 1. Cuenta de Play Console
 
-- [ ] **Tú** · Crear la cuenta **personal**: USD 25, una sola vez, 18 años o más, sin tarjetas prepago ([registro](https://support.google.com/googleplay/android-developer/answer/6112435)). El pago de la Chrome Web Store es otro registro, con su propia cuota ([registro de Chrome](https://developer.chrome.com/docs/webstore/register)).
+- [x] **Tú** · Crear la cuenta **personal** (hecho: 7 dic 2026; documentos enviados, esperando el correo de Google con la verificación de identidad antes de poder verificar el teléfono): USD 25, una sola vez, 18 años o más, sin tarjetas prepago ([registro](https://support.google.com/googleplay/android-developer/answer/6112435)). El pago de la Chrome Web Store es otro registro, con su propia cuota ([registro de Chrome](https://developer.chrome.com/docs/webstore/register)).
 - [ ] **Tú** · Verificar la identidad con un documento oficial, y el correo y el teléfono con código ([verificación](https://support.google.com/googleplay/android-developer/answer/10841920)).
 - [ ] **Tú** · Verificar el dispositivo con la app de Play Console en un celular Android 10 o superior, sin root (cuentas personales nuevas; [detalle](https://support.google.com/googleplay/android-developer/answer/14316361)).
 - [ ] **Tú** · Declarar si eres comerciante o no; las cuentas nuevas lo hacen al crearse y se puede cambiar cuando cambie la situación ([trader status](https://support.google.com/googleplay/android-developer/answer/17594752)).
