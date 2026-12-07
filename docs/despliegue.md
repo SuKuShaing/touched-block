@@ -365,10 +365,22 @@ EXPO_PUBLIC_API_URL=https://api.touchedblock.app NODE_ENV=production ./gradlew a
 # → app/build/outputs/apk/release/app-release.apk
 ```
 
+**Generar el AAB para Google Play** (mismo entorno y misma limpieza que el APK; Play pide `.aab`):
+
+```bash
+cd apps/client/android
+EXPO_PUBLIC_API_URL=https://api.touchedblock.app NODE_ENV=production ./gradlew app:bundleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64 --no-daemon --max-workers=2 -Dorg.gradle.parallel=false
+# → app/build/outputs/bundle/release/app-release.aab (copiarlo como entregas/touched-block-X.Y.Z.aab)
+```
+
+- Comprobar antes de subirlo: firma con la clave de subida (`keytool -printcert -jarfile app-release.aab`: SHA-1 `B5:7F:86…:58:0A`, no la debug), y con `bundletool dump manifest --bundle app-release.aab` el `versionCode`, `targetSdkVersion` 36 y que no aparezcan `READ_EXTERNAL_STORAGE` ni `WRITE_EXTERNAL_STORAGE`.
+- Desde la 0.5.4 (7 dic 2026): `android.blockedPermissions` quita los permisos de almacenamiento (la app no los usa), y la copia de seguridad de Android respalda solo `files/SQLite/` (récords del invitado) y nunca la sesión, que va en expo-secure-store (`plugins/withBackupRules.js`; motivo en `historia-y-decisiones.md`).
+- Si la clave no está en `~/.touched-block/` (p. ej. se movió a un respaldo), Gradle firma con la clave **debug** y solo lo avisa con un `AVISO`: revisar el log antes de usar el resultado, o pasar las cuatro `TB_UPLOAD_*` como variables de entorno (con `TB_UPLOAD_STORE_FILE` en ruta absoluta).
+
 - Las `EXPO_PUBLIC_*` quedan incrustadas en el JavaScript. Antes de un release, abrir una terminal nueva (sin las variables del APK de prueba exportadas) y hacer siempre la limpieza de arriba. Además, `plugins/withReleaseSigning.js` declara esas variables, la del APK de prueba y los archivos `.env` como entradas de la tarea del bundle: si cambian, Gradle lo vuelve a generar.
 - Antes de repartirlo, comprobar que el paquete es `app.touchedblock`, que el bundle apunta a `https://api.touchedblock.app` (ni `localhost` ni `api.invalid`) y que al abrirlo no se ve "MODO PRUEBA".
 
-- Versión actual: `0.5.3`, `versionCode` 10 (reglas v6; lo de la 0.5.2 más la cola de partidas `tb_pend1` y los rankings con "Actualizado hasta ayer" y páginas). APK de release generado el 7 dic 2026 desde `58df5a0` (`entregas/touched-block-0.5.3.apk`, ignorado por git, 87,0 MB; build de 20 min con `--no-daemon --max-workers=2 -Dorg.gradle.parallel=false` y `-Xmx2048m`): firma de release (SHA-1 `B5:7F:86…:58:0A`), paquete `app.touchedblock`, bundle con `https://api.touchedblock.app`, pantalla de arranque propia; instalado encima de la 0.5.2 en el emulador y probado contra producción (`pendientes.md`). Falta probarlo en un teléfono antes de repartirlo. (La 0.5.2, `versionCode` 9, del 3 dic, la 0.5.1, `versionCode` 8, del 2 dic, la 0.5.0, `versionCode` 7, del 1 dic, y la 0.4.0, `versionCode` 6, del 27 nov, no llegaron a repartirse.)
+- Versión en `app.json`: `0.5.4`, `versionCode` 11 (7 dic 2026, para Google Play: token de sesión en expo-secure-store, reglas de copia de seguridad y sin permisos de almacenamiento). **Aún sin compilar**: el primer intento se cortó por falta de memoria en la máquina. Versión repartible anterior: `0.5.3`, `versionCode` 10 (reglas v6; lo de la 0.5.2 más la cola de partidas `tb_pend1` y los rankings con "Actualizado hasta ayer" y páginas). APK de release generado el 7 dic 2026 desde `58df5a0` (`entregas/touched-block-0.5.3.apk`, ignorado por git, 87,0 MB; build de 20 min con `--no-daemon --max-workers=2 -Dorg.gradle.parallel=false` y `-Xmx2048m`): firma de release (SHA-1 `B5:7F:86…:58:0A`), paquete `app.touchedblock`, bundle con `https://api.touchedblock.app`, pantalla de arranque propia; instalado encima de la 0.5.2 en el emulador y probado contra producción (`pendientes.md`). Falta probarlo en un teléfono antes de repartirlo. (La 0.5.2, `versionCode` 9, del 3 dic, la 0.5.1, `versionCode` 8, del 2 dic, la 0.5.0, `versionCode` 7, del 1 dic, y la 0.4.0, `versionCode` 6, del 27 nov, no llegaron a repartirse.)
 - Si la máquina anda corta de memoria (otro build de Gradle o el emulador abiertos), el build puede caerse: lanzarlo con `--max-workers=2 -Dorg.gradle.parallel=false --no-daemon`.
 - Subir `android.versionCode` (y `version`) en `app.json` en cada APK que se reparta: Android no instala encima una versión con el mismo `versionCode`.
 - La API no necesita CORS para la app, porque las apps no envían `Origin`.

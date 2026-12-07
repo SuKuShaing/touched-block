@@ -2,6 +2,18 @@
 
 Estado al **7 dic 2026**.
 
+## Google Play: versión 0.5.4 y ficha (7 dic 2026)
+
+**Hecho en el código** (sin compilar): la **0.5.4** (`versionCode` 11) guarda el token de sesión en `expo-secure-store` (con vuelta a expo-sqlite si el almacenamiento seguro falla), trae reglas de respaldo de Android (`plugins/withBackupRules.js`: solo la base de expo-sqlite), bloquea `READ/WRITE_EXTERNAL_STORAGE` y no declara `NSFaceIDUsageDescription` en iOS (`faceIDPermission: false`). La política de privacidad, los términos y la landing se actualizaron (logros públicos, "últimos 7, 30 y 365 días", Cloudflare delante de la API, respaldo de Android). La ficha (`play-store/ficha.md`: textos, ícono, gráfico de funciones y 6 capturas) y las respuestas de los formularios (`play-store/formularios.md`) están preparadas. Por qué: `historia-y-decisiones.md` (7 dic 2026); pasos: `publicar-play-store.md`.
+
+**Falta:**
+
+1. **AAB y APK de la 0.5.4**: la carpeta de la clave de firma tiene que volver a `~/.touched-block` (el dueño la tiene aparte). Después, `expo prebuild` y compilar el **APK** y el **AAB** (`app:bundleRelease`) en **corridas de Gradle separadas**, con el **emulador cerrado** (la máquina anda corta de memoria). Comprobar firma, `versionCode` 11, API y, con `aapt2 dump permissions`, que no aparezcan los permisos de almacenamiento. Probar en el emulador que quien actualiza desde la 0.5.3 sigue con su sesión (el token pasa de expo-sqlite al almacenamiento seguro) y probar compartir en Android 12 o anterior.
+2. **Abierto de `play-store/formularios.md`, sección 10**: confirmar si Traefik (Dokploy) o Cloudflare guardan registros de acceso con IP y por cuánto tiempo (punto 4).
+3. **Preguntas para el dueño, `play-store/formularios.md`, sección 11**: cuenta de Google de prueba para la revisión; IARC "Interacción en línea"; país como "Ubicación aproximada" u "Otra información"; borrado parcial por correo; correo del IARC y de soporte; "Atractivo para niños"; países de distribución; registros de Traefik y Cloudflare.
+4. **Decisiones del dueño sobre la ficha**: qué opción de nombre usar, si la captura 04 se publica con nombres de jugadores inventados (o se quita o se repite) y los países.
+5. **Capturas 03 y 05**: detrás del inicio y de la tarjeta de resultado se ve tenue el marcador de la partida ("DESTRUIDOS", "TIEMPO", corazones). No es un error de la captura: el menú es una capa al 95 % de opacidad sobre la pantalla de juego (`C.overlay`, `rgba(18,18,26,0.95)`, igual que `#12121af2` en el juego original de `legacy/`). En la 03 la línea "Récord: 210 bloques" queda bajo la barra de pestañas; no se repitió porque a 360×640 el inicio mide 817 px y al desplazarlo el botón de sonido, que queda fijo, tapa el titular. Si se quiere un inicio sin el marcador detrás, habría que subir la opacidad de la capa (decisión de diseño del dueño).
+
 ## Mejoras de escalabilidad (6 dic 2026; desplegadas el 7 dic 2026 UTC)
 
 **Hecho** (A–J e I de `mejoras-escalabilidad.md`): partidas rechazadas sin toques, retención de 20 días, `BestScore` sin errores de clave y solo con `day`/`all`, finish y claim atómicos e idempotentes, cola persistente `tb_pend1` en el cliente, caché de 7 días, foto diaria de 30/365 días, topes y páginas en los rankings, tiempos límite del pool, respaldos a 7 y esta documentación. Qué cambia y por qué: `historia-y-decisiones.md` ("Escalabilidad para 10.000 usuarios"); contratos en `api.md`; pasos y registro en `despliegue.md` ("Publicar las mejoras de escalabilidad").

@@ -1,14 +1,17 @@
 # Publicar en Google Play: pasos y pendientes
 
 **Última actualización**: 7 dic 2026.
-**Estado**: el código no tiene bloqueos conocidos. Decididas la clave (la genera Google; 6 dic 2026), la edad, el tipo de cuenta y salir sin anuncios; faltan los países, crear la cuenta de Play Console, el AAB, la ficha y la prueba cerrada.
+**Estado** (7 dic 2026): la cuenta de Play Console está creada y espera la verificación de identidad. La **0.5.4** (`versionCode` 11) está lista en el código: token de sesión en el almacenamiento seguro, reglas de respaldo de Android y sin permisos de almacenamiento; **falta compilar el AAB** (y un APK) cuando la carpeta de la clave de firma vuelva a `~/.touched-block`. La ficha (`play-store/ficha.md`, con ícono, gráfico y 6 capturas) y las respuestas de los formularios (`play-store/formularios.md`) están preparadas para revisar. Decididas la clave (la genera Google; 6 dic 2026), la edad, el tipo de cuenta y salir sin anuncios.
 
-## Lo que sigue para ti (6 dic 2026)
+**Decisiones tuyas pendientes**: qué opción de nombre usar en la ficha (`play-store/ficha.md`, "Nombre de la app"); si se usa la captura 04 con nombres de jugadores inventados, se quita o se repite más adelante (`play-store/ficha.md`, "Ranking con nombres de ejemplo"); los países de distribución (fase 0); y las preguntas abiertas de `play-store/formularios.md`, sección 11.
 
-1. **Respaldar la clave de firma actual** (`~/.touched-block/`) fuera del PC. Sigue haciendo falta: será la clave de **subida** a Play y firma los APK repartidos a mano. → fase 2, paso 1.
-2. **Crear la cuenta personal** en Play Console. → fase 1.
+## Lo que sigue para ti (7 dic 2026)
+
+1. **Devolver la carpeta de la clave de firma a `~/.touched-block/`** (hace falta para compilar el AAB y el APK de la 0.5.4) y **respaldarla** fuera del PC. Sigue haciendo falta: será la clave de **subida** a Play y firma los APK repartidos a mano. → fase 2, paso 1.
+2. ~~Crear la cuenta personal en Play Console~~ (hecho: 7 dic 2026). Falta la verificación de identidad, del teléfono y del dispositivo. → fase 1.
 3. **Ir juntando entre 15 y 20 testers** con Android y cuenta de Google. Avisarles que tendrán que desinstalar el APK actual (pierden los datos locales; lo que está en su cuenta se conserva) e instalar desde Play. → fase 7.
 4. **Conectar el Motorola One Fusion** (Android 11) para instalarle la 0.5.3 (`entregas/touched-block-0.5.3.apk`) y ver la pantalla de arranque. → fase 3.
+5. **Revisar la ficha y los formularios** (`play-store/ficha.md`, `play-store/formularios.md`) y decidir lo pendiente: opción de nombre, captura 04 con nombres inventados, países y las preguntas de la sección 11. → fases 0, 5 y 6.
 
 **Cómo usarlo**: al terminar un paso, cambia `[ ]` por `[x]` y agrega la fecha al final, por ejemplo "(hecho: 5 dic 2026)". Cada paso dice quién lo hace: **Tú** (el dueño del proyecto) o **Claude**. Las fases van en orden, pero las de Claude (3, 4 y 5) pueden avanzar mientras se verifica la cuenta. Lo marcado sin fecha de "hecho" se comprobó en la revisión del 3 dic 2026 sobre el APK 0.5.1.
 
@@ -55,44 +58,44 @@ Cómo funciona ([Play App Signing](https://support.google.com/googleplay/android
 - [ ] **Tú** · Probar la 0.5.3 en el celular, repitiendo el login con Google.
 - [ ] **Tú** · Pantalla de inicio (splash) propia: ya está configurada desde la 0.5.2 y se vio bien en el emulador (Android 16; también con la 0.5.3). Falta comprobarla en el Motorola One Fusion (Android 11), donde con la 0.5.1 salía la de Expo, y en un celular con Android 12 o posterior.
 - [ ] **Tú** + **Claude** · Huellas para el login con Google: registrar en Google Cloud (proyecto Touched Block → Clientes) un cliente **Android** con el paquete `app.touchedblock` por cada una de las **tres** SHA-1 de firma que muestre Play Console (fase 2, paso 5). Google lo exige con la firma híbrida: "debes copiar las huellas de tres claves y registrar cada una" ([Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)). Los clientes "Android release APK" y "Android debug" **se mantienen**: cada cliente va por huella, así que siguen sirviendo para el APK repartido a mano y para desarrollo.
-- [ ] **Claude** · Respaldo de Android: `allowBackup` está activo y el token de sesión se guarda en la base local. Excluirlo o desactivar el respaldo.
-- [ ] **Claude** · Comprobar que se aceptan los términos **antes** de crear el nombre de usuario, y agregarlo si falta ([contenido de usuarios](https://support.google.com/googleplay/android-developer/answer/9876937)).
+- [x] **Claude** · Respaldo de Android: el token de sesión pasó a `expo-secure-store` y las reglas de `plugins/withBackupRules.js` respaldan solo la base de expo-sqlite (hecho en el código: 7 dic 2026, 0.5.4; falta compilarla y comprobarlo en el AAB). Detalle en `historia-y-decisiones.md`.
+- [x] **Claude** · Comprobar que se aceptan los términos **antes** de crear el nombre de usuario, y agregarlo si falta ([contenido de usuarios](https://support.google.com/googleplay/android-developer/answer/9876937)) (hecho: 7 dic 2026; ya estaba: `LoginOptions` muestra `LegalConsent` junto a los botones de inicio de sesión, antes de crear la cuenta y elegir el nombre).
 - [ ] **Tú** + **Claude** · Acceso para quien revise la app: el login en Android es solo con Google. Preparar una cuenta de prueba y las instrucciones; las credenciales van solo en Play Console ([requisitos](https://support.google.com/googleplay/android-developer/answer/10788890)).
-- [ ] **Claude** · Opcional: quitar los permisos de almacenamiento (`READ/WRITE_EXTERNAL_STORAGE`), que no parecen necesarios, y probar compartir en Android 12 o anterior.
+- [x] **Claude** · Opcional: quitar los permisos de almacenamiento (`READ/WRITE_EXTERNAL_STORAGE`), que no parecen necesarios, y probar compartir en Android 12 o anterior (hecho en el código: 7 dic 2026, `blockedPermissions` en `app.json`; falta comprobar con `aapt2 dump permissions` sobre el AAB y probar compartir en Android 12 o anterior).
 
 ## 4. Textos legales y moderación
 
 - [x] **Claude** · Política de privacidad, términos y soporte publicados en la landing y enlazados desde la app.
 - [x] **Claude** · Borrado de cuenta en la app y en una página web pública, `https://touchedblock.app/eliminar-cuenta/` ([requisito](https://support.google.com/googleplay/android-developer/answer/13327111)).
 - [x] **Claude** · Filtro de nombres, reportar y bloquear jugadores.
-- [ ] **Claude** · Agregar a la política de privacidad los logros que ahora son públicos en el perfil: mejor racha, partidas, días de reto y mejor reto.
-- [ ] **Claude** · Cambiar "semana/mes/año" por los últimos 7/30/365 días en la privacidad, los términos y la landing.
+- [x] **Claude** · Agregar a la política de privacidad los logros que ahora son públicos en el perfil: mejor racha, partidas, días de reto y mejor reto (hecho: 7 dic 2026).
+- [x] **Claude** · Cambiar "semana/mes/año" por los últimos 7/30/365 días en la privacidad, los términos y la landing (hecho: 7 dic 2026).
 - [ ] **Tú** · Leer y aprobar los textos finales.
 
 ## 5. Ficha de la tienda
 
 Medidas oficiales: [recursos gráficos](https://support.google.com/googleplay/android-developer/answer/9866151) y [ficha](https://support.google.com/googleplay/android-developer/answer/9859152).
 
-- [ ] **Claude** · Nombre: hasta 30 caracteres.
-- [ ] **Claude** · Descripción corta: hasta 80 caracteres, sin emojis ni "el mejor", "n.º 1" o "nuevo".
-- [ ] **Claude** · Descripción completa: hasta 4000 caracteres.
-- [ ] **Claude** · Ícono: 512×512, PNG de 32 bits con alfa, hasta 1024 KB, cuadrado completo, sin esquinas redondeadas ni sombra. Sacarlo de `apps/client/assets/icono/icon-movil.png`, el diseño del ícono de la app.
-- [ ] **Claude** · Gráfico de funciones (obligatorio): 1024×500, JPEG o PNG de 24 bits sin alfa.
-- [ ] **Claude** · Capturas de teléfono: de 2 a 8, PNG o JPEG, hasta 8 MB, lados de 320 a 3840 px. Meta: al menos 3 verticales de 1080×1920 con el juego en marcha, para poder salir en recomendaciones.
+- [x] **Claude** · Nombre: hasta 30 caracteres. (hecho: 7 dic 2026; en `play-store/ficha.md`)
+- [x] **Claude** · Descripción corta: hasta 80 caracteres, sin emojis ni "el mejor", "n.º 1" o "nuevo". (hecho: 7 dic 2026; en `play-store/ficha.md`)
+- [x] **Claude** · Descripción completa: hasta 4000 caracteres. (hecho: 7 dic 2026; en `play-store/ficha.md`)
+- [x] **Claude** · Ícono: 512×512, PNG de 32 bits con alfa, hasta 1024 KB, cuadrado completo, sin esquinas redondeadas ni sombra. Sacarlo de `apps/client/assets/icono/icon-movil.png`, el diseño del ícono de la app. (hecho: 7 dic 2026; en `play-store/ficha.md`)
+- [x] **Claude** · Gráfico de funciones (obligatorio): 1024×500, JPEG o PNG de 24 bits sin alfa. (hecho: 7 dic 2026; en `play-store/ficha.md`)
+- [x] **Claude** · Capturas de teléfono: de 2 a 8, PNG o JPEG, hasta 8 MB, lados de 320 a 3840 px. Meta: al menos 3 verticales de 1080×1920 con el juego en marcha, para poder salir en recomendaciones. (hecho: 7 dic 2026; en `play-store/ficha.md`)
 - [ ] **Tú** · Elegir la categoría y el correo de soporte público.
 - [ ] **Tú** · Aprobar textos e imágenes.
 
 ## 6. Formularios de Play Console
 
-Claude prepara las respuestas; tú las revisas y las envías. Resumen oficial: [contenido de la app](https://support.google.com/googleplay/android-developer/answer/9859455).
+Claude prepara las respuestas; tú las revisas y las envías. Las respuestas preparadas (7 dic 2026) están en `play-store/formularios.md`, con sus preguntas abiertas en la sección 11. Resumen oficial: [contenido de la app](https://support.google.com/googleplay/android-developer/answer/9859455).
 
 - [x] **Claude** · Comprobado que no hay SDK de anuncios, analítica, reporte de fallos ni compras.
-- [ ] **Claude** + **Tú** · URL de la política de privacidad.
-- [ ] **Claude** + **Tú** · [Seguridad de los datos](https://support.google.com/googleplay/android-developer/answer/10787469): correo, identificador, nombre de usuario, país, partidas, seguidos, bloqueos y reportes; incluir a los invitados.
-- [ ] **Claude** + **Tú** · URL de borrado de cuenta.
-- [ ] **Claude** + **Tú** · [Clasificación de contenido (IARC)](https://support.google.com/googleplay/android-developer/answer/9898843): declarar los nombres y perfiles públicos.
-- [ ] **Claude** + **Tú** · [Público objetivo](https://support.google.com/googleplay/android-developer/answer/9867159): 13 años o más.
-- [ ] **Claude** + **Tú** · Anuncios: no (según la fase 0).
+- [ ] **Claude** + **Tú** · URL de la política de privacidad. Parte de Claude preparada (7 dic 2026; `play-store/formularios.md`); falta que la revises y la envíes.
+- [ ] **Claude** + **Tú** · [Seguridad de los datos](https://support.google.com/googleplay/android-developer/answer/10787469): correo, identificador, nombre de usuario, país, partidas, seguidos, bloqueos y reportes; incluir a los invitados. Parte de Claude preparada (7 dic 2026; `play-store/formularios.md`); falta que la revises y la envíes.
+- [ ] **Claude** + **Tú** · URL de borrado de cuenta. Parte de Claude preparada (7 dic 2026; `play-store/formularios.md`); falta que la revises y la envíes.
+- [ ] **Claude** + **Tú** · [Clasificación de contenido (IARC)](https://support.google.com/googleplay/android-developer/answer/9898843): declarar los nombres y perfiles públicos. Parte de Claude preparada (7 dic 2026; `play-store/formularios.md`); falta que la revises y la envíes.
+- [ ] **Claude** + **Tú** · [Público objetivo](https://support.google.com/googleplay/android-developer/answer/9867159): 13 años o más. Parte de Claude preparada (7 dic 2026; `play-store/formularios.md`); falta que la revises y la envíes.
+- [ ] **Claude** + **Tú** · Anuncios: no (según la fase 0). Parte de Claude preparada (7 dic 2026; `play-store/formularios.md`); falta que la revises y la envíes.
 - [ ] **Tú** · Acceso a la app: cargar la cuenta de prueba y las instrucciones.
 - [ ] **Claude** + **Tú** · Las demás declaraciones que muestre la consola.
 
