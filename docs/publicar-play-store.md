@@ -1,13 +1,13 @@
 # Publicar en Google Play: pasos y pendientes
 
 **Última actualización**: 7 dic 2026.
-**Estado** (7 dic 2026): la cuenta de Play Console está creada y espera la verificación de identidad. La **0.5.4** (`versionCode` 11) está lista en el código: token de sesión en el almacenamiento seguro, reglas de respaldo de Android y sin permisos de almacenamiento; **falta compilar el AAB** (y un APK) cuando la carpeta de la clave de firma vuelva a `~/.touched-block`. La ficha (`play-store/ficha.md`, con ícono, gráfico y 6 capturas) y las respuestas de los formularios (`play-store/formularios.md`) están preparadas para revisar. Decididas la clave (la genera Google; 6 dic 2026), la edad, el tipo de cuenta y salir sin anuncios.
+**Estado** (7 dic 2026): la cuenta de Play Console está creada y espera la verificación de identidad. La **0.5.4** (`versionCode` 11) está lista en el código: token de sesión en el almacenamiento seguro, reglas de respaldo de Android y sin permisos de almacenamiento; el **AAB** y el APK se compilaron y comprobaron el 7 dic 2026 (`entregas/touched-block-0.5.4.aab` y `.apk`; `despliegue.md`, sección 5). La ficha (`play-store/ficha.md`, con ícono, gráfico y 6 capturas) y las respuestas de los formularios (`play-store/formularios.md`) están preparadas para revisar. Decididas la clave (la genera Google; 6 dic 2026), la edad, el tipo de cuenta y salir sin anuncios.
 
 **Decisiones tuyas pendientes**: qué opción de nombre usar en la ficha (`play-store/ficha.md`, "Nombre de la app"); si se usa la captura 04 con nombres de jugadores inventados, se quita o se repite más adelante (`play-store/ficha.md`, "Ranking con nombres de ejemplo"); los países de distribución (fase 0); y las preguntas abiertas de `play-store/formularios.md`, sección 11.
 
 ## Lo que sigue para ti (7 dic 2026)
 
-1. **Devolver la carpeta de la clave de firma a `~/.touched-block/`** (hace falta para compilar el AAB y el APK de la 0.5.4) y **respaldarla** fuera del PC. Sigue haciendo falta: será la clave de **subida** a Play y firma los APK repartidos a mano. → fase 2, paso 1.
+1. ~~Devolver la carpeta de la clave de firma a `~/.touched-block/`~~ (hecho: 7 dic 2026; con ella se compilaron el AAB y el APK de la 0.5.4). Falta **respaldarla** fuera del PC. Sigue haciendo falta: será la clave de **subida** a Play y firma los APK repartidos a mano. → fase 2, paso 1.
 2. ~~Crear la cuenta personal en Play Console~~ (hecho: 7 dic 2026). Falta la verificación de identidad, del teléfono y del dispositivo. → fase 1.
 3. **Ir juntando entre 15 y 20 testers** con Android y cuenta de Google. Avisarles que tendrán que desinstalar el APK actual (pierden los datos locales; lo que está en su cuenta se conserva) e instalar desde Play. → fase 7.
 4. **Conectar el Motorola One Fusion** (Android 11) para instalarle la 0.5.3 (`entregas/touched-block-0.5.3.apk`) y ver la pantalla de arranque. → fase 3.
@@ -41,7 +41,7 @@ Cómo funciona ([Play App Signing](https://support.google.com/googleplay/android
 - [x] **Claude** · El release se firma con la clave propia, no con la debug (firma del APK 0.5.3 comprobada el 7 dic 2026; `despliegue.md`, sección 5).
 - [ ] **Tú** · 1. Respaldar `~/.touched-block/` (el keystore y sus contraseñas) fuera del PC, en un gestor de contraseñas o una nube privada. Aunque se puede restablecer, sin ella no se puede subir nada mientras dure el trámite, ni firmar APK que actualicen los ya repartidos.
 - [ ] **Tú** · 2. Al crear la app en la consola, **no** tocar "Cambiar clave de firma": dejar la opción por defecto (claves generadas por Google).
-- [ ] **Claude** · 3. Generar el AAB firmado con la clave actual (fase 3).
+- [x] **Claude** · 3. Generar el AAB firmado con la clave actual (fase 3) (hecho: 7 dic 2026; `entregas/touched-block-0.5.4.aab`).
 - [ ] **Tú** · 4. Subir ese AAB a la prueba interna (Probar y publicar → Pruebas internas → Crear versión). Al subir la primera versión, Google crea la clave de firma y registra la nuestra como clave de subida.
 - [ ] **Tú** · 5. En Probar y publicar → Configuración de la app → **Firma de apps de Play** (Play app signing), copiar las SHA-1 de las **tres** claves de la sección "Clave de firma de apps" y pasármelas (no son secretas). En "Certificado de la clave de subida" debe aparecer la SHA-1 `B5:7F:…:58:0A`.
 - [ ] **Tú** + **Claude** · 6. Registrar las tres SHA-1 en Google Cloud (fase 3, huellas) y anotarlas en `despliegue.md`.
@@ -53,15 +53,15 @@ Cómo funciona ([Play App Signing](https://support.google.com/googleplay/android
 - [x] **Claude** · Librerías nativas alineadas a 16 KB; comprobación estática, sin ejecutar en un dispositivo de 16 KB ([tamaño de página](https://developer.android.com/guide/practices/page-sizes)).
 - [x] **Claude** · Sin permisos de micrófono, superposición ni ID de publicidad.
 - [x] **Claude** · Sin enlaces de descarga del APK ni actualizador propio en la app o la landing.
-- [ ] **Claude** · Generar el **AAB** de release (`app:bundleRelease`, con la misma limpieza y variables que el APK) y comprobar firma, `versionCode`, API y tamaño. Documentarlo en `despliegue.md`.
+- [x] **Claude** · Generar el **AAB** de release (`app:bundleRelease`, con la misma limpieza y variables que el APK) y comprobar firma, `versionCode`, API y tamaño. Documentarlo en `despliegue.md` (hecho: 7 dic 2026; `entregas/touched-block-0.5.4.aab`, 63,7 MB, SHA-1 de la clave de subida, `versionCode` 11, `targetSdk` 36, API de producción).
 - [x] **Tú** · Login con Google en un celular real: funcionó con la 0.5.1 en un Motorola One Fusion con Android 11 (informado: 3 dic 2026).
 - [ ] **Tú** · Probar la 0.5.3 en el celular, repitiendo el login con Google.
 - [ ] **Tú** · Pantalla de inicio (splash) propia: ya está configurada desde la 0.5.2 y se vio bien en el emulador (Android 16; también con la 0.5.3). Falta comprobarla en el Motorola One Fusion (Android 11), donde con la 0.5.1 salía la de Expo, y en un celular con Android 12 o posterior.
 - [ ] **Tú** + **Claude** · Huellas para el login con Google: registrar en Google Cloud (proyecto Touched Block → Clientes) un cliente **Android** con el paquete `app.touchedblock` por cada una de las **tres** SHA-1 de firma que muestre Play Console (fase 2, paso 5). Google lo exige con la firma híbrida: "debes copiar las huellas de tres claves y registrar cada una" ([Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)). Los clientes "Android release APK" y "Android debug" **se mantienen**: cada cliente va por huella, así que siguen sirviendo para el APK repartido a mano y para desarrollo.
-- [x] **Claude** · Respaldo de Android: el token de sesión pasó a `expo-secure-store` y las reglas de `plugins/withBackupRules.js` respaldan solo la base de expo-sqlite (hecho en el código: 7 dic 2026, 0.5.4; falta compilarla y comprobarlo en el AAB). Detalle en `historia-y-decisiones.md`.
+- [x] **Claude** · Respaldo de Android: el token de sesión pasó a `expo-secure-store` y las reglas de `plugins/withBackupRules.js` respaldan solo la base de expo-sqlite (hecho en el código: 7 dic 2026, 0.5.4; comprobado en el APK y el AAB compilados el 7 dic 2026: `allowBackup`, `fullBackupContent` y `dataExtractionRules` con las reglas `tb_*`). Detalle en `historia-y-decisiones.md`.
 - [x] **Claude** · Comprobar que se aceptan los términos **antes** de crear el nombre de usuario, y agregarlo si falta ([contenido de usuarios](https://support.google.com/googleplay/android-developer/answer/9876937)) (hecho: 7 dic 2026; ya estaba: `LoginOptions` muestra `LegalConsent` junto a los botones de inicio de sesión, antes de crear la cuenta y elegir el nombre).
 - [ ] **Tú** + **Claude** · Acceso para quien revise la app: el login en Android es solo con Google. Preparar una cuenta de prueba y las instrucciones; las credenciales van solo en Play Console ([requisitos](https://support.google.com/googleplay/android-developer/answer/10788890)).
-- [x] **Claude** · Opcional: quitar los permisos de almacenamiento (`READ/WRITE_EXTERNAL_STORAGE`), que no parecen necesarios, y probar compartir en Android 12 o anterior (hecho en el código: 7 dic 2026, `blockedPermissions` en `app.json`; falta comprobar con `aapt2 dump permissions` sobre el AAB y probar compartir en Android 12 o anterior).
+- [x] **Claude** · Opcional: quitar los permisos de almacenamiento (`READ/WRITE_EXTERNAL_STORAGE`), que no parecen necesarios, y probar compartir en Android 12 o anterior (hecho en el código: 7 dic 2026, `blockedPermissions` en `app.json`; comprobado el 7 dic 2026 con `aapt2` sobre el APK y el manifiesto del AAB: no aparecen; compartir funciona en el emulador con Android 16; falta probarlo en Android 12 o anterior). Ojo: expo-secure-store trae `androidx.biometric`, que agrega `USE_BIOMETRIC` y `USE_FINGERPRINT` (normales, sin diálogo; la app no usa biometría): decidir si también se bloquean (`pendientes.md`).
 
 ## 4. Textos legales y moderación
 
@@ -149,7 +149,6 @@ Nos toca, porque la cuenta será personal y nueva (obligatoria para las creadas 
 ## Sin confirmar
 
 - Si la [verificación de desarrolladores](https://developer.android.com/developer-verification/guides) exige registrar aparte la clave de un APK repartido fuera de Play cuando es distinta de la de Play. La revisión del 3 dic 2026 lo indicaba; el 6 dic no se encontró en las páginas oficiales. Repartir el APK universal firmado por Google lo evita.
-- Que `bundleRelease` funcione y cuánto pese el AAB: no se ha ejecutado.
 - Si el paquete `app.touchedblock` está disponible en Play.
 - Si convertir la cuenta en organización antes de publicar quita la prueba de 12 testers: la página solo habla de cuentas personales y no trata la conversión.
 - Si los anuncios solos, sin compras, cuentan como "monetizar" para mostrar la dirección.
