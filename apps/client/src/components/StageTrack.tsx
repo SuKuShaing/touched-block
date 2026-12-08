@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { MILESTONES } from '@tb/engine';
+import { useT } from '@/i18n';
 import { fmtTime } from '@/lib/format';
 import { markStageGuideSeen, stageGuideSeen } from '@/lib/stageGuide';
-import { milestonePos, nextMilestonePhrase, stagePhrase, ticksToSeconds, trackPos } from '@/lib/stagePath';
+import { milestonePos, nextMilestonePhrase, reachedNewMilestone, stagePhrase, ticksToSeconds, trackPos } from '@/lib/stagePath';
 import { C } from '@/theme';
 import { StageGuide } from './StageGuide';
 
@@ -38,6 +39,7 @@ export function StageTrack({
   challenge?: boolean;
   startAt?: number;
 }) {
+  const t = useT();
   const reduced = useReducedMotion();
   const today = ticksToSeconds(todayTicks);
   const prev = challenge ? 0 : ticksToSeconds(prevBestTicks);
@@ -47,7 +49,7 @@ export function StageTrack({
   // sin mejor anterior (o de menos de 1 s, que se vería "0:00"): sin marca ni leyenda
   const bestP = Math.floor(prev) >= 1 ? trackPos(prev) : null;
   const phrase = challenge ? nextMilestonePhrase(reached) : stagePhrase(todayTicks, prevBestTicks);
-  const reachedNew = !challenge && phrase.startsWith('¡');
+  const reachedNew = !challenge && reachedNewMilestone(todayTicks, prevBestTicks);
 
   const p = useSharedValue(reduced ? todayP : startP);
   useEffect(() => {
@@ -61,7 +63,7 @@ export function StageTrack({
   const fillStyle = useAnimatedStyle(() => ({ left: `${startP * 100}%`, width: `${Math.max(0, p.value - startP) * 100}%` }));
   const knobStyle = useAnimatedStyle(() => ({ left: `${p.value * 100}%` }));
 
-  const bestLabel = bestP === null ? null : today > prev ? 'Tu mejor anterior' : 'Tu mejor';
+  const bestLabel = bestP === null ? null : today > prev ? t.game.stage.prevBest : t.game.stage.best;
 
   // la primera vez en el dispositivo, abierta; se marca al mostrarla (no hace falta tocar "Entendido")
   const [guide, setGuide] = useState(() => !stageGuideSeen());
@@ -76,8 +78,8 @@ export function StageTrack({
         onPress={() => setGuide((g) => !g)}
         accessibilityRole="button"
         accessibilityState={{ expanded: guide }}
-        accessibilityLabel={`Camino de etapas. Hoy: ${fmtPlayed(today)}.${bestLabel ? ` ${bestLabel}: ${fmtPlayed(prev)}.` : ''} ${phrase}`}
-        accessibilityHint="Muestra qué significa cada tramo"
+        accessibilityLabel={t.game.stage.a11y(fmtPlayed(today), bestLabel ? `${bestLabel}: ${fmtPlayed(prev)}` : '', phrase)}
+        accessibilityHint={t.game.stage.hint}
       >
         <View style={styles.trackBox}>
           <View style={styles.track}>
@@ -106,7 +108,7 @@ export function StageTrack({
           <View style={styles.legendItem}>
             <View style={styles.dotToday} />
             <Text style={styles.legendT} selectable={false}>
-              Hoy {fmtPlayed(today)}
+              {t.game.stage.today(fmtPlayed(today))}
             </Text>
           </View>
           {bestLabel ? (

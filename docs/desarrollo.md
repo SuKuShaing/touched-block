@@ -88,6 +88,7 @@ adb shell am start -a android.intent.action.VIEW -d "exp+touched-block://expo-de
 - En desarrollo, `window.__tb_debug` expone el estado del motor, para inspeccionar o forzar situaciones (p. ej. `__tb_debug.state.played = 139` para ver el aviso de las sumas).
 - Para simular una visita nueva (tarjetas del inicio, tutorial avanzado), hay que retroceder `tb_last1` más de 30 min con `addInitScript` de Playwright: al salir de la página (`pagehide`) la app lo vuelve a escribir.
 - Para probar el cambio de día del reto diario, se desplaza el reloj del navegador; la API solo acepta fechas que alguna zona horaria real tenga en ese momento.
+- Para probar en inglés: contexto de Playwright con `locale: 'en-US'` (o elegir "English" en el Perfil, que guarda `tb_lang1`).
 - Para probar cuentas sin Google: API con `AUTH_DEV_FAKE=1` y cliente con `EXPO_PUBLIC_AUTH_DEV_FAKE=1`.
 - Si el puerto 8081 queda ocupado por un servidor de Expo anterior, hay que cerrarlo (`taskkill /PID <pid> /F`). Si el clasificador de permisos le niega eso a un subagente, se le pide al usuario; no se intenta por otra vía.
 
@@ -104,7 +105,7 @@ adb shell am start -a android.intent.action.VIEW -d "exp+touched-block://expo-de
 
 ## Convenciones
 
-- **Todo texto visible en español**, salvo el nombre "Touched Block".
+- **Todo texto visible en español y en inglés** a través de `src/i18n` (`arquitectura.md`, "Idiomas"), salvo el nombre "Touched Block". El español es el original: no se reescribe al traducir.
 - Nada de `alert`, `confirm` ni `prompt` en la web: se usan modales propios (`ConfirmModal`, `Toast`).
 - Audio, vibración y almacenamiento local siempre envueltos en `try/catch`.
 - **Commits** en español, estilo *conventional commits*: `feat: se añade…`, `refactor: se mejora…`, `docs: …`.

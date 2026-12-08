@@ -2,7 +2,8 @@ import { memo } from 'react';
 import { type StyleProp, View, type ViewStyle } from 'react-native';
 import type { TierRef } from '@tb/engine';
 import { SMALL_MEDAL_PX } from '@/cosmetics/medal';
-import { tierStepOf } from '@/cosmetics/tiers';
+import { tierName, tierStepOf } from '@/cosmetics/tiers';
+import { useT } from '@/i18n';
 import { MedalImage } from './MedalImage';
 
 export type BadgeSize = 'sm' | 'md' | 'lg';
@@ -28,11 +29,12 @@ export const TierBadge = memo(function TierBadge({
   /** Otra etiqueta accesible (por defecto "Insignia Bronce"). */
   label?: string;
 }) {
+  const tt = useT();
   const t = tierStepOf(tier);
   if (!t) return null;
   const px = typeof size === 'number' ? size : BADGE_PX[size];
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={label ?? `Insignia ${t.name}`} style={[{ width: px, height: px }, style]}>
+    <View accessible accessibilityRole="image" accessibilityLabel={label ?? tt.cosmetics.badgeA11y(tierName(t))} style={[{ width: px, height: px }, style]}>
       <MedalImage spec={{ tier: t.tier, step: t.step, small: px < SMALL_MEDAL_PX }} size={px} />
     </View>
   );

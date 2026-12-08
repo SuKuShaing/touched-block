@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { LoginResponse } from '@/api/types';
+import { useT } from '@/i18n';
 import { C } from '@/theme';
 import { LoginOptions } from './LoginOptions';
 import { GhostButton } from './ui';
@@ -15,15 +16,16 @@ export function AccountPrompt({
   onLoggedIn: (r: LoginResponse) => void | Promise<void>;
   onGuest: () => void;
 }) {
+  const t = useT();
   return (
     <View style={styles.box}>
       <Text style={styles.t} selectable={false}>
-        Inicia sesión para dejar tu puntaje en el ranking
+        {t.account.prompt.title}
       </Text>
       <LoginOptions onLoggedIn={onLoggedIn} />
-      <GhostButton small title="Seguir como invitado" onPress={onGuest} />
+      <GhostButton small title={t.account.prompt.guest} onPress={onGuest} />
       <Text style={styles.note} selectable={false}>
-        Las partidas como invitado no quedan guardadas en el ranking.
+        {t.account.prompt.note}
       </Text>
     </View>
   );

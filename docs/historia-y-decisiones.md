@@ -653,6 +653,14 @@ Detalle (p50, país, en frío, SQL de cada consulta) en `mejoras-escalabilidad.m
 - **Producción en todos los países** (8 dic 2026); la prueba cerrada, en los países de los testers. La versión en inglés está en curso.
 - **Correo de soporte: `contacto@touchedblock.app`** (8 dic 2026), también para el IARC: ya existía, se reenvía al dueño y puede responder desde él. Reemplaza a `soporte@touchedblock.app`, decidido el 7 dic; su regla de enrutamiento en Cloudflare ("soporte -> Gmail") se creó el 7 dic y se borró el 8 dic 2026. La regla de `contacto@` sigue igual.
 
+### El juego también en inglés (8 dic 2026)
+
+- **Qué**: el cliente (web y app) muestra todo en español o en inglés. El español sigue siendo el original y no se reescribió; el nombre "Touched Block" queda igual en los dos.
+- **Cómo se elige**: la primera vez, según el idioma del dispositivo (`navigator.languages` en la web, `getLocales()` de expo-localization en la app): el primero de la lista que sea español o inglés; si hay idiomas pero ninguno de esos dos, inglés; sin ningún dato, español. El jugador lo cambia en el Perfil ("Idioma: Español / English", cada nombre en su propio idioma) y la interfaz cambia al instante, sin reiniciar. Solo se guarda lo que el jugador elige (`tb_lang1`, `es`|`en`): mientras no elija, se sigue al dispositivo, así un cambio de idioma del teléfono se respeta. La clave va en la mudanza de la web vieja (`CLAVES`/`REGLAS`, regla `idioma`: se trae solo si aquí no se eligió).
+- **Por qué un módulo propio y no i18next**: son dos idiomas y unos cientos de textos; un diccionario tipado (`src/i18n`, `useT()`/`tr()`) no suma dependencias al paquete de la web, hace que `tsc` falle si falta una clave en inglés (`Dict<typeof es>`) y deja los textos con números como funciones normales de TypeScript (plurales, constantes del motor) sin un formato de interpolación aparte. i18next (+ react-i18next) pesa decenas de KB, tipa las claves con más ceremonia y sus ventajas (cargar idiomas por red, plurales de CLDR para muchos idiomas) no hacen falta aquí.
+- **Textos del motor** (nombres de hitos, insignias, logros, misiones y retos del día): el motor no se tocó; el cliente los traduce por id/índice, y un test comprueba que el español del diccionario es idéntico al del motor.
+- **Lo que queda en español**: el `<title>` y las etiquetas `og:`/`twitter:` de `public/index.html` (las leen los bots al previsualizar un enlace, sin JS), las páginas legales de la landing (mismas URLs; pendiente traducirlas) y los textos que arma el servidor (filtro de nombres, palabras reservadas).
+
 ---
 
 ## Cómo se trabajó

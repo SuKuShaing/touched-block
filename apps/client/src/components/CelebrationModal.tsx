@@ -18,6 +18,7 @@ import { sounds } from '@/game/sounds';
 import { BURST_LIFETIME } from '@/lib/fxShapes';
 import { getSettings, updateSettings, useSettings } from '@/lib/settings';
 import { shareItemOf } from '@/lib/shareText';
+import { useT } from '@/i18n';
 import { C } from '@/theme';
 import { AchievementIcon } from './AchievementIcon';
 import { Confetti } from './Confetti';
@@ -163,6 +164,7 @@ function BackgroundView({ id }: { id: string }) {
 }
 
 function PrizeVisual({ c, still }: { c: Celebration; still: boolean }) {
+  const t = useT();
   switch (c.kind) {
     case 'tier':
       return (
@@ -180,8 +182,13 @@ function PrizeVisual({ c, still }: { c: Celebration; still: boolean }) {
       return (
         <View style={styles.calendar}>
           <View style={styles.calTop} />
-          <Text style={styles.calT} selectable={false}>
-            HOY
+          {/* "TODAY" (5 letras) no cabe a 24 px en la caja de 88: más chico si es largo */}
+          <Text
+            style={[styles.calT, t.cosmetics.celebration.today.length > 3 && styles.calTLong]}
+            numberOfLines={1}
+            selectable={false}
+          >
+            {t.cosmetics.celebration.today}
           </Text>
         </View>
       );
@@ -209,6 +216,7 @@ function PrizeVisual({ c, still }: { c: Celebration; still: boolean }) {
 
 /** Botones del premio: "Escuchar" (sonidos) y "Usar ahora" / "En uso". */
 function ItemActions({ item }: { item: CatalogItem }) {
+  const cel = useT().cosmetics.celebration;
   const settings = useSettings();
   const key = SETTING_KEY[item.type];
   const inUse = settings[key] === item.id;
@@ -217,16 +225,16 @@ function ItemActions({ item }: { item: CatalogItem }) {
       {item.type === 'sound' ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Escuchar ${item.name}`}
+          accessibilityLabel={cel.listenA11y(item.name)}
           onPress={() => sounds.preview(item.id)}
           style={({ pressed }) => [styles.ghost, pressed && styles.pressed]}
         >
-          <Text style={styles.ghostT}>▶ Escuchar</Text>
+          <Text style={styles.ghostT}>{cel.listen}</Text>
         </Pressable>
       ) : null}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={inUse ? `${item.name} en uso` : `Usar ahora ${item.name}`}
+        accessibilityLabel={inUse ? cel.inUseA11y(item.name) : cel.useNowA11y(item.name)}
         accessibilityState={{ selected: inUse }}
         disabled={inUse}
         onPress={() => {
@@ -236,7 +244,7 @@ function ItemActions({ item }: { item: CatalogItem }) {
         }}
         style={({ pressed }) => [styles.ghost, inUse && styles.ghostOn, pressed && styles.pressed]}
       >
-        <Text style={[styles.ghostT, inUse && styles.ghostOnT]}>{inUse ? '✓ En uso' : 'Usar ahora'}</Text>
+        <Text style={[styles.ghostT, inUse && styles.ghostOnT]}>{inUse ? cel.inUse : cel.useNow}</Text>
       </Pressable>
     </View>
   );
@@ -244,6 +252,7 @@ function ItemActions({ item }: { item: CatalogItem }) {
 
 /** Contenido de una celebración (se vuelve a montar con cada una: repite la entrada). */
 function Slide({ c, step, still }: { c: Celebration; step: string; still: boolean }) {
+  useT(); // los textos se arman aquí, con el idioma de ahora (y se rehacen si cambia)
   const t = celebrationTexts(c);
   const color = accentOf(c);
   const pop = useSharedValue(still ? 1 : 0);
@@ -293,6 +302,7 @@ export function CelebrationModal({
   /** "¡Genial!", tocar fuera o "atrás". */
   onClose: () => void;
 }) {
+  const tt = useT();
   const reduced = useReducedMotion();
   // al cerrarse, si se escuchó otro paquete, el equipado vuelve a quedar listo
   useEffect(() => () => sounds.restore(), []);
@@ -331,22 +341,22 @@ export function CelebrationModal({
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityLabel="Cerrar" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityLabel={tt.cosmetics.modal.close} />
         <Animated.View style={[styles.card, { borderColor: rgba(accentOf(c), 0.45) }, cardStyle]} accessibilityViewIsModal accessibilityLiveRegion="polite" onLayout={onCard}>
           <Slide key={c.key} c={c} step={stepText(index, items.length)} still={reduced} />
           <View style={styles.buttons}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={last ? (items.length > 1 ? '¡Genial! Cerrar' : '¡Genial! Seguir jugando') : 'Siguiente premio'}
+              accessibilityLabel={last ? (items.length > 1 ? tt.cosmetics.celebration.greatCloseA11y : tt.cosmetics.celebration.greatPlayA11y) : tt.cosmetics.celebration.nextA11y}
               onPress={primary}
               style={({ pressed }) => [styles.primary, { backgroundColor: accentOf(c) }, pressed && styles.pressed]}
             >
-              <Text style={styles.primaryT}>{last ? '¡Genial!' : 'Siguiente'}</Text>
+              <Text style={styles.primaryT}>{last ? tt.cosmetics.celebration.great : tt.cosmetics.celebration.next}</Text>
             </Pressable>
             {shareItem ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Compartir"
+                accessibilityLabel={tt.cosmetics.modal.share}
                 onPress={onShare}
                 style={({ pressed }) => [styles.shareBtn, pressed && styles.pressed]}
               >
@@ -423,4 +433,5 @@ const styles = StyleSheet.create({
   calendar: { width: 88, height: 88, borderRadius: 16, backgroundColor: C.bg, borderWidth: 2, borderColor: C.good, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   calTop: { position: 'absolute', top: 0, left: 0, right: 0, height: 20, backgroundColor: C.good },
   calT: { color: C.good, fontSize: 24, fontWeight: '900', marginTop: 14, letterSpacing: 1 },
+  calTLong: { fontSize: 19, letterSpacing: 0.5 },
 });

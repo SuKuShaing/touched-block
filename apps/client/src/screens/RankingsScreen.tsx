@@ -12,9 +12,9 @@ import { type PlayerMenu, PlayerHoverArea, playerLongPress, usePlayerMenu } from
 import { Segmented } from '@/components/Segmented';
 import { TierBadge } from '@/components/TierBadge';
 import { features } from '@/config';
+import { type Strings, fmtInt, useT } from '@/i18n';
 import { browserCountry, countryName, flag } from '@/lib/countries';
 import { dailyInfo, dailyVisible, playedRuns, todayLine, useToday, useUnlockRemembered } from '@/lib/daily';
-import { fmtCount } from '@/cosmetics/catalog';
 import { fmtDate } from '@/lib/format';
 import { type HistEntry, loadHist } from '@/lib/history';
 import { type PagerState, pager, rankText, showAsOf } from '@/lib/leaderboardPages';
@@ -28,19 +28,15 @@ type Tab = 'me' | Scope;
 /** Ranking general (por período) o el del reto diario de hoy. */
 type BoardKind = 'general' | 'daily';
 
-const TABS: { value: Tab; label: string }[] = [
-  { value: 'me', label: 'Tú' },
-  { value: 'country', label: 'País' },
-  { value: 'world', label: 'Mundial' },
-  { value: 'friends', label: 'Amigos' },
-];
+const TAB_ORDER: Tab[] = ['me', 'country', 'world', 'friends'];
 
-// El reto diario no tiene historial propio ("Tú"): solo mundo, país y amigos.
-const DAILY_TABS = TABS.filter((t) => t.value !== 'me');
+/** Pestañas en el idioma actual. El reto diario no tiene historial propio ("Tú"): solo mundo, país y amigos. */
+const tabsOf = (t: Strings, daily: boolean): { value: Tab; label: string }[] =>
+  TAB_ORDER.filter((v) => !daily || v !== 'me').map((value) => ({ value, label: t.account.rankings.tabs[value] }));
 
-const BOARDS: { value: BoardKind; label: string }[] = [
-  { value: 'general', label: 'General' },
-  { value: 'daily', label: 'Reto de hoy' },
+const boardsOf = (t: Strings): { value: BoardKind; label: string }[] => [
+  { value: 'general', label: t.account.rankings.boards.general },
+  { value: 'daily', label: t.account.rankings.boards.daily },
 ];
 
 function Center({ children }: { children: ReactNode }) {
@@ -48,25 +44,28 @@ function Center({ children }: { children: ReactNode }) {
 }
 
 function Loading() {
+  const t = useT();
   return (
     <Center>
       <ActivityIndicator color={C.text} />
-      <Text style={styles.muted}>Cargando…</Text>
+      <Text style={styles.muted}>{t.account.ui.loading}</Text>
     </Center>
   );
 }
 
 function Failed({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const t = useT();
   return (
     <Center>
       <Text style={styles.muted}>{errorMessage(error)}</Text>
-      <SmallButton title="Reintentar" kind="ghost" onPress={onRetry} />
+      <SmallButton title={t.account.ui.retry} kind="ghost" onPress={onRetry} />
     </Center>
   );
 }
 
 /** Fila de historial personal: fecha, destruidos (★ si es el mejor), escapados. */
 function RunRow({ date, killed, missed, best, last }: { date: number; killed: number; missed: number; best: boolean; last: boolean }) {
+  const t = useT();
   return (
     <View style={[styles.row, last && styles.rowLast]}>
       <Text style={styles.date}>{fmtDate(date)}</Text>
@@ -74,13 +73,14 @@ function RunRow({ date, killed, missed, best, last }: { date: number; killed: nu
         {best ? <Text style={styles.star}>★ </Text> : null}
         {killed}
       </Text>
-      <Text style={styles.m}>{missed} esc.</Text>
+      <Text style={styles.m}>{t.account.ui.escShort(missed)}</Text>
     </View>
   );
 }
 
 /** "Tú": historial del servidor (con sesión) o el local de este dispositivo (invitado). */
 function MyHistory({ period, refreshKey }: { period: Period; refreshKey: number }) {
+  const r = useT().account.rankings;
   const viewer = useViewer();
   const runs = useMyRuns(period, viewer.loggedIn);
 
@@ -97,10 +97,10 @@ function MyHistory({ period, refreshKey }: { period: Period; refreshKey: number 
   if (local) {
     return (
       <>
-        <Text style={styles.note}>Como invitado, tu historial queda solo en este dispositivo.</Text>
+        <Text style={styles.note}>{r.guestNote}</Text>
         {local.list.length === 0 ? (
           <Center>
-            <Text style={styles.muted}>No tienes partidas {PERIOD_EMPTY[period]}.</Text>
+            <Text style={styles.muted}>{r.noRunsLocal(PERIOD_EMPTY[period])}</Text>
           </Center>
         ) : (
           <View style={styles.list}>
@@ -118,7 +118,7 @@ function MyHistory({ period, refreshKey }: { period: Period; refreshKey: number 
   if (!list.length)
     return (
       <Center>
-        <Text style={styles.muted}>No tienes partidas del ranking {PERIOD_EMPTY[period]}.</Text>
+        <Text style={styles.muted}>{r.noRunsRanked(PERIOD_EMPTY[period])}</Text>
       </Center>
     );
   return (
@@ -143,7 +143,7 @@ interface OutOfTop {
  * corra al cambiar de página; sin él (API vieja, reto diario), con los puestos de la lista.
  */
 const rankWidth = (entries: LeaderboardEntry[], maxRank?: number) =>
-  Math.max(30, ...[...entries.map((e) => e.rank), maxRank ?? 0].map((r) => 9 * fmtCount(r).length + 4));
+  Math.max(30, ...[...entries.map((e) => e.rank), maxRank ?? 0].map((r) => 9 * fmtInt(r).length + 4));
 
 function Board({
   entries,
@@ -167,6 +167,8 @@ function Board({
   /** Mayor puesto que puede mostrar este ranking (ancho fijo de la columna "#" entre páginas). */
   maxRank?: number;
 }) {
+  const t = useT();
+  const r = t.account.rankings;
   if (!entries.length)
     return (
       <Center>
@@ -178,9 +180,9 @@ function Board({
     <View style={[styles.list, stale && styles.stale]} onLayout={scrollMark?.onList}>
       <View style={[styles.row, styles.head]}>
         <Text style={[styles.rank, { width: rw }, styles.headT]}>#</Text>
-        <Text style={[styles.user, styles.headT, styles.flex1]}>Jugador</Text>
-        <Text style={[styles.k, styles.headT]}>Bloques</Text>
-        <Text style={[styles.m, styles.headT]}>Esc.</Text>
+        <Text style={[styles.user, styles.headT, styles.flex1]}>{r.colPlayer}</Text>
+        <Text style={[styles.k, styles.headT]}>{r.colBlocks}</Text>
+        <Text style={[styles.m, styles.headT]}>{r.colEsc}</Text>
       </View>
       {entries.map((e, i) => (
         <Fragment key={e.userId}>
@@ -190,10 +192,10 @@ function Board({
             user={e.isMe ? null : e}
             style={[styles.row, e.isMe && styles.rowMe, i === entries.length - 1 && !outOfTop && styles.rowLast]}
           >
-            <Text style={[styles.rank, { width: rw }, e.rank <= 3 && styles.gold]}>{fmtCount(e.rank)}</Text>
+            <Text style={[styles.rank, { width: rw }, e.rank <= 3 && styles.gold]}>{fmtInt(e.rank)}</Text>
             <Pressable
               accessibilityRole="link"
-              accessibilityLabel={`Ver perfil de ${e.username}`}
+              accessibilityLabel={t.account.ui.viewProfileOf(e.username)}
               onPress={() => onUser(e.username)}
               style={styles.userBtn}
               hitSlop={4}
@@ -220,10 +222,10 @@ function Board({
           <View
             style={[styles.row, styles.rowMe, styles.rowLast]}
             accessible
-            accessibilityLabel={`Tu puesto: ${outOfTop.rankText}, ${outOfTop.killed} bloques, ${outOfTop.missed} escapados`}
+            accessibilityLabel={r.outOfTopA11y(outOfTop.rankText, outOfTop.killed, outOfTop.missed)}
           >
             <Text style={[styles.user, styles.me, styles.flex1]} numberOfLines={1}>
-              {outOfTop.rankText} · Tú
+              {r.outOfTop(outOfTop.rankText)}
             </Text>
             <Text style={styles.k}>{outOfTop.killed}</Text>
             <Text style={styles.m}>{outOfTop.missed}</Text>
@@ -236,25 +238,26 @@ function Board({
 
 /** "Anterior" · "2 / 4" · "Siguiente". */
 function Pager({ state, onPage }: { state: PagerState; onPage: (p: number) => void }) {
+  const r = useT().account.rankings;
   if (!state.show) return null;
   return (
     <View style={styles.pager}>
       <SmallButton
-        title="Anterior"
+        title={r.prev}
         kind="ghost"
         disabled={!state.canPrev}
         onPress={() => onPage(state.page - 1)}
-        accessibilityLabel="Página anterior"
+        accessibilityLabel={r.prevA11y}
       />
-      <Text style={styles.pagerT} accessibilityLabel={`Página ${state.page} de ${state.pages}`}>
+      <Text style={styles.pagerT} accessibilityLabel={r.pageA11y(state.page, state.pages)}>
         {state.page} / {state.pages}
       </Text>
       <SmallButton
-        title="Siguiente"
+        title={r.next}
         kind="ghost"
         disabled={!state.canNext}
         onPress={() => onPage(state.page + 1)}
-        accessibilityLabel="Página siguiente"
+        accessibilityLabel={r.nextA11y}
       />
     </View>
   );
@@ -333,24 +336,26 @@ function MeRow({
   /** "Sin puntaje en los últimos 7 días.", "Todavía no juegas el reto de hoy." */
   noScoreText: string;
 }) {
+  const t = useT();
+  const r = t.account.rankings;
   if (!loggedIn) {
     return (
       <View style={styles.meRow}>
-        <Text style={[styles.meT, styles.flex1]}>Inicia sesión para guardar tus puntajes y aparecer en el ranking.</Text>
-        <SmallButton title="Iniciar sesión" onPress={onLogin} />
+        <Text style={[styles.meT, styles.flex1]}>{r.loginToRank}</Text>
+        <SmallButton title={r.signIn} onPress={onLogin} />
       </View>
     );
   }
   if (!data) return null;
   return (
-    <View style={styles.meRow} accessibilityLabel="Tu posición">
-      <Text style={styles.meCap}>Tu posición</Text>
+    <View style={styles.meRow} accessibilityLabel={r.myPos}>
+      <Text style={styles.meCap}>{r.myPos}</Text>
       {data.me ? (
         <>
           <Text style={styles.meRank}>{rankText(data.me.rank)}</Text>
-          <Text style={[styles.meT, styles.flex1]}>de {fmtCount(data.total)}</Text>
+          <Text style={[styles.meT, styles.flex1]}>{r.ofTotal(fmtInt(data.total))}</Text>
           <Text style={styles.k}>{data.me.killed}</Text>
-          <Text style={styles.m}>{data.me.missed} esc.</Text>
+          <Text style={styles.m}>{t.account.ui.escShort(data.me.missed)}</Text>
         </>
       ) : (
         <Text style={[styles.meT, styles.flex1]}>{noScoreText}</Text>
@@ -360,6 +365,8 @@ function MeRow({
 }
 
 export function RankingsScreen() {
+  const t = useT();
+  const r = t.account.rankings;
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabSpace = useTabBarSpace();
@@ -410,7 +417,7 @@ export function RankingsScreen() {
   const gd = !daily && general.isSuccess && !general.isPlaceholderData ? general.data : null;
   const meShown = !!gd && (gd.entries.some((e) => e.isMe) || !!pg.outOfTop);
   const scrollMark = useScrollToMe(scrollRef, gd && typeof gd.page === 'number' ? `${ctx}|${gd.page}` : null, meShown, page != null);
-  const todayInfo = useMemo(() => dailyInfo(today), [today]);
+  const todayInfo = useMemo(() => dailyInfo(today), [today, t]); // t: el título va en el idioma actual
 
   // Al volver a la pestaña se relee el historial local (los datos del servidor se invalidan al
   // terminar cada partida).
@@ -420,15 +427,15 @@ export function RankingsScreen() {
   const openUser = (u: string) => router.push({ pathname: '/u/[username]', params: { username: u } });
   const goProfile = () => router.navigate('/perfil');
 
-  const emptyText = daily ? 'Nadie ha jugado el reto de hoy en este ranking todavía.' : `Nadie tiene puntaje ${PERIOD_EMPTY[period]} en este ranking.`;
-  const noScoreText = daily ? 'Todavía no juegas el reto de hoy.' : `Sin puntaje ${PERIOD_EMPTY[period]}.`;
+  const emptyText = daily ? r.emptyDaily : r.empty(PERIOD_EMPTY[period]);
+  const noScoreText = daily ? r.noScoreDaily : r.noScore(PERIOD_EMPTY[period]);
 
   let body: ReactNode;
   if (tab === 'me' && !daily) body = <MyHistory period={period} refreshKey={focusTick} />;
   else if (needsLogin)
     body = (
       <Center>
-        <Text style={styles.muted}>Inicia sesión para ver el ranking de las personas que sigues.</Text>
+        <Text style={styles.muted}>{r.friendsLogin}</Text>
         <LoginOptions />
       </Center>
     );
@@ -436,9 +443,9 @@ export function RankingsScreen() {
     body = (
       <Center>
         <Text style={styles.muted}>
-          {viewer.loggedIn ? 'Elige tu país en tu perfil para ver este ranking.' : 'No pudimos detectar tu país.'}
+          {viewer.loggedIn ? r.pickCountry : r.noCountry}
         </Text>
-        {viewer.loggedIn ? <SmallButton title="Ir al perfil" kind="ghost" onPress={goProfile} /> : null}
+        {viewer.loggedIn ? <SmallButton title={r.goProfile} kind="ghost" onPress={goProfile} /> : null}
       </Center>
     );
   else if (lb.isPending) body = <Loading />;
@@ -447,9 +454,9 @@ export function RankingsScreen() {
     body = (
       <>
         {scope === 'friends' && lb.data.total <= 1 ? (
-          <Text style={styles.note}>Sigue a tus amigos desde tu perfil para competir con ellos.</Text>
+          <Text style={styles.note}>{r.followHint}</Text>
         ) : null}
-        {asOf ? <Text style={styles.note}>Actualizado hasta ayer</Text> : null}
+        {asOf ? <Text style={styles.note}>{r.asOf}</Text> : null}
         <Board
           entries={lb.data.entries}
           emptyText={emptyText}
@@ -470,21 +477,21 @@ export function RankingsScreen() {
     <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: tabSpace }]}>
       <View style={styles.top}>
         <Text style={styles.title} accessibilityRole="header">
-          Rankings
+          {r.title}
         </Text>
-        {showDaily ? <Segmented label="Tipo de ranking" chips options={BOARDS} value={kind} onChange={pickKind} /> : null}
-        <Segmented label="Ranking" options={daily ? DAILY_TABS : TABS} value={tab} onChange={setTab} />
+        {showDaily ? <Segmented label={r.kindLabel} chips options={boardsOf(t)} value={kind} onChange={pickKind} /> : null}
+        <Segmented label={r.scopeLabel} options={tabsOf(t, daily)} value={tab} onChange={setTab} />
         {daily ? (
           <Text style={styles.sub}>
-            Reto #{todayInfo.number} · {todayLine(todayInfo.title)}
+            {r.dailyLine(todayInfo.number, todayLine(todayInfo.title))}
           </Text>
         ) : (
-          <Segmented label="Período" chips options={PERIODS} value={period} onChange={setPeriod} />
+          <Segmented label={r.periodLabel} chips options={PERIODS} value={period} onChange={setPeriod} />
         )}
         {scope === 'country' && myCountry && (daily || tab !== 'me') ? (
           <Text style={styles.sub}>
             {flag(myCountry)} {countryName(myCountry)}
-            {viewer.loggedIn ? '' : ' · según tu navegador'}
+            {viewer.loggedIn ? '' : r.byBrowser}
           </Text>
         ) : null}
       </View>

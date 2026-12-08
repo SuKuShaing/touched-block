@@ -8,12 +8,13 @@ import { type SessionState, session } from '@/api/session';
 import type { RunResult } from '@/api/types';
 import { toast } from '@/components/Toast';
 import { features } from '@/config';
+import { tr } from '@/i18n';
 import { markDailyClaimed, recordDailyGuestResult } from '@/lib/daily';
 import { lifecycle } from '@/platform/lifecycle';
 import { type FlushOptions, type PendingRun, flushPending, nextPendingAt, shouldAutoClaim, subscribePending } from './pendingRuns';
 
 /** Aviso discreto cuando se guarda una partida reenviada en segundo plano. */
-export const DEFERRED_SAVED_TEXT = 'Se guardó una partida que había quedado pendiente';
+export const deferredSavedText = () => tr().game.deferredSaved;
 
 /** Lo mismo que invalida la pantalla final al guardar una partida. */
 const KEYS = ['lb', 'myRuns', 'me', 'profile', 'challenge', 'daily', 'dailyLb', 'missions'];
@@ -47,7 +48,7 @@ async function onDeferredSent(qc: QueryClient, rec: PendingRun, res: RunResult) 
   }
   if (final.valid && owner) applyRunStats(final.stats, owner);
   invalidate(qc);
-  if (res.valid) toast(DEFERRED_SAVED_TEXT);
+  if (res.valid) toast(deferredSavedText());
 }
 
 const sessionKey = (s: SessionState) => s.status + ':' + (s.user?.id ?? '');

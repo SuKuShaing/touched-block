@@ -6,7 +6,8 @@ import { TIERS } from '@tb/engine';
 import { AchievementIcon } from '@/components/AchievementIcon';
 import { TierBadge } from '@/components/TierBadge';
 import { SHARE_BADGE } from '@/cosmetics/medal';
-import { tierStepOf } from '@/cosmetics/tiers';
+import { tierName, tierStepOf } from '@/cosmetics/tiers';
+import { useT } from '@/i18n';
 import { finishCardJob, getCardJob, isPrizeCard, PRIZE_CARD, subscribeCardJob } from '@/lib/shareCardStore';
 import { prizeCardTexts } from '@/lib/shareText';
 import type { PrizeShareCard, ResultCard } from '@/platform/share.types';
@@ -84,13 +85,14 @@ function rect(x: number, y: number, w: number, h: number, r: number) {
 
 /** Insignia arriba a la derecha: la de `TierBadge` (el mismo SVG que el canvas de la web), con su nombre. */
 function Badge({ card, cx, cy }: { card: ResultCard; cx: number; cy: number }) {
+  useT(); // el nombre de la insignia va en el idioma actual
   const t = tierStepOf(card.tier);
   if (!t) return null;
   const B = SHARE_BADGE.box;
   return (
     <>
       <TierBadge tier={card.tier} size={px(B)} style={{ position: 'absolute', left: px(cx - B / 2), top: px(cy - B / 2) }} />
-      <Line text={t.name} y={cy + SHARE_BADGE.nameDy} size={SHARE_BADGE.nameSize} weight="700" opacity={0.9} maxW={300} cx={cx} />
+      <Line text={tierName(t)} y={cy + SHARE_BADGE.nameDy} size={SHARE_BADGE.nameSize} weight="700" opacity={0.9} maxW={300} cx={cx} />
     </>
   );
 }
@@ -99,10 +101,11 @@ function Card({ card }: { card: ResultCard }) {
   const bs = 190;
   const bx = (W - bs) / 2;
   const by = 120;
-  const who = card.username ? '@' + card.username : 'Invitado';
+  const s = useT().share.card;
+  const who = card.username ? '@' + card.username : s.guest;
   const ranks: string[] = [];
-  if (card.worldRank) ranks.push(`#${card.worldRank} en el mundo`);
-  if (card.countryRank) ranks.push(`#${card.countryRank} en ${card.countryName || 'mi país'}`);
+  if (card.worldRank) ranks.push(s.worldRank(card.worldRank));
+  if (card.countryRank) ranks.push(s.countryRank(card.countryRank, card.countryName));
 
   return (
     <View style={{ width: px(W), height: px(H), backgroundColor: '#12121a' }}>
@@ -119,7 +122,7 @@ function Card({ card }: { card: ResultCard }) {
       <Line text={who} y={480} size={42} weight="600" color="#77ccff" />
 
       <Line text={String(card.killed)} y={720} size={230} weight="800" />
-      <Line text={card.killed === 1 ? 'bloque' : 'bloques'} y={790} size={50} weight="600" opacity={0.85} />
+      <Line text={s.blocks(card.killed)} y={790} size={50} weight="600" opacity={0.85} />
 
       {/* etapa alcanzada (opcional) */}
       {card.stage ? <Line text={card.stage} y={858} size={40} weight="700" opacity={0.92} maxW={W - 220} /> : null}
@@ -144,6 +147,7 @@ function Card({ card }: { card: ResultCard }) {
 
 /** Tarjeta de un premio: la misma que `drawPrize` de `platform/share.web.ts`. */
 function PrizeImage({ card }: { card: PrizeShareCard }) {
+  useT(); // prizeCardTexts usa el idioma actual
   const texts = prizeCardTexts(card);
   const at = card.kind === 'item' ? PRIZE_CARD.textOnly : PRIZE_CARD.withArt;
   const { box, cy } = PRIZE_CARD.art;

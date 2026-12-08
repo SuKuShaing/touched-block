@@ -2,6 +2,19 @@
 
 Estado al **7 dic 2026**.
 
+## Versión en inglés (8 dic 2026)
+
+**Hecho en el código** (sin commit ni compilar): el cliente (web y app) en español e inglés (`src/i18n`; por qué en `historia-y-decisiones.md`, cómo en `arquitectura.md`, "Idiomas"); selector "Idioma" en el Perfil; `tb_lang1` en la mudanza; `app.json` en **0.5.5** (`versionCode` 12) con `expo-localization` (`supportedLocales: es, en`, `supportsRTL: false`). Probado en el navegador (Playwright 360×640, `en-US` y `es-CL`).
+
+**Falta**:
+1. Probar la 0.5.5 en el emulador y en un teléfono en inglés (Android 13+: idioma por app en Ajustes, gracias a `supportedLocales`) y compilar el APK/AAB.
+2. Las páginas legales (privacidad, términos) existen **solo en español**: en inglés los enlaces llevan a las mismas URLs en español (`lib/legal.ts`). Traducirlas en la landing si hace falta.
+3. `<title>` y etiquetas `og:`/`twitter:` de `public/index.html` siguen en español (las leen los bots sin JS; una sola versión).
+4. El botón de Google de la web recibe `hl=en`, pero en la prueba local siguió diciendo "Acceder con Google" (lo dibuja Google, quizá por la cuenta/IP); revisar en producción.
+5. Textos que arma el servidor sin código conocido (y títulos de retos o misiones nuevos que el cliente no conozca) se muestran en español.
+6. Ficha de Google Play en inglés (no se tocó `docs/play-store/`).
+7. **Investigar** (visto en la prueba de inglés, probablemente anterior al i18n): tras jugar solo el reto diario y un reto con un amigo, el Perfil dice que aún no hay partidas mientras la Colección cuenta 3.
+
 ## Google Play: versión 0.5.4 y ficha (7 dic 2026)
 
 **Hecho en el código** (compilado el 7 dic 2026: `entregas/touched-block-0.5.4.apk` y `.aab`; verificación en `despliegue.md`, sección 5): la **0.5.4** (`versionCode` 11) guarda el token de sesión en `expo-secure-store` (con vuelta a expo-sqlite si el almacenamiento seguro falla), trae reglas de respaldo de Android (`plugins/withBackupRules.js`: solo la base de expo-sqlite), bloquea `READ/WRITE_EXTERNAL_STORAGE`, `USE_BIOMETRIC` y `USE_FINGERPRINT` y no declara `NSFaceIDUsageDescription` en iOS (`faceIDPermission: false`). La política de privacidad, los términos y la landing se actualizaron (logros públicos, "últimos 7, 30 y 365 días", Cloudflare delante de la API, respaldo de Android). La ficha (`play-store/ficha.md`: textos, ícono, gráfico de funciones y 6 capturas más la 03b, el inicio alargado) y las respuestas de los formularios (`play-store/formularios.md`) están preparadas. Por qué: `historia-y-decisiones.md` (7 dic 2026); pasos: `publicar-play-store.md`.

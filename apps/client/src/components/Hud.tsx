@@ -4,6 +4,7 @@ import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withSeque
 import { fmtTime } from '@/lib/format';
 import { HEART } from '@/components/heart';
 import { APP_FONT } from '@/components/appFont';
+import { useT } from '@/i18n';
 import { C, LOW_TIME } from '@/theme';
 
 export type PopKind = 'gain' | 'hurt';
@@ -60,6 +61,7 @@ export const STREAK_SHOW = 2;
  * para no mover el diseño. Da un salto verde cuando `popKey` cambia (premio de combo).
  */
 export function Streak({ n, popKey = 0, size = 12 }: { n: number; popKey?: number; size?: number }) {
+  const t = useT();
   const pop = useSharedValue(0);
   const first = useRef(popKey);
   useEffect(() => {
@@ -78,17 +80,18 @@ export function Streak({ n, popKey = 0, size = 12 }: { n: number; popKey?: numbe
     <Animated.Text
       style={[styles.streak, { fontSize: size, lineHeight: size * 1.2 }, style]}
       selectable={false}
-      accessibilityLabel={n >= STREAK_SHOW ? `Racha de ${n}` : undefined}
+      accessibilityLabel={n >= STREAK_SHOW ? t.game.hud.streakA11y(n) : undefined}
     >
-      {n >= STREAK_SHOW ? `Racha ${n}` : ' '}
+      {n >= STREAK_SHOW ? t.game.hud.streak(n) : ' '}
     </Animated.Text>
   );
 }
 
 /** Corazones: tantos como vidas máximas (5–8), los perdidos en gris. */
 export function Hearts({ lives, max, size = 20 }: { lives: number; max: number; size?: number }) {
+  const t = useT();
   return (
-    <Text style={[styles.hearts, { fontSize: size, lineHeight: size * 1.2 }]} selectable={false} accessibilityLabel={`${lives} de ${max} vidas`}>
+    <Text style={[styles.hearts, { fontSize: size, lineHeight: size * 1.2 }]} selectable={false} accessibilityLabel={t.game.hud.livesA11y(lives, max)}>
       {Array.from({ length: max }, (_, i) => (
         <Text key={i} style={i < lives ? null : styles.off}>
           {HEART}
@@ -146,11 +149,12 @@ export function Header({
   popKey: number;
   popKind: PopKind;
 }) {
+  const t = useT();
   return (
     <View style={styles.header}>
       <View style={[styles.box, styles.dim]}>
         <Text style={styles.label} selectable={false}>
-          Destruidos
+          {t.game.hud.destroyed}
         </Text>
         <Text style={styles.value} selectable={false}>
           {killed}
@@ -159,13 +163,13 @@ export function Header({
       </View>
       <View style={[styles.box, styles.mid]}>
         <Text style={styles.label} selectable={false}>
-          Tiempo
+          {t.game.hud.time}
         </Text>
         <Clock seconds={seconds} popKey={popKey} popKind={popKind} />
       </View>
       <View style={[styles.box, styles.dim, styles.right]}>
         <Text style={styles.label} selectable={false}>
-          Vidas
+          {t.game.hud.lives}
         </Text>
         <Hearts lives={lives} max={maxLives} />
       </View>

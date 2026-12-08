@@ -1,7 +1,8 @@
 import { TIERS, type TierRef } from '@tb/engine';
 import { achievementIconSvg } from '@/cosmetics/achievementIcon';
 import { medalSvg, SHARE_BADGE } from '@/cosmetics/medal';
-import { tierStepOf } from '@/cosmetics/tiers';
+import { tierName, tierStepOf } from '@/cosmetics/tiers';
+import { getLang, tr } from '@/i18n';
 import { PRIZE_CARD } from '@/lib/shareCardStore';
 import { type PrizeCardTexts, prizeCardTexts } from '@/lib/shareText';
 import type { PrizeShareCard, ResultCard, Share, ShareOutcome } from './share.types';
@@ -46,7 +47,7 @@ function drawBadge(ctx: CanvasRenderingContext2D, ref: TierRef, medal: HTMLImage
   ctx.fillStyle = '#ffffff';
   ctx.globalAlpha = 0.9;
   ctx.font = `700 ${SHARE_BADGE.nameSize}px ${FONT}`;
-  ctx.fillText(t.name, cx, cy + SHARE_BADGE.nameDy);
+  ctx.fillText(tierName(t), cx, cy + SHARE_BADGE.nameDy);
   ctx.globalAlpha = 1;
 }
 
@@ -105,6 +106,7 @@ function blankCard() {
 
 function draw(card: ResultCard, medal: HTMLImageElement | null): HTMLCanvasElement {
   const { c, ctx } = blankCard();
+  const s = tr().share.card;
 
   // logo: bloque azul con un 3 (el mismo del favicon)
   const bs = 190;
@@ -130,7 +132,7 @@ function draw(card: ResultCard, medal: HTMLImageElement | null): HTMLCanvasEleme
   ctx.fillStyle = '#ffffff';
   ctx.fillText('Touched Block', W / 2, 410);
 
-  const who = card.username ? '@' + card.username : 'Invitado';
+  const who = card.username ? '@' + card.username : s.guest;
   ctx.fillStyle = '#77ccff';
   fitFont(ctx, who, 600, 42, W - 240);
   ctx.fillText(who, W / 2, 480);
@@ -139,8 +141,8 @@ function draw(card: ResultCard, medal: HTMLImageElement | null): HTMLCanvasEleme
   fitFont(ctx, String(card.killed), 800, 230, W - 240);
   ctx.fillText(String(card.killed), W / 2, 720);
   ctx.globalAlpha = 0.85;
-  ctx.font = `600 50px ${FONT}`;
-  ctx.fillText(card.killed === 1 ? 'bloque' : 'bloques', W / 2, 790);
+  fitFont(ctx, s.blocks(card.killed), 600, 50, W - 240);
+  ctx.fillText(s.blocks(card.killed), W / 2, 790);
   ctx.globalAlpha = 1;
 
   // etapa alcanzada (opcional): "Llegué a las multiplicaciones y divisiones"
@@ -153,8 +155,8 @@ function draw(card: ResultCard, medal: HTMLImageElement | null): HTMLCanvasEleme
   }
 
   const ranks: string[] = [];
-  if (card.worldRank) ranks.push(`#${card.worldRank} en el mundo`);
-  if (card.countryRank) ranks.push(`#${card.countryRank} en ${card.countryName || 'mi país'}`);
+  if (card.worldRank) ranks.push(s.worldRank(card.worldRank));
+  if (card.countryRank) ranks.push(s.countryRank(card.countryRank, card.countryName));
   if (ranks.length) {
     const line = ranks.join(' · ');
     ctx.fillStyle = '#ffd166';
@@ -242,14 +244,14 @@ async function render(paint: (image: HTMLImageElement | null) => HTMLCanvasEleme
 }
 
 /**
- * Recuerda el último archivo según sus datos. El resultado y los premios usan cajas separadas:
+ * Recuerda el último archivo según sus datos (y el idioma: los textos de la tarjeta cambian con él). El resultado y los premios usan cajas separadas:
  * una celebración no obliga a redibujar la tarjeta del resultado (se perdería el gesto al
  * compartirla).
  */
 function lastFile<T>(make: (card: T) => Promise<File | null>) {
   let cache: { key: string; file: Promise<File | null> } | null = null;
   return (card: T): Promise<File | null> => {
-    const key = JSON.stringify(card);
+    const key = getLang() + JSON.stringify(card);
     if (cache?.key === key) return cache.file;
     const file = make(card);
     cache = { key, file };
@@ -258,7 +260,8 @@ function lastFile<T>(make: (card: T) => Promise<File | null>) {
 }
 
 const cardFile = lastFile(async (card: ResultCard) => {
-  const texts = `${card.username ?? ''} ${card.stage ?? ''} ${card.countryName ?? ''}`;
+  const s = tr().share.card;
+  const texts = `${card.username ?? ''} ${card.stage ?? ''} ${card.countryName ?? ''} ${s.guest} ${s.blocks(card.killed)}`;
   const [, medal] = await Promise.all([fontsReady(texts), loadMedal(card.tier)]);
   return render((image) => draw(card, image), medal);
 });

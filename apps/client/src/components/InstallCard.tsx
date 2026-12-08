@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
+import { tr, useT } from '@/i18n';
 import { registerVisit, visitCount } from '@/lib/onboarding';
 import { updateSettings, useSettings } from '@/lib/settings';
 import { install } from '@/platform/install';
@@ -16,11 +17,9 @@ export function useInstall(): InstallState {
   return useSyncExternalStore(install.subscribe, install.get, install.get);
 }
 
-const IOS_STEPS = 'En Safari, toca Compartir y después «Agregar a inicio».';
-
 async function doPrompt() {
   const r = await install.prompt();
-  if (r === 'accepted') toast('¡Listo! Touched Block quedó en tu pantalla de inicio');
+  if (r === 'accepted') toast(tr().game.install.done);
 }
 
 /**
@@ -43,25 +42,26 @@ export function useInstallOffer(): boolean {
  * siempre; no aparece si ya está instalada o si el navegador no permite instalarla.
  */
 export function InstallCard() {
+  const t = useT().game.install;
   const st = useInstall();
   const offer = useInstallOffer();
   if (!offer) return null;
   const dismiss = () => updateSettings({ installDismissed: true });
 
   return (
-    <View style={styles.card} accessibilityLabel="Instalar Touched Block">
-      <Text style={styles.title}>Instala Touched Block</Text>
+    <View style={styles.card} accessibilityLabel={t.cardA11y}>
+      <Text style={styles.title}>{t.title}</Text>
       <Text style={styles.body}>
-        {st.kind === 'ios' ? `Juega a pantalla completa desde tu pantalla de inicio. ${IOS_STEPS}` : 'Juega a pantalla completa desde tu pantalla de inicio.'}
+        {st.kind === 'ios' ? `${t.body} ${t.iosSteps}` : t.body}
       </Text>
       <View style={styles.actions}>
         {st.kind === 'prompt' ? (
           <>
-            <SmallButton title="Instalar" onPress={() => void doPrompt()} />
-            <SmallButton title="No, gracias" kind="ghost" onPress={dismiss} />
+            <SmallButton title={t.install} onPress={() => void doPrompt()} />
+            <SmallButton title={t.noThanks} kind="ghost" onPress={dismiss} />
           </>
         ) : (
-          <SmallButton title="Entendido" kind="ghost" onPress={dismiss} />
+          <SmallButton title={t.ok} kind="ghost" onPress={dismiss} />
         )}
       </View>
     </View>
@@ -70,20 +70,21 @@ export function InstallCard() {
 
 /** Fila fija del Perfil para instalar la web (o saber que ya está instalada). Nada en la app nativa. */
 export function InstallRow() {
+  const t = useT().game.install;
   const st = useInstall();
   // en la app nativa ya está "instalada": no se dice nada
   if (Platform.OS !== 'web') return null;
-  if (st.installed) return <Hint>Touched Block está instalada en este dispositivo.</Hint>;
+  if (st.installed) return <Hint>{t.installed}</Hint>;
   if (st.kind === 'prompt') {
     return (
       <View style={styles.row}>
-        <Text style={[styles.body, styles.flex1]}>Instálala para jugar a pantalla completa.</Text>
-        <SmallButton title="Instalar" onPress={() => void doPrompt()} />
+        <Text style={[styles.body, styles.flex1]}>{t.prompt}</Text>
+        <SmallButton title={t.install} onPress={() => void doPrompt()} />
       </View>
     );
   }
-  if (st.kind === 'ios') return <Hint>Para instalarla: {IOS_STEPS}</Hint>;
-  return <Hint>Para instalarla en tu celular: en Chrome, menú ⋮ y «Instalar app»; en iPhone, en Safari, Compartir y «Agregar a inicio».</Hint>;
+  if (st.kind === 'ios') return <Hint>{t.ios(t.iosSteps)}</Hint>;
+  return <Hint>{t.other}</Hint>;
 }
 
 const styles = StyleSheet.create({

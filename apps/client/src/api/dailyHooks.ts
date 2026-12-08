@@ -4,6 +4,7 @@ import { type DateKey, isDateKey } from '@tb/engine';
 import { toast } from '@/components/Toast';
 import { features } from '@/config';
 import { isPendingRun } from '@/game/pendingRuns';
+import { tr, useLang } from '@/i18n';
 import { type DailyStatus, dailyStatus, loadDailyLocal, markDailyClaimed, pendingDailyClaims, tzOffsetMinutes, useDailyLocal } from '@/lib/daily';
 import { loadHist } from '@/lib/history';
 import { guestMissions, rewardMissions } from '@/lib/missions';
@@ -50,7 +51,13 @@ export function useDailyStatus(date: DateKey, enabled = true): { status: DailySt
   const v = useViewer();
   const local = useDailyLocal();
   const q = useDaily(date, enabled);
-  const status = useMemo(() => dailyStatus({ date, loggedIn: v.loggedIn, server: q.data ?? null, local }), [date, v.loggedIn, q.data, local]);
+  // el título del modificador sale en el idioma actual: se recalcula al cambiarlo
+  const lang = useLang();
+  const status = useMemo(
+    () => dailyStatus({ date, loggedIn: v.loggedIn, server: q.data ?? null, local }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [date, v.loggedIn, q.data, local, lang],
+  );
   return { status, overview: q.data, loading: q.isPending && q.fetchStatus !== 'idle' };
 }
 
@@ -145,7 +152,7 @@ export function useClaimPendingDaily(exclude?: string | null) {
       }
       busy.current = false;
       if (claimed) {
-        toast('Tu partida del reto diario quedó guardada en tu cuenta');
+        toast(tr().daily.claimedToast);
         for (const k of ['daily', 'dailyLb', 'missions', 'me']) void qc.invalidateQueries({ queryKey: [k] });
       }
     })();

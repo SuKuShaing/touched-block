@@ -9,8 +9,8 @@ import { session } from '@/api/session';
 import type { RunResult } from '@/api/types';
 import { type RunMode, type RunOptions, submitRun } from '@/game/rankedRun';
 import type { GameResult } from '@/game/types';
+import { tr, useLang, useT } from '@/i18n';
 import { outdatedText } from '@/lib/challenge';
-import { PERIOD_EMPTY } from '@/lib/periods';
 import { countryName, flag } from '@/lib/countries';
 import { markDailyClaimed } from '@/lib/daily';
 import { SITE_URL, inviteText, resultText, stageText } from '@/lib/shareText';
@@ -38,13 +38,13 @@ export interface EndRun {
 type Phase =
   | { k: 'local'; reason: 'off' | 'offline' | 'outdated' }
   | { k: 'sending' }
-  | { k: 'error'; msg: string }
+  | { k: 'error'; err: unknown }
   | { k: 'rejected' }
   | { k: 'ranked'; res: RunResult; owner: string | null }
   | { k: 'guest'; res: RunResult }
   | { k: 'guestDeclined'; res: RunResult }
   | { k: 'claiming'; res: RunResult }
-  | { k: 'claimError'; msg: string; res: RunResult };
+  | { k: 'claimError'; err: unknown; daily: boolean; res: RunResult };
 
 /** Errores al reclamar con los que la partida de invitado ya no se puede reclamar. */
 const FINAL_CLAIM_ERRORS = new Set([
@@ -60,14 +60,14 @@ const FINAL_CLAIM_ERRORS = new Set([
 /** Mensaje al no poder reclamar: en el reto diario, que la cuenta ya lo jugó no es un error grave. */
 function claimErrorText(e: unknown, daily: boolean): string {
   if (daily && isApiError(e) && e.code === 'daily_attempts_exhausted') {
-    return 'Tu cuenta ya había jugado el reto de hoy, así que esta partida de invitado no se suma a ella.';
+    return tr().game.panel.claimDailyUsed;
   }
   return errorMessage(e);
 }
 
 export function notifyShare(r: ShareOutcome) {
-  if (r === 'copied') toast('Copiado al portapapeles');
-  else if (r === 'failed') toast('No se pudo compartir');
+  if (r === 'copied') toast(tr().game.panel.copied);
+  else if (r === 'failed') toast(tr().game.panel.shareFailed);
 }
 
 /** Respuesta válida que se tiene en esta fase (para el reto: su resultado y los demás). */
@@ -92,6 +92,8 @@ export function EndPanel({
   /** Mostrar "Retar a un amigo" (desde la 2.ª visita o si llegó por un enlace de reto). */
   challengeOffer?: boolean;
 }) {
+  const t = useT().game.panel;
+  const lang = useLang(); // el nombre del país de la tarjeta sigue al idioma
   const viewer = useViewer();
   const invalidate = useInvalidate();
   const local = useLocalStats();
@@ -121,7 +123,7 @@ export function EndPanel({
         else if (res.claimable) setPhase({ k: 'guest', res });
         else ranked(res);
       },
-      (e: unknown) => alive && setPhase({ k: 'error', msg: errorMessage(e) }),
+      (e: unknown) => alive && setPhase({ k: 'error', err: e }),
     );
     return () => {
       alive = false;
@@ -147,7 +149,7 @@ export function EndPanel({
     } catch (e) {
       // ya no se puede reclamar: se olvida (si no, se volvería a intentar al iniciar sesión)
       if (dailyDate && isApiError(e) && FINAL_CLAIM_ERRORS.has(e.code)) markDailyClaimed(dailyDate);
-      setPhase({ k: 'claimError', msg: claimErrorText(e, !!dailyDate), res: prev });
+      setPhase({ k: 'claimError', err: e, daily: !!dailyDate, res: prev });
     }
   };
 
@@ -176,7 +178,8 @@ export function EndPanel({
       tier,
       stage,
     }),
-    [viewer.user?.username, run.result.killed, ranks?.world, ranks?.country, country, tier, stage],
+    // lang: countryName() depende del idioma actual
+    [viewer.user?.username, run.result.killed, ranks?.world, ranks?.country, country, tier, stage, lang],
   );
   useEffect(() => share.prepareCard(card), [card]);
 
@@ -196,8 +199,8 @@ export function EndPanel({
       {phase.k === 'local' && phase.reason !== 'off' ? (
         <Text style={styles.note}>
           {phase.reason === 'outdated'
-            ? outdatedText('volver al ranking')
-            : 'Sin conexión con el servidor: esta partida no entra al ranking.'}
+            ? outdatedText('ranking')
+            : t.offline}
         </Text>
       ) : null}
 
@@ -205,19 +208,19 @@ export function EndPanel({
         <View style={styles.row}>
           <ActivityIndicator color={C.text} size="small" />
           <Text style={styles.note}>
-            {phase.k === 'sending' ? 'Guardando tu partida…' : mode === 'normal' ? 'Guardando en el ranking…' : 'Guardando en tu cuenta…'}
+            {phase.k === 'sending' ? t.saving : mode === 'normal' ? t.savingRanking : t.savingAccount}
           </Text>
         </View>
       ) : null}
 
       {phase.k === 'error' && !daily ? (
         <View style={styles.box}>
-          <Text style={styles.note}>{phase.msg}</Text>
-          <SmallButton title="Reintentar" kind="ghost" onPress={retry} />
+          <Text style={styles.note}>{errorMessage(phase.err)}</Text>
+          <SmallButton title={t.retry} kind="ghost" onPress={retry} />
         </View>
       ) : null}
 
-      {phase.k === 'claimError' ? <Text style={styles.note}>{phase.msg}</Text> : null}
+      {phase.k === 'claimError' ? <Text style={styles.note}>{claimErrorText(phase.err, phase.daily)}</Text> : null}
 
       {dailyDate ? (
         <DailyResult
@@ -228,9 +231,9 @@ export function EndPanel({
           pending={phase.k === 'sending'}
           error={
             phase.k === 'error'
-              ? phase.msg
+              ? errorMessage(phase.err)
               : phase.k === 'rejected'
-                ? 'No pudimos validar esta partida, así que no quedó en el reto del día. El intento igual se gastó.'
+                ? t.rejectedDaily
                 : null
           }
           onRetry={phase.k === 'error' ? retry : undefined}
@@ -243,8 +246,8 @@ export function EndPanel({
       {phase.k === 'rejected' && !daily ? (
         <Text style={styles.note}>
           {mode === 'normal'
-            ? 'No pudimos validar esta partida para el ranking. Igual quedó en tu historial.'
-            : 'No pudimos validar esta partida, así que no quedó en el reto.'}
+            ? t.rejectedNormal
+            : t.rejectedDuel}
         </Text>
       ) : null}
 
@@ -262,32 +265,30 @@ export function EndPanel({
       ) : null}
 
       {phase.k === 'ranked' && mine && mode === 'normal' ? (
-        <View style={styles.box} accessibilityLabel="Tu posición en el ranking">
+        <View style={styles.box} accessibilityLabel={t.rankA11y}>
           {phase.res.isNewBest ? (
-            <Text style={styles.best}>★ ¡Nuevo récord personal en el ranking!</Text>
+            <Text style={styles.best}>{t.newBest}</Text>
           ) : phase.res.newBestPeriods?.includes('week') ? (
-            <Text style={styles.best}>★ ¡Tu mejor puntaje {PERIOD_EMPTY.week}!</Text>
+            <Text style={styles.best}>{t.weekBest}</Text>
           ) : null}
           {phase.res.ranks ? (
             <>
-              <Text style={styles.cap}>Tu mejor puntaje</Text>
+              <Text style={styles.cap}>{t.bestScore}</Text>
               <View style={styles.ranks}>
                 <View style={styles.rank}>
                   <Text style={styles.rankN}>#{phase.res.ranks.world}</Text>
-                  <Text style={styles.rankL}>en el mundo</Text>
+                  <Text style={styles.rankL}>{t.world}</Text>
                 </View>
                 {phase.res.ranks.country && country ? (
                   <View style={styles.rank}>
                     <Text style={styles.rankN}>#{phase.res.ranks.country}</Text>
-                    <Text style={styles.rankL}>
-                      en {flag(country)} {countryName(country)}
-                    </Text>
+                    <Text style={styles.rankL}>{t.inCountry(flag(country), countryName(country))}</Text>
                   </View>
                 ) : null}
               </View>
             </>
           ) : (
-            <Text style={styles.note}>Partida guardada en el ranking.</Text>
+            <Text style={styles.note}>{t.savedRanking}</Text>
           )}
         </View>
       ) : null}
@@ -297,16 +298,16 @@ export function EndPanel({
       {phase.k === 'guestDeclined' && !daily ? (
         <Text style={styles.note}>
           {mode === 'normal'
-            ? 'Jugaste como invitado: esta partida no queda en el ranking.'
-            : 'Jugaste como invitado: tu resultado queda en el reto sin tu nombre.'}
+            ? t.guestNormal
+            : t.guestDuel}
         </Text>
       ) : null}
 
       {mode === 'normal' ? (
         <View style={styles.actions}>
-          <SmallButton title="Compartir" kind="ghost" onPress={onShare} />
-          {challengeOffer ? <SmallButton title="Retar a un amigo" kind="ghost" onPress={() => onStart({ mode: 'duel' })} /> : null}
-          {viewer.user ? <SmallButton title="Invitar amigos" kind="ghost" onPress={onInvite} /> : null}
+          <SmallButton title={t.share} kind="ghost" onPress={onShare} />
+          {challengeOffer ? <SmallButton title={t.challengeFriend} kind="ghost" onPress={() => onStart({ mode: 'duel' })} /> : null}
+          {viewer.user ? <SmallButton title={t.invite} kind="ghost" onPress={onInvite} /> : null}
         </View>
       ) : null}
     </View>

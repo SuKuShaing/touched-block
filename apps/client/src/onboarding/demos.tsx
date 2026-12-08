@@ -22,6 +22,7 @@ import { Flash, FxLayer, useFxList, useHurtFx } from '@/components/Fx';
 import { Clock, Hearts, Streak } from '@/components/Hud';
 import { HEART } from '@/components/heart';
 import { sounds } from '@/game/sounds';
+import { tr, useT } from '@/i18n';
 import { HEART_COLOR, type Piece, type Rect, escapePenaltyFor, gainFor, trapPenaltyFor } from '@/lib/tutorialSandbox';
 import { C } from '@/theme';
 import {
@@ -171,7 +172,7 @@ function playLive(ev: GameEvent, s: GameState, o: LiveFx) {
       o.fxl.add({ kind: 'burst', x: c.x, y: c.y, color: ev.block.color });
       if (o.big) o.big.add({ x: c.x, y: c.y, text: `+${ev.gain} s`, maxW: o.w });
       else o.fxl.add({ kind: 'float', x: c.x, y: c.y, text: `+${ev.gain}s` });
-      if (o.cheer) o.fxl.add({ kind: 'banner', x: o.w / 2, y: Math.max(0, ev.block.y - 30), text: '¡Así!', maxW: o.w });
+      if (o.cheer) o.fxl.add({ kind: 'banner', x: o.w / 2, y: Math.max(0, ev.block.y - 30), text: tr().onboarding.demo.cheer, maxW: o.w });
       o.pop?.fire('gain');
       o.gauge?.(s.timeLeft - ev.gain, s.timeLeft);
       break;
@@ -213,7 +214,7 @@ function playLive(ev: GameEvent, s: GameState, o: LiveFx) {
       const b = ev.block;
       o.fxl.add({ kind: 'ghost', block: { x: b.x, y: b.y, w: b.w, h: b.h, label: '', color: b.color } });
       if (ev.type === 'trapGone' && o.trapGoneNote) {
-        o.fxl.add({ kind: 'banner', x: b.x + b.w / 2, y: b.y + b.h / 2 - 12, text: 'Sin castigo', color: C.text, maxW: o.w, small: true });
+        o.fxl.add({ kind: 'banner', x: b.x + b.w / 2, y: b.y + b.h / 2 - 12, text: tr().onboarding.demo.noPenalty, color: C.text, maxW: o.w, small: true });
       }
       break;
     }
@@ -223,7 +224,7 @@ function playLive(ev: GameEvent, s: GameState, o: LiveFx) {
       sounds.play('miss');
       break;
     case 'combo':
-      o.fxl.add({ kind: 'banner', x: o.w / 2, y: o.comboY ?? 4, text: `+${ev.bonus}s · ¡Combo ×${ev.streak}!`, maxW: o.w });
+      o.fxl.add({ kind: 'banner', x: o.w / 2, y: o.comboY ?? 4, text: tr().onboarding.demo.combo(ev.bonus, ev.streak), maxW: o.w });
       sounds.play('combo', ev.bonus);
       break;
     case 'end':
@@ -231,7 +232,7 @@ function playLive(ev: GameEvent, s: GameState, o: LiveFx) {
         kind: 'banner',
         x: o.w / 2,
         y: 4,
-        text: ev.reason === 'vidas' ? 'Sin vidas: se acabó. ¡Otra vez!' : 'Sin tiempo: se acabó. ¡Otra vez!',
+        text: ev.reason === 'vidas' ? tr().onboarding.demo.endLives : tr().onboarding.demo.endTime,
         color: C.gold,
         maxW: o.w,
         small: true,
@@ -265,6 +266,7 @@ const CUES1 = { kill: 1600 };
 const TAP_PIECES: readonly Piece[] = [{ value: 3 }, { value: 2 }, { value: 3 }, { value: 1 }];
 
 export function DemoTap({ w, h, active, reduced }: DemoProps) {
+  const ui = useT().onboarding.demo;
   const fxl = useFxList();
   const bx = w / 2 - BS / 2;
   const by = (h - 20) / 2 - BS / 2;
@@ -292,7 +294,7 @@ export function DemoTap({ w, h, active, reduced }: DemoProps) {
     sb.touch(x, y, [alive ? 3 - n : undefined]);
   };
   return (
-    <Stage w={w} h={h} onTouch={onTouch} hint={s ? null : 'Pruébalo: toca el bloque'} reduced={reduced}>
+    <Stage w={w} h={h} onTouch={onTouch} hint={s ? null : ui.hint.tap} reduced={reduced}>
       {s ? (
         <LiveBlocks s={s} />
       ) : alive ? (
@@ -313,6 +315,7 @@ const GAIN_SCALE = START_TIME * 2;
 const GAIN_PIECES: readonly Piece[] = [{ value: GAIN_N }, { value: 3 }, { value: 2 }];
 
 export function DemoGain({ w, h, active, reduced }: DemoProps) {
+  const ui = useT().onboarding.demo;
   const fxl = useFxList();
   const big = useBigDeltas();
   const pop = usePop();
@@ -360,7 +363,7 @@ export function DemoGain({ w, h, active, reduced }: DemoProps) {
         if (!s) prepareSounds();
         sb.touch(x, y, [t >= T2.spawn && !killed ? GAIN_N - n : undefined]);
       }}
-      hint={s ? null : 'Pruébalo: complétalo y mira el reloj'}
+      hint={s ? null : ui.hint.gain}
       reduced={reduced}
       top={
         <View style={styles.center}>
@@ -391,6 +394,7 @@ const ESC_START = ESC_PENALTY * 2;
 const ESC_PIECES: readonly Piece[] = [{ value: ESC_N }, { value: 2 }, { value: ESC_N }];
 
 export function DemoEscape({ w, h, active, reduced }: DemoProps) {
+  const ui = useT().onboarding.demo;
   const fxl = useFxList();
   const big = useBigDeltas();
   const esc = useEscapes();
@@ -438,7 +442,7 @@ export function DemoEscape({ w, h, active, reduced }: DemoProps) {
         if (!s) prepareSounds();
         sb.touch(x, y);
       }}
-      hint={s ? null : 'Pruébalo: tócalo o déjalo escapar'}
+      hint={s ? null : ui.hint.escape}
       reduced={reduced}
       top={
         <View style={styles.center}>
@@ -471,6 +475,7 @@ const T4 = { period: 3200, tap: 1300 };
 const CUES4 = { miss: 1300 };
 
 export function DemoMiss({ w, h, active, reduced }: DemoProps) {
+  const ui = useT().onboarding.demo;
   const fxl = useFxList();
   const hurt = useHurtFx();
   const fh = h - FIELD_TOP;
@@ -512,7 +517,7 @@ export function DemoMiss({ w, h, active, reduced }: DemoProps) {
         if (!s) prepareSounds();
         sb.touch(x, y);
       }}
-      hint={s ? null : 'Pruébalo: toca fuera del bloque'}
+      hint={s ? null : ui.hint.miss}
       reduced={reduced}
       top={
         <View style={styles.center}>
@@ -550,6 +555,7 @@ function Highlight({ x, y, size, on }: { x: number; y: number; size: number; on:
 }
 
 export function DemoTrap({ w, h, active, reduced }: DemoProps) {
+  const ui = useT().onboarding.demo;
   const fxl = useFxList();
   const big = useBigDeltas();
   const hurt = useHurtFx();
@@ -598,7 +604,7 @@ export function DemoTrap({ w, h, active, reduced }: DemoProps) {
         if (!s) prepareSounds();
         sb.touch(x, y);
       }}
-      hint={s ? null : 'Pruébalo: toca uno de los dos'}
+      hint={s ? null : ui.hint.trap}
       reduced={reduced}
       top={
         <View style={styles.center}>
@@ -655,6 +661,7 @@ const P_DIV = op('div', 8, 2, COLORS[7]);
 const OPS_PIECES: readonly Piece[] = [P_ADD, op('add', 4, 2, COLORS[2]), op('div', 6, 2, COLORS[6])];
 
 export function DemoOps({ w, h, active, reduced }: DemoProps) {
+  const ui = useT().onboarding.demo;
   const fxl = useFxList();
   const big = useBigDeltas();
   const pop = usePop();
@@ -706,7 +713,7 @@ export function DemoOps({ w, h, active, reduced }: DemoProps) {
         if (!s) prepareSounds();
         sb.touch(x, y, [t >= TOPS.spawn && !killed ? P_ADD.value - n : undefined]);
       }}
-      hint={s ? null : 'Pruébalo: resuélvelo tocando'}
+      hint={s ? null : ui.hint.ops}
       reduced={reduced}
       top={
         <View style={styles.center}>
@@ -729,8 +736,8 @@ export function DemoOps({ w, h, active, reduced }: DemoProps) {
       ) : null}
       <Block x={s1} y={sy} w={sw} h={sh} label={P_MUL.label ?? ''} color={P_MUL.color ?? COLORS[5]} spawn={false} />
       <Block x={s2} y={sy} w={sw} h={sh} label={P_DIV.label ?? ''} color={P_DIV.color ?? COLORS[7]} spawn={false} />
-      <Text style={[styles.opCap, { left: s1, top: sy + sh + 6, width: sw }]}>{P_MUL.value} toques</Text>
-      <Text style={[styles.opCap, { left: s2, top: sy + sh + 6, width: sw }]}>{P_DIV.value} toques</Text>
+      <Text style={[styles.opCap, { left: s1, top: sy + sh + 6, width: sw }]}>{ui.taps(P_MUL.value)}</Text>
+      <Text style={[styles.opCap, { left: s2, top: sy + sh + 6, width: sw }]}>{ui.taps(P_DIV.value)}</Text>
       <FxLayer items={fxl.items} />
       <BigLayer items={big.items} />
       {!s ? <TapFinger x={mx + mw - 16} y={my + mh - 4} tapKey={n} visible={t >= 450 && t < 2200} /> : null}
@@ -747,6 +754,7 @@ const P_ZERO3 = op('sub', 3, 3, COLORS[6]);
 const P_RED_ADD = { ...op('add', 2, 3, COLORS[4]), red: true };
 
 export function DemoPositive({ w, h, active, reduced }: DemoProps) {
+  const ui = useT().onboarding.demo;
   const fxl = useFxList();
   const big = useBigDeltas();
   const hurt = useHurtFx();
@@ -789,7 +797,7 @@ export function DemoPositive({ w, h, active, reduced }: DemoProps) {
         // las trampas que se van solas no castigan
         fxl.add({ kind: 'ghost', block: { x: ax, y: ty, w: bw, h: bh, label: '', color: P_NEG.color ?? COLORS[1] } });
         fxl.add({ kind: 'ghost', block: { x: bx, y: ty, w: bw, h: bh, label: '', color: P_ZERO3.color ?? COLORS[6] } });
-        fxl.add({ kind: 'banner', x: w / 2, y: ty + bh + 6, text: 'Sin castigo', color: C.text, maxW: w, small: true });
+        fxl.add({ kind: 'banner', x: w / 2, y: ty + bh + 6, text: ui.noPenalty, color: C.text, maxW: w, small: true });
       } else {
         fxl.add({ kind: 'burst', x: rx + bw / 2, y: ry + bh / 2, color: C.bad, count: 24 });
         big.add({ x: rx + bw / 2, y: ry + bh / 2, text: `−${TRAP_PENALTY} s`, neg: true, maxW: w });
@@ -815,7 +823,7 @@ export function DemoPositive({ w, h, active, reduced }: DemoProps) {
         if (!s) prepareSounds();
         sb.touch(x, y);
       }}
-      hint={s ? null : 'Pruébalo: toca solo los positivos'}
+      hint={s ? null : ui.hint.positive}
       reduced={reduced}
       top={
         <View style={styles.center}>
@@ -853,6 +861,7 @@ const resultText = (v: number) => `= ${v < 0 ? `−${-v}` : v}`;
 
 /** Una resta que da −1 y otra que da 0: habría que tocarlas −1 y 0 veces, o sea, dejarlas pasar. */
 export function DemoZero({ w, h, active, reduced }: DemoProps) {
+  const ui = useT().onboarding.demo;
   const fxl = useFxList();
   const big = useBigDeltas();
   const hurt = useHurtFx();
@@ -885,7 +894,7 @@ export function DemoZero({ w, h, active, reduced }: DemoProps) {
     () => {
       fxl.add({ kind: 'ghost', block: { x: ax, y: ty, w: bw, h: bh, label: '', color: Z_NEG.color ?? COLORS[1] } });
       fxl.add({ kind: 'ghost', block: { x: bx, y: ty, w: bw, h: bh, label: '', color: Z_ZERO.color ?? COLORS[6] } });
-      fxl.add({ kind: 'banner', x: w / 2, y: ty + bh + 6, text: 'Sin castigo', color: C.text, maxW: w, small: true });
+      fxl.add({ kind: 'banner', x: w / 2, y: ty + bh + 6, text: ui.noPenalty, color: C.text, maxW: w, small: true });
     },
     active && !reduced && !s,
   );
@@ -901,7 +910,7 @@ export function DemoZero({ w, h, active, reduced }: DemoProps) {
         if (!s) prepareSounds();
         sb.touch(x, y);
       }}
-      hint={s ? null : 'Pruébalo: ¿las tocas o las dejas pasar?'}
+      hint={s ? null : ui.hint.zero}
       reduced={reduced}
       top={
         <View style={styles.center}>
@@ -926,7 +935,7 @@ export function DemoZero({ w, h, active, reduced }: DemoProps) {
           {t >= TZ.resB ? <Text style={[styles.zeroRes, { left: bx, width: bw, top: resY }]}>{resultText(Z_ZERO.value)}</Text> : null}
           {t >= TZ.ask ? (
             <Text style={[styles.zeroCap, { top: resY + 40 }]}>
-              {t >= TZ.answer ? 'No se tocan: déjalas pasar' : `¿Tocar ${Z_NEG.value < 0 ? `−${-Z_NEG.value}` : Z_NEG.value} veces? ¿${Z_ZERO.value} veces?`}
+              {t >= TZ.answer ? ui.zeroAnswer : ui.zeroAsk(Z_NEG.value < 0 ? `−${-Z_NEG.value}` : String(Z_NEG.value), Z_ZERO.value)}
             </Text>
           ) : null}
         </>
@@ -947,6 +956,7 @@ const COMBO_PIECES: readonly Piece[] = COMBO_COLORS.map((color) => ({ value: 1, 
 const ONE_GAIN = gainFor(1);
 
 export function DemoCombo({ w, h, active, reduced }: DemoProps) {
+  const ui = useT().onboarding.demo;
   const fxl = useFxList();
   const hurt = useHurtFx();
   const fh = h - FIELD_TOP;
@@ -984,7 +994,7 @@ export function DemoCombo({ w, h, active, reduced }: DemoProps) {
       fxl.add({ kind: 'burst', x: cx, y: cy, color: COMBO_COLORS[i], count: 10 });
       fxl.add({ kind: 'float', x: cx, y: cy, text: `+${ONE_GAIN}s` });
       const reward = COMBO_REWARDS.find(([at]) => at === i + 1);
-      if (reward) fxl.add({ kind: 'banner', x: w / 2, y: Math.max(0, area * 0.5 - 4), text: `+${reward[1]}s · ¡Combo ×${reward[0]}!`, maxW: w });
+      if (reward) fxl.add({ kind: 'banner', x: w / 2, y: Math.max(0, area * 0.5 - 4), text: ui.combo(reward[1], reward[0]), maxW: w });
     },
     active && !reduced && !s,
   );
@@ -1005,7 +1015,7 @@ export function DemoCombo({ w, h, active, reduced }: DemoProps) {
         if (!s) prepareSounds();
         sb.touch(x, y);
       }}
-      hint={s ? null : 'Pruébalo: tócalos seguidos'}
+      hint={s ? null : ui.hint.combo}
       reduced={reduced}
       top={
         <View style={styles.center}>
@@ -1045,6 +1055,7 @@ const T6 = { period: 3800, friend: 900, plus: 1500 };
 const CUES6 = { plus: 1500 };
 
 export function DemoInvite({ w, h, active, reduced }: DemoProps) {
+  const ui = useT().onboarding.demo;
   const t = useLoopTime(T6.period, active, reduced ? 2200 : null);
   const fxl = useFxList();
   const max = t >= T6.plus ? BASE_LIVES + 1 : BASE_LIVES;
@@ -1067,11 +1078,11 @@ export function DemoInvite({ w, h, active, reduced }: DemoProps) {
       }
     >
       <Animated.View style={[styles.chip, chip]}>
-        <Text style={styles.chipT}>@amiga se unió con tu invitación</Text>
+        <Text style={styles.chipT}>{ui.inviteChip}</Text>
       </Animated.View>
       {reduced ? <StaticFloat x={cx + 10} y={cy + 30} text={`+1 ${HEART}`} /> : null}
       <FxLayer items={fxl.items} />
-      <Text style={styles.capNote}>Máximo {MAX_LIVES_CAP} corazones</Text>
+      <Text style={styles.capNote}>{ui.maxHearts(MAX_LIVES_CAP)}</Text>
     </Stage>
   );
 }
@@ -1082,6 +1093,7 @@ const T8 = { period: 3800, spawn: 500, tap: 1100 };
 const CUES8 = { heal: 1100 };
 
 export function DemoHeart({ w, h, active, reduced }: DemoProps) {
+  const ui = useT().onboarding.demo;
   const fxl = useFxList();
   const fh = h - FIELD_TOP;
   const bx = w / 2 - BS / 2;
@@ -1122,7 +1134,7 @@ export function DemoHeart({ w, h, active, reduced }: DemoProps) {
         if (!s) prepareSounds();
         sb.touch(x, y);
       }}
-      hint={s ? null : 'Pruébalo: tócalo antes de que se vaya'}
+      hint={s ? null : ui.hint.heart}
       reduced={reduced}
       top={
         <View style={styles.center}>
@@ -1163,6 +1175,7 @@ function RankRow({ pos, name, score, me, w }: { pos: number; name: string; score
 }
 
 export function DemoRanking({ w, h, active, reduced }: DemoProps) {
+  const ui = useT().onboarding.demo;
   const t = useLoopTime(T7.period, active, reduced ? 2500 : null);
   const up = t >= T7.up;
   const rw = Math.min(w - 32, 260);
@@ -1172,8 +1185,8 @@ export function DemoRanking({ w, h, active, reduced }: DemoProps) {
       h={h}
       top={
         <View style={[styles.center, styles.tabs]}>
-          <Text style={[styles.tab, styles.tabOn]}>Tu país</Text>
-          <Text style={styles.tab}>Mundo</Text>
+          <Text style={[styles.tab, styles.tabOn]}>{ui.tabCountry}</Text>
+          <Text style={styles.tab}>{ui.tabWorld}</Text>
         </View>
       }
     >
@@ -1181,7 +1194,7 @@ export function DemoRanking({ w, h, active, reduced }: DemoProps) {
         <RankRow w={rw} pos={0} name="camila" score={58} />
         <RankRow w={rw} pos={up ? 2 : 1} name="tomás" score={47} />
         <RankRow w={rw} pos={up ? 3 : 2} name="ana" score={39} />
-        <RankRow w={rw} pos={up ? 1 : 3} name="Tú" score={up ? 52 : 31} me />
+        <RankRow w={rw} pos={up ? 1 : 3} name={ui.you} score={up ? 52 : 31} me />
       </View>
     </Stage>
   );

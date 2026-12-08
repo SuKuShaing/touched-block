@@ -1,3 +1,4 @@
+import { getLang } from '@/i18n';
 import type { PrizeShareCard, ResultCard } from '@/platform/share.types';
 
 /**
@@ -48,9 +49,12 @@ export const subscribeCardJob = (fn: () => void) => {
 };
 export const getCardJob = () => job;
 
-/** URI (file://) del PNG de la tarjeta, o null si no se pudo. Se guarda la última por sus datos. */
+/**
+ * URI (file://) del PNG de la tarjeta, o null si no se pudo. Se guarda la última por sus datos y
+ * el idioma (los textos de la tarjeta cambian con él).
+ */
 export function requestCardImage(card: ShareCard): Promise<string | null> {
-  const key = JSON.stringify(card);
+  const key = getLang() + JSON.stringify(card);
   if (cache?.key === key) return cache.uri;
   // una pedida anterior sin terminar se descarta (la tarjeta cambió)
   resolveJob?.(null);

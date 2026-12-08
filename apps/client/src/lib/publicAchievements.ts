@@ -1,13 +1,22 @@
 import { ACHIEVEMENTS, type AchievementId, type AchievementMaterial, achievementLevel, achievementMaterial } from '@tb/engine';
 import { fmtCount } from '@/cosmetics/catalog';
+import { achievementName, materialName } from '@/cosmetics/tiers';
+import { tr } from '@/i18n';
 
-/** Un logro tal como se luce en el perfil público de otro jugador. */
+/**
+ * Un logro tal como se luce en el perfil público de otro jugador. Los textos (`name`,
+ * `materialName`, `detail`) salen en el idioma del momento de la llamada: quien la use en un
+ * componente debe volver a llamarla si cambia el idioma (`useT()`/`useLang()` en sus dependencias).
+ */
 export interface PublicAchievement {
   id: AchievementId;
   name: string;
   /** 0 (sin conseguir) … 7 (Diamante). */
   level: number;
+  /** Material del motor (clave de `MATERIAL_COLOR`; en español). Para mostrarlo, `materialName`. */
   material: AchievementMaterial | null;
+  /** Material en el idioma actual ("Bronce" / "Bronze"), o null. */
+  materialName: string | null;
   /** Lo logrado, en palabras: "Racha de 137", "212 partidas"… o "Aún sin conseguir". */
   detail: string;
 }
@@ -24,16 +33,7 @@ export interface PublicAchievements {
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
 
 function detailOf(id: AchievementId, v: number): string {
-  switch (id) {
-    case 'racha':
-      return `Racha de ${fmtCount(v)}`;
-    case 'partidas':
-      return `${fmtCount(v)} ${v === 1 ? 'partida' : 'partidas'}`;
-    case 'diasReto':
-      return `${fmtCount(v)} ${v === 1 ? 'día seguido' : 'días seguidos'}`;
-    case 'mejorReto':
-      return v > 0 ? `Mejor que el ${v} %` : 'Participó en un reto diario';
-  }
+  return tr().cosmetics.public[id](v, fmtCount(v));
 }
 
 /**
@@ -52,10 +52,11 @@ export function publicAchievements(raw: unknown): PublicAchievements | null {
     const level = achievementLevel(a.id, v);
     const item: PublicAchievement = {
       id: a.id,
-      name: a.name,
+      name: achievementName(a.id),
       level,
       material: achievementMaterial(level),
-      detail: level > 0 && v !== null ? detailOf(a.id, v) : 'Aún sin conseguir',
+      materialName: materialName(level),
+      detail: level > 0 && v !== null ? detailOf(a.id, v) : tr().cosmetics.public.none,
     };
     return { item, order };
   })

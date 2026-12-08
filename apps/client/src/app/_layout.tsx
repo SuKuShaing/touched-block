@@ -10,6 +10,7 @@ import { usePendingRunsFlush } from '@/game/usePendingRunsFlush';
 import { startVisitTracking } from '@/lib/onboarding';
 import { TAB_BAR_GAP, TAB_BAR_H } from '@/lib/tabBar';
 import { features } from '@/config';
+import { useT } from '@/i18n';
 import { C } from '@/theme';
 import '@/platform/webFont';
 
@@ -39,6 +40,8 @@ export default function RootLayout() {
 
 function App() {
   const [qc] = useState(makeQueryClient);
+  // títulos de la pestaña del navegador en el idioma del juego
+  const nav = useT().account.nav;
 
   // Con sesión guardada, se renueva el access token al abrir (en segundo plano).
   useEffect(() => {
@@ -57,8 +60,8 @@ function App() {
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'fade' }}>
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="como-jugar" options={{ title: 'Cómo se juega · Touched Block' }} />
-          <Stack.Screen name="u/[username]" options={{ title: 'Perfil · Touched Block' }} />
+          <Stack.Screen name="como-jugar" options={{ title: nav.titleHowTo }} />
+          <Stack.Screen name="u/[username]" options={{ title: nav.titleProfile }} />
         </Stack>
         {/* solo en nativo: dibuja y captura la tarjeta de compartir (en la web no hace nada) */}
         <ShareCardHost />

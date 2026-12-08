@@ -1,8 +1,12 @@
 import { config } from '@/config';
+import { DICTS, getLang, tr } from '@/i18n';
 import { session } from './session';
 import type { LoginResponse } from './types';
 
-/** Error de la API (o de red) con un mensaje en español listo para mostrar. */
+/**
+ * Error de la API (o de red) con su mensaje en español (el de la API o el del cliente). Para mostrarlo,
+ * `errorMessage()`: en inglés lo traduce por su `code`.
+ */
 export class ApiError extends Error {
   constructor(
     /** HTTP status; 0 si no hubo respuesta (sin red, tiempo agotado, sin API). */
@@ -18,9 +22,85 @@ export class ApiError extends Error {
 
 export const isApiError = (e: unknown): e is ApiError => e instanceof ApiError;
 
-/** Mensaje para mostrar de cualquier error. */
-export const errorMessage = (e: unknown) =>
-  e instanceof ApiError ? e.message : 'Ocurrió un error inesperado. Inténtalo de nuevo.';
+/** Mensajes en español del cliente (el `message` de ApiError queda siempre en español, como el de la API). */
+const ES = DICTS.es.account.errors;
+
+/** Mensaje para mostrar de cualquier error, en el idioma del juego. */
+export function errorMessage(e: unknown): string {
+  if (!(e instanceof ApiError)) return tr().account.errors.unexpected;
+  if (getLang() === 'es') return e.message;
+  return translatedApiError(e);
+}
+
+/**
+ * Inglés: el texto de un error a partir de su `code` (la API responde siempre en español). Los
+ * mensajes con datos (usuario, días…) se arman con lo que trae el mensaje en español.
+ */
+function translatedApiError(e: ApiError): string {
+  const t = tr().account.errors;
+  const msg = e.message ?? '';
+  const num = (fallback: number) => {
+    // el último número del mensaje (el usuario de "@pepa23 … 24 horas" también puede tener cifras)
+    const m = /(\d+)\D*$/.exec(msg);
+    return m ? Number(m[1]) : fallback;
+  };
+  switch (e.code) {
+    case 'already_reported': {
+      const u = /@([a-z0-9._]+)/i.exec(msg)?.[1];
+      return u ? t.alreadyReported(u, num(24)) : t.codes.already_reported;
+    }
+    case 'daily_attempts_exhausted':
+      if (msg === ES.guestDailyClaim) return t.guestDailyClaim;
+      return /\d/.test(msg) ?t.attemptsExhausted(num(0)) : t.codes.daily_attempts_exhausted;
+    case 'country_change_too_soon':
+      return t.countryTooSoon(num(30));
+    case 'provider_unavailable': {
+      const p = / con (\S+) no está/.exec(msg)?.[1];
+      return p ? t.providerUnavailable(p) : t.codes.provider_unavailable;
+    }
+    case 'invalid_access_token':
+      return msg === ES.accountGone ? t.accountGone : t.codes.invalid_access_token;
+    case 'challenge_expired':
+      return msg === ES.challengeOld ? t.challengeOld : t.codes.challenge_expired;
+    case 'unauthorized':
+      return msg === ES.friendsLogin ? t.friendsLogin : t.codes.unauthorized;
+    case 'invalid_claim_token':
+      return msg === ES.claimTokenMissing ? t.claimTokenMissing : t.codes.invalid_claim_token;
+    case 'invalid_username':
+      return localizeServerText(msg) ?? t.codes.invalid_username;
+  }
+  const byCode = (t.codes as Record<string, string | undefined>)[e.code];
+  if (byCode) return byCode;
+  if (e.status === 0) return t.codes.network;
+  if (e.status === 401) return t.mustLogin;
+  if (e.status === 404) return t.notFound;
+  if (e.status === 429) return t.tooMany;
+  if (e.status >= 500) return t.server;
+  return t.failed;
+}
+
+/**
+ * Texto suelto de la API (el `message` de GET /users/check-username o el problema de un nombre de
+ * usuario) en el idioma del juego. En español, tal cual; en inglés, la traducción si es uno de los
+ * textos conocidos, si no null.
+ */
+export function localizeServerText(msg: string | null | undefined): string | null {
+  if (!msg) return null;
+  if (getLang() === 'es') return msg;
+  const t = tr().account.errors;
+  const len = /^Debe tener entre (\d+) y (\d+) caracteres\.$/.exec(msg);
+  if (len) return t.usernameLength(Number(len[1]), Number(len[2]));
+  const known: [string, string][] = [
+    [ES.usernameChars, t.usernameChars],
+    [ES.usernameDots, t.usernameDots],
+    [ES.usernameOffensive, t.usernameOffensive],
+    [ES.usernameImpersonation, t.usernameImpersonation],
+    [ES.codes.invalid_username, t.codes.invalid_username],
+    [ES.codes.username_taken, t.codes.username_taken],
+  ];
+  for (const [es, other] of known) if (msg === es) return other;
+  return null;
+}
 
 /** Sesión: `none` nunca manda el token; `optional` lo manda si hay sesión; `required` exige sesión. */
 export type AuthMode = 'none' | 'optional' | 'required';
@@ -34,13 +114,13 @@ export interface RequestOpts {
 }
 
 const GENERIC: Record<number, string> = {
-  401: 'Debes iniciar sesión.',
-  404: 'No se encontró.',
-  429: 'Demasiadas peticiones. Espera un momento e inténtalo de nuevo.',
+  401: ES.mustLogin,
+  404: ES.notFound,
+  429: ES.tooMany,
 };
 
 async function rawFetch(method: string, path: string, body: unknown, token: string | null, opts: RequestOpts) {
-  if (!config.apiUrl) throw new ApiError(0, 'no_api', 'El servidor no está configurado.');
+  if (!config.apiUrl) throw new ApiError(0, 'no_api', ES.codes.no_api);
   const ctrl = new AbortController();
   const onAbort = () => ctrl.abort();
   opts.signal?.addEventListener('abort', onAbort);
@@ -62,9 +142,9 @@ async function rawFetch(method: string, path: string, body: unknown, token: stri
         signal: ctrl.signal,
       });
     } catch {
-      if (timedOut) throw new ApiError(0, 'timeout', 'El servidor tardó demasiado en responder.');
-      if (opts.signal?.aborted) throw new ApiError(0, 'aborted', 'Petición cancelada.');
-      throw new ApiError(0, 'network', 'No se pudo conectar con el servidor. Revisa tu conexión.');
+      if (timedOut) throw new ApiError(0, 'timeout', ES.codes.timeout);
+      if (opts.signal?.aborted) throw new ApiError(0, 'aborted', ES.codes.aborted);
+      throw new ApiError(0, 'network', ES.codes.network);
     }
     let data: Record<string, unknown> = {};
     if (res.status !== 204) {
@@ -86,7 +166,7 @@ function toError(status: number, data: Record<string, unknown>) {
   const message =
     typeof data.message === 'string' && data.message
       ? data.message
-      : (GENERIC[status] ?? (status >= 500 ? 'El servidor tuvo un problema. Inténtalo más tarde.' : 'No se pudo completar la acción.'));
+      : (GENERIC[status] ?? (status >= 500 ? ES.server : ES.failed));
   return new ApiError(status, code, message, data);
 }
 
@@ -110,7 +190,7 @@ async function doRefresh(): Promise<void> {
     rt = now;
   }
   session.clear();
-  throw new ApiError(401, 'invalid_refresh_token', 'Tu sesión expiró. Vuelve a iniciar sesión.');
+  throw new ApiError(401, 'invalid_refresh_token', ES.codes.invalid_refresh_token);
 }
 
 /** Renueva la sesión (una sola petición a la vez; las demás esperan su resultado). */
@@ -139,7 +219,7 @@ export async function api<T>(method: string, path: string, opts: RequestOpts = {
       // sesión inválida: ya quedó como invitado
       if (!(e instanceof ApiError && e.status === 401)) throw e;
     }
-    if (!token && auth === 'required') throw new ApiError(401, 'unauthorized', 'Debes iniciar sesión.');
+    if (!token && auth === 'required') throw new ApiError(401, 'unauthorized', ES.mustLogin);
   }
   let r = await rawFetch(method, path, opts.body, token, opts);
   if (r.status === 401 && token && r.data.code === 'invalid_access_token') {

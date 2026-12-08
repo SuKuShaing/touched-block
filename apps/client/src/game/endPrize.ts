@@ -1,7 +1,9 @@
 import type { TierStep } from '@tb/engine';
 import type { Me } from '@/api/types';
 import { catalogStatsFor } from '@/cosmetics/active';
-import { CATALOG, type CatalogItem, type CatalogStats, type CosmeticType, meets, tierIndexOfStats, tierUp } from '@/cosmetics/catalog';
+import { CATALOG, type CatalogItem, type CatalogStats, meets, tierIndexOfStats, tierUp } from '@/cosmetics/catalog';
+import { tierName, tierReached } from '@/cosmetics/tiers';
+import { tr } from '@/i18n';
 import { type LocalStats, type RunSummary, withRun } from '@/lib/stats';
 
 /**
@@ -74,33 +76,35 @@ export function endPrize(before: CatalogStats, after: CatalogStats, ctx: PrizeCo
   return { tier, firstTier: !!tier && tierIndexOfStats(before) < 0, items };
 }
 
-const NEW_LABEL: Record<CosmeticType, string> = {
-  palette: 'Paleta nueva',
-  sound: 'Sonido nuevo',
-  effect: 'Efecto nuevo',
-  background: 'Fondo nuevo',
-};
-
-/** "Neón", "Neón y Chispas", "Neón, Chispas y Grilla". */
+/** "Neón", "Neón y Chispas", "Neón, Chispas y Grilla" (en inglés, "… and …"). */
 export function joinNames(names: readonly string[]): string {
   if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
+  return `${names.slice(0, -1).join(', ')} ${tr().game.prize.and} ${names[names.length - 1]}`;
 }
 
-/** "Llegar a las sumas y restas" (motor) → "Llegaste a las sumas y restas". */
-const reachedText = (t: TierStep) => t.goal.replace(/^Llegar\b/, 'Llegaste');
+/** Nombre de un premio del catálogo en el idioma actual (el del catálogo si no está traducido). */
+function itemName(i: CatalogItem): string {
+  try {
+    const byId = tr().cosmetics.items[i.type] as Record<string, { name: string } | undefined>;
+    return byId[i.id]?.name ?? i.name;
+  } catch {
+    return i.name;
+  }
+}
 
-/** Título y bajada de la tarjeta. */
+/** Título y bajada de la tarjeta, en el idioma actual. */
 export function prizeTexts(p: EndPrize): { title: string; sub: string } {
+  const t = tr().game.prize;
   if (p.tier) {
-    const title = p.firstTier ? `¡Tu primera insignia: ${p.tier.name}!` : `¡Subiste a ${p.tier.name}!`;
-    const sub = p.items.length ? `Desbloqueaste ${joinNames(p.items.map((i) => i.name))}` : reachedText(p.tier);
+    const title = p.firstTier ? t.firstTier(tierName(p.tier)) : t.tierUp(tierName(p.tier));
+    // "Llegar a las sumas y restas" (motor) → "Llegaste a las sumas y restas"
+    const sub = p.items.length ? t.unlocked(joinNames(p.items.map(itemName))) : tierReached(p.tier);
     return { title, sub };
   }
   const first = p.items[0];
   const more = p.items.length - 1;
   return {
-    title: `¡Desbloqueaste ${first.name}!`,
-    sub: `${NEW_LABEL[first.type]}${more > 0 ? ` · y ${more} más en la Colección` : ''}`,
+    title: t.unlockedOne(itemName(first)),
+    sub: `${t.newLabel[first.type]}${more > 0 ? t.more(more) : ''}`,
   };
 }

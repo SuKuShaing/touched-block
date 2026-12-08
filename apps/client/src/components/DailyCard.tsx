@@ -19,11 +19,13 @@ import {
   useMsToMidnight,
   yesterdayText,
 } from '@/lib/daily';
+import { useT } from '@/i18n';
 import { C } from '@/theme';
 import { DailyRulesSheet } from './DailyRulesSheet';
 
 /** "Nuevo reto en 5:12:33" (se actualiza cada segundo, sin volver a dibujar la tarjeta). */
 function Countdown({ prefix }: { prefix: string }) {
+  useT(); // countdownWords sale en el idioma actual
   const ms = useMsToMidnight();
   return (
     <Text style={styles.small} accessibilityLabel={`${prefix} ${countdownWords(ms)}`}>
@@ -74,6 +76,8 @@ export interface DailyCardProps {
  * "Vuelve mañana".
  */
 export function DailyCard({ date, onStart, busy, error, openRules, onRulesOpened, style }: DailyCardProps) {
+  const t = useT();
+  const tc = t.daily.card;
   const viewer = useViewer();
   const local = useDailyLocal();
   const { status, overview, loading } = useDailyStatus(date);
@@ -107,11 +111,11 @@ export function DailyCard({ date, onStart, busy, error, openRules, onRulesOpened
   };
 
   const a11y = [
-    `Reto de hoy número ${status.number}`,
+    tc.a11yNumber(status.number),
     todayLine(status.title),
     status.attemptsKnown ? attemptsText(status.attemptsLeft) : null,
     streak,
-    status.canPlay ? 'Toca para jugar el reto' : 'Vuelve mañana',
+    status.canPlay ? tc.a11yTap : tc.comeBack,
   ]
     .filter(Boolean)
     .join('. ');
@@ -127,7 +131,7 @@ export function DailyCard({ date, onStart, busy, error, openRules, onRulesOpened
         style={({ pressed }) => [styles.card, !status.canPlay && styles.cardDone, pressed && styles.pressed, style]}
       >
         <View style={styles.head}>
-          <Text style={styles.cap}>Reto de hoy #{status.number}</Text>
+          <Text style={styles.cap}>{tc.cap(status.number)}</Text>
           {streak ? <Text style={styles.streak}>{streak}</Text> : null}
         </View>
         <Text style={styles.title}>{todayLine(status.title)}</Text>
@@ -142,20 +146,21 @@ export function DailyCard({ date, onStart, busy, error, openRules, onRulesOpened
                 <Text style={styles.body}>{attemptsText(status.attemptsLeft)}</Text>
               </View>
             ) : null}
-            <Countdown prefix="Nuevo reto en" />
+            <Countdown prefix={tc.newIn} />
           </>
         ) : (
           <>
             <Text style={styles.body}>
               {status.best ? (
                 <>
-                  Tu mejor de hoy: <Text style={styles.strong}>{status.best.killed}</Text> {status.best.killed === 1 ? 'bloque' : 'bloques'}
+                  {tc.bestToday}
+                  <Text style={styles.strong}>{status.best.killed}</Text> {t.daily.blocksWord(status.best.killed)}
                 </>
               ) : (
-                'Ya usaste tus intentos de hoy.'
+                tc.usedAll
               )}
             </Text>
-            <Countdown prefix="Vuelve mañana · nuevo reto en" />
+            <Countdown prefix={tc.comeBackNewIn} />
           </>
         )}
 
@@ -166,7 +171,7 @@ export function DailyCard({ date, onStart, busy, error, openRules, onRulesOpened
           <View style={styles.cta}>
             {busy ? <ActivityIndicator size="small" color={C.accent} /> : null}
             <Text style={styles.ctaT} selectable={false}>
-              {busy ? 'Preparando…' : 'Jugar el reto ›'}
+              {busy ? tc.preparing : tc.play}
             </Text>
           </View>
         ) : null}

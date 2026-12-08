@@ -1,6 +1,7 @@
 import { memo, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { DateKey } from '@tb/engine';
+import { useT } from '@/i18n';
 import { weekStrip } from '@/lib/daily';
 import { C } from '@/theme';
 
@@ -10,14 +11,16 @@ import { C } from '@/theme';
  * vienen, casi invisibles.
  */
 export const WeekStrip = memo(function WeekStrip({ today, played }: { today: DateKey; played: readonly string[] }) {
-  const days = useMemo(() => weekStrip(today, played), [today, played]);
+  const t = useT();
+  // `t` en las dependencias: las iniciales de los días cambian con el idioma
+  const days = useMemo(() => weekStrip(today, played), [today, played, t]);
   const count = days.filter((d) => d.played).length;
   return (
     <View
       style={styles.row}
       accessible
       accessibilityRole="image"
-      accessibilityLabel={`Esta semana jugaste el reto ${count === 1 ? '1 día' : `${count} días`}`}
+      accessibilityLabel={t.daily.weekA11y(count)}
     >
       {days.map((d) => (
         <View key={d.date} style={styles.day}>

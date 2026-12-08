@@ -1,4 +1,5 @@
 import { Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle, useWindowDimensions } from 'react-native';
+import { useT } from '@/i18n';
 import { HIST_SHOW, type HistEntry } from '@/lib/history';
 import { fmtDate } from '@/lib/format';
 import { updateSettings, useSettings } from '@/lib/settings';
@@ -74,6 +75,7 @@ export function SoundIcon({ on, size = 20, color = C.text }: { on: boolean; size
 
 /** Botón redondo que enciende y apaga el sonido del juego (ajuste del dispositivo). */
 export function SoundToggle({ style }: { style?: ViewStyle }) {
+  const t = useT();
   const { sound } = useSettings();
   const toggle = () => {
     updateSettings({ sound: !sound });
@@ -86,7 +88,7 @@ export function SoundToggle({ style }: { style?: ViewStyle }) {
   return (
     <Pressable
       accessibilityRole="switch"
-      accessibilityLabel="Sonido"
+      accessibilityLabel={t.account.ui.sound}
       accessibilityState={{ checked: sound }}
       hitSlop={10}
       onPress={toggle}
@@ -145,11 +147,12 @@ export function GhostButton({ title, onPress, small }: { title: string; onPress:
 
 /** Pastilla dorada "Récord: N bloques". */
 export function RecordPill({ best }: { best: number }) {
+  const t = useT();
   if (best <= 0) return null;
   return (
     <View style={styles.pill}>
       <Text style={styles.pillT} selectable={false}>
-        Récord: {best} bloques
+        {t.account.ui.record(best)}
       </Text>
     </View>
   );
@@ -157,12 +160,13 @@ export function RecordPill({ best }: { best: number }) {
 
 /** "Tus partidas": últimas HIST_SHOW; si `current`, la primera es la que acaba de terminar. */
 export function HistoryList({ hist, best, current }: { hist: HistEntry[]; best: number; current: boolean }) {
+  const t = useT();
   const { height } = useWindowDimensions();
   if (!hist.length) return null;
   return (
     <View style={styles.hist}>
       <Text style={styles.histTitle} selectable={false}>
-        Tus partidas
+        {t.account.ui.yourRuns}
       </Text>
       <ScrollView style={[styles.histList, { maxHeight: Math.max(150, height * 0.28) }]} nestedScrollEnabled>
         {hist.slice(0, HIST_SHOW).map((g, i) => {
@@ -172,14 +176,14 @@ export function HistoryList({ hist, best, current }: { hist: HistEntry[]; best: 
           return (
             <View key={g.d + ':' + i} style={[styles.row, now && styles.rowNow, last && styles.rowLast]}>
               <Text style={[styles.rowDate, now && styles.rowDateNow]} selectable={false}>
-                {now ? 'Ahora' : fmtDate(g.d)}
+                {now ? t.account.ui.now : fmtDate(g.d)}
               </Text>
               <Text style={[styles.rowK, isBest && styles.rowBest]} selectable={false}>
                 {isBest ? <Text style={styles.star}>★ </Text> : null}
                 {g.k}
               </Text>
               <Text style={styles.rowM} selectable={false}>
-                {g.m} esc.
+                {t.account.ui.escShort(g.m)}
               </Text>
             </View>
           );

@@ -2,6 +2,7 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { Platform } from 'react-native';
 import { GoogleSignin, isCancelledResponse, isSuccessResponse, statusCodes } from '@react-native-google-signin/google-signin';
 import { config } from '@/config';
+import { tr } from '@/i18n';
 import type { AppleSignInResult, Auth } from './auth.types';
 
 // App (Android): Google Sign-In nativo (Credential Manager). Se configura con el Client ID
@@ -29,8 +30,8 @@ function messageFor(e: unknown): string | null {
   const code = (e as { code?: string } | null)?.code;
   if (code === statusCodes.SIGN_IN_CANCELLED) return null;
   if (code === statusCodes.IN_PROGRESS) return null;
-  if (code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) return 'Este teléfono no tiene los servicios de Google Play al día.';
-  return 'No se pudo iniciar sesión con Google. Revisa tu conexión e inténtalo de nuevo.';
+  if (code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) return tr().account.errors.playServices;
+  return tr().account.errors.googleFailed;
 }
 
 // Sign in with Apple (solo iOS; Apple lo exige si hay otro login social, guía 4.8). En Android el
@@ -55,12 +56,12 @@ async function signInApple(): Promise<AppleSignInResult> {
     const c = await AppleAuthentication.signInAsync({
       requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME, AppleAuthentication.AppleAuthenticationScope.EMAIL],
     });
-    if (!c.identityToken) return { identityToken: null, error: 'Apple no entregó la credencial. Inténtalo de nuevo.' };
+    if (!c.identityToken) return { identityToken: null, error: tr().account.errors.appleNoCredential };
     return { identityToken: c.identityToken, authorizationCode: c.authorizationCode, fullName: joinName(c.fullName) };
   } catch (e) {
     const code = (e as { code?: string } | null)?.code;
     if (code === 'ERR_REQUEST_CANCELED') return { identityToken: null };
-    return { identityToken: null, error: 'No se pudo iniciar sesión con Apple. Revisa tu conexión e inténtalo de nuevo.' };
+    return { identityToken: null, error: tr().account.errors.appleFailed };
   }
 }
 
@@ -77,7 +78,7 @@ export const auth: Auth = {
       const r = await GoogleSignin.signIn();
       if (isCancelledResponse(r)) return { idToken: null };
       if (isSuccessResponse(r) && r.data.idToken) return { idToken: r.data.idToken };
-      return { idToken: null, error: 'Google no entregó la credencial. Inténtalo de nuevo.' };
+      return { idToken: null, error: tr().account.errors.googleNoCredential };
     } catch (e) {
       const m = messageFor(e);
       return m ? { idToken: null, error: m } : { idToken: null };

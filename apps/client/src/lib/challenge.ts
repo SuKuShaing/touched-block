@@ -1,3 +1,4 @@
+import { DICTS, tr } from '@/i18n';
 import { runPlatform } from '@/platform/runPlatform';
 import { storage } from '@/platform/storage';
 import { type UnlockState, dailyVisible } from './daily';
@@ -48,11 +49,8 @@ export function readChallengeParam(src: string | Record<string, unknown> | null 
 /** Enlace del reto. En desarrollo también apunta al sitio publicado (está bien). */
 export const challengeLink = (code: string, site = SITE_URL) => `${site}?${CHALLENGE_PARAM}=${code}`;
 
-const bloques = (n: number) => `${n} ${n === 1 ? 'bloque' : 'bloques'}`;
-
 /** Texto que acompaña el enlace al crear un reto. */
-export const challengeShareText = (killed: number) =>
-  `Hice ${bloques(killed)} en este reto de Touched Block. Juega la misma partida y supérame`;
+export const challengeShareText = (killed: number) => tr().daily.challenge.shareText(killed);
 
 // ---------------------------------------------------------------- resultados
 
@@ -66,7 +64,7 @@ export interface ChallengeScore {
 }
 
 /** "@seba" o "un invitado". */
-export const playerName = (username: string | null | undefined) => (username ? '@' + username : 'un invitado');
+export const playerName = (username: string | null | undefined) => (username ? '@' + username : tr().daily.challenge.guest);
 
 /** Mismo orden que los rankings: más bloques; a igualdad, menos escapados. >0 si `a` va primero. */
 export function compareScores(a: { killed: number; missed: number }, b: { killed: number; missed: number }): number {
@@ -79,14 +77,15 @@ export function compareScores(a: { killed: number; missed: number }, b: { killed
  * decide quién dejó escapar menos (como en los rankings); si también empatan, empate.
  */
 export function compareText(me: { killed: number; missed: number }, other: ChallengeScore): string {
-  const head = `Tú ${me.killed} · ${playerName(other.username)} ${other.killed}.`;
+  const t = tr().daily.challenge;
+  const head = t.compareHead(me.killed, playerName(other.username), other.killed);
   const diff = me.killed - other.killed;
-  if (diff > 0) return `${head} ¡Ganaste por ${diff}!`;
-  if (diff < 0) return `${head} Perdiste por ${-diff}`;
+  if (diff > 0) return `${head} ${t.wonBy(diff)}`;
+  if (diff < 0) return `${head} ${t.lostBy(-diff)}`;
   const c = compareScores(me, other);
-  if (c > 0) return `${head} ¡Ganaste: se te escaparon menos bloques!`;
-  if (c < 0) return `${head} Perdiste: se te escaparon más bloques`;
-  return `${head} ¡Empate!`;
+  if (c > 0) return `${head} ${t.wonFewer}`;
+  if (c < 0) return `${head} ${t.lostMore}`;
+  return `${head} ${t.tie}`;
 }
 
 /**
@@ -132,7 +131,7 @@ export const challengeOfferVisible = (o: UnlockState & { arrivedByLink: boolean 
 /** Texto para compartir el resultado: "Tú 52 · @seba 47 en un reto de Touched Block. ¿Me superas?". */
 export function resultShareText(me: { killed: number }, rival: ChallengeScore | null): string {
   if (!rival) return challengeShareText(me.killed);
-  return `Hice ${bloques(me.killed)} en un reto de Touched Block (${playerName(rival.username)}: ${rival.killed}). Juega la misma partida y supérame`;
+  return tr().daily.challenge.resultShareText(me.killed, playerName(rival.username), rival.killed);
 }
 
 /**
@@ -141,9 +140,10 @@ export function resultShareText(me: { killed: number }, rival: ChallengeScore | 
  * una partida".
  */
 export function inviteTitle(creator: ChallengeScore | null): string {
-  if (!creator) return 'Te retaron a una partida';
-  if (creator.isMe) return `Tu reto: ${bloques(creator.killed)}`;
-  return `Reto de ${playerName(creator.username)}: ${bloques(creator.killed)}`;
+  const t = tr().daily.challenge;
+  if (!creator) return t.inviteNone;
+  if (creator.isMe) return t.inviteMine(creator.killed);
+  return t.inviteFrom(playerName(creator.username), creator.killed);
 }
 
 // ---------------------------------------------------------------- errores al empezar
@@ -168,32 +168,41 @@ function isApp(): boolean {
   return p === 'app_android' || p === 'app_ios';
 }
 
+/** Metas conocidas de `outdatedText` (se traducen). */
+export type OutdatedGoal = keyof (typeof DICTS)['es']['daily']['challenge']['goal'];
+
 /**
  * Aviso de versión vieja: la web se arregla recargando; la app, instalando la versión nueva.
- * `goal` completa la frase ("volver al ranking", "jugar el reto").
+ * `goal` completa la frase: una meta conocida ('ranking', 'challenge') o su texto en español
+ * ("volver al ranking", "jugar el reto"), que se traduce; cualquier otro texto va tal cual.
  */
-export const outdatedText = (goal: string, app = isApp()) =>
-  `Hay una versión nueva del juego: ${app ? 'actualiza la app' : 'recarga la página'} para ${goal}.`;
+export const outdatedText = (goal: OutdatedGoal | string, app = isApp()) => {
+  const t = tr().daily.challenge;
+  const esGoals = DICTS.es.daily.challenge.goal;
+  const key = (Object.keys(esGoals) as OutdatedGoal[]).find((k) => k === goal || esGoals[k] === goal);
+  return t.outdated(app, key ? t.goal[key] : goal);
+};
 
 /** Mensaje para el jugador. `serverMessage` se usa solo en los errores sin texto propio. */
 export function startFailureText(mode: 'duel' | 'daily', reason: RunStartFailReason, serverMessage?: string): string {
-  const what = mode === 'duel' ? 'El reto' : 'El reto diario';
+  const t = tr().daily.challenge;
+  const daily = mode === 'daily';
   switch (reason) {
     case 'off':
     case 'offline':
-      return `${what} necesita conexión.`;
+      return t.needsConnection(daily);
     case 'outdated':
-      return outdatedText('jugar el reto');
+      return outdatedText('challenge');
     case 'challenge_not_found':
-      return 'Este reto no existe. Revisa el enlace.';
+      return t.notFound;
     case 'challenge_expired':
-      return 'Este reto venció.';
+      return t.expired;
     case 'daily_attempts_exhausted':
-      return 'Ya usaste tus intentos del reto de hoy.';
+      return t.attemptsExhausted;
     case 'daily_date_invalid':
-      return 'La fecha de tu celular no calza con la del reto. Revisa la fecha y la hora.';
+      return t.dateInvalid;
     case 'error':
-      return serverMessage || `No se pudo empezar ${what.toLowerCase()}. Inténtalo de nuevo.`;
+      return serverMessage || t.couldNotStart(daily);
   }
 }
 

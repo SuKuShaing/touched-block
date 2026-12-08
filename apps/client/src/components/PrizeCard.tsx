@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { CatalogItem } from '@/cosmetics/catalog';
 import { type EndPrize, prizeTexts } from '@/game/endPrize';
+import { useT } from '@/i18n';
 import { C } from '@/theme';
 import { SmallButton } from './form';
 import { PaletteSwatch } from './PaletteSwatch';
@@ -35,6 +36,7 @@ function ItemIcon({ item }: { item: CatalogItem }) {
  * ventana: no hay que cerrarla. Aparece con una animación breve (sin animación con movimiento reducido).
  */
 export function PrizeCard({ prize, onTry }: { prize: EndPrize; onTry: (item: CatalogItem) => void }) {
+  const t = useT();
   const reduced = useReducedMotion();
   const p = useSharedValue(reduced ? 1 : 0);
   useEffect(() => {
@@ -55,7 +57,7 @@ export function PrizeCard({ prize, onTry }: { prize: EndPrize; onTry: (item: Cat
           <Text style={styles.sub} numberOfLines={2}>
             {sub}
           </Text>
-          {item ? <SmallButton title="Probar ahora" onPress={() => onTry(item)} accessibilityLabel={`Probar ahora ${item.name}`} /> : null}
+          {item ? <SmallButton title={t.cosmetics.card.tryNow} onPress={() => onTry(item)} accessibilityLabel={t.cosmetics.card.tryNowA11y(item.name)} /> : null}
         </View>
       </View>
     </Animated.View>

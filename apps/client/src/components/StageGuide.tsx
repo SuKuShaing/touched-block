@@ -1,9 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { useT } from '@/i18n';
 import { stageGuideReached, stageGuideRows } from '@/lib/stageGuide';
 import { C } from '@/theme';
 import { SmallButton } from './form';
-
-const ROWS = stageGuideRows();
 
 /**
  * Tarjeta bajo el camino de etapas que explica sus tramos (números, sumas y restas,
@@ -12,17 +11,20 @@ const ROWS = stageGuideRows();
  * de la pantalla, con una punta que señala la barra.
  */
 export function StageGuide({ reached, onClose }: { reached: number; onClose: () => void }) {
+  const t = useT();
+  // las filas salen de las constantes del motor, en el idioma actual (son pocas: se arman en cada dibujo)
+  const rows = stageGuideRows();
   const at = stageGuideReached(reached);
   return (
     <View style={styles.card}>
       <View style={styles.notch} />
       <Text style={styles.title} accessibilityRole="header">
-        ¿Qué es esta barra?
+        {t.game.guide.title}
       </Text>
-      <Text style={styles.body}>Cada tramo es una etapa más difícil:</Text>
+      <Text style={styles.body}>{t.game.guide.body}</Text>
       <View style={styles.rows}>
-        {ROWS.map((r) => (
-          <View key={r.kind} style={[styles.row, r.kind === at.kind && styles.rowOn]} accessible accessibilityLabel={`${r.text} Desde ${r.from}.`}>
+        {rows.map((r) => (
+          <View key={r.kind} style={[styles.row, r.kind === at.kind && styles.rowOn]} accessible accessibilityLabel={t.game.guide.rowA11y(r.text, r.from)}>
             <Text style={styles.icon} numberOfLines={1} selectable={false}>
               {r.icon}
             </Text>
@@ -30,7 +32,7 @@ export function StageGuide({ reached, onClose }: { reached: number; onClose: () 
             {/* "desde" en su propia columna: la tarjeta cabe a 360×740 sin tapar "Jugar de nuevo" */}
             <View style={styles.fromBox}>
               <Text style={styles.fromL} selectable={false}>
-                desde
+                {t.game.guide.from}
               </Text>
               <Text style={styles.from} selectable={false}>
                 {r.from}
@@ -41,7 +43,7 @@ export function StageGuide({ reached, onClose }: { reached: number; onClose: () 
       </View>
       <View style={styles.foot}>
         <Text style={styles.reached}>{at.text}</Text>
-        <SmallButton title="Entendido" kind="ghost" onPress={onClose} />
+        <SmallButton title={t.game.guide.ok} kind="ghost" onPress={onClose} />
       </View>
     </View>
   );

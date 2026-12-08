@@ -1,4 +1,5 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useT } from '@/i18n';
 import { C } from '@/theme';
 
 /** Confirmación dentro de la app (en vez de window.confirm). */
@@ -23,10 +24,11 @@ export function ConfirmModal({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const t = useT();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={busy ? undefined : onCancel} accessibilityLabel="Cerrar" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={busy ? undefined : onCancel} accessibilityLabel={t.account.ui.close} />
         <View style={styles.card} accessibilityRole="alert">
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.msg}>{message}</Text>
@@ -38,7 +40,7 @@ export function ConfirmModal({
               disabled={busy}
               style={({ pressed }) => [styles.btn, styles.cancel, pressed && styles.pressed]}
             >
-              <Text style={styles.cancelT}>Cancelar</Text>
+              <Text style={styles.cancelT}>{t.account.ui.cancel}</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -46,7 +48,7 @@ export function ConfirmModal({
               disabled={busy}
               style={({ pressed }) => [styles.btn, danger ? styles.danger : styles.ok, (pressed || busy) && styles.pressed]}
             >
-              <Text style={[styles.okT, danger && styles.dangerT]}>{busy ? 'Un momento…' : confirmText}</Text>
+              <Text style={[styles.okT, danger && styles.dangerT]}>{busy ? t.account.ui.oneMoment : confirmText}</Text>
             </Pressable>
           </View>
         </View>

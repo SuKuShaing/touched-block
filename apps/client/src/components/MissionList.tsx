@@ -3,7 +3,8 @@ import { memo } from 'react';
 import { Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import type { MissionView } from '@/api/daily';
 import { useViewer } from '@/api/hooks';
-import { doneCount, progressLabel } from '@/lib/missions';
+import { useT } from '@/i18n';
+import { doneCount, missionTitle, progressLabel } from '@/lib/missions';
 import { C } from '@/theme';
 
 /**
@@ -25,22 +26,24 @@ export const MissionList = memo(function MissionList({
 }) {
   const router = useRouter();
   const { loggedIn } = useViewer();
+  const t = useT();
+  const tm = t.daily.missions;
   if (missions.length === 0) return null;
 
   if (variant === 'end') {
     return (
       <View style={[styles.box, styles.endBox, style]} accessibilityLiveRegion="polite">
-        <Text style={[styles.cap, styles.good]}>{missions.length === 1 ? '¡Misión cumplida!' : '¡Misiones cumplidas!'}</Text>
+        <Text style={[styles.cap, styles.good]}>{missions.length === 1 ? tm.endOne : tm.endMany}</Text>
         {missions.map((m) => (
-          <View key={m.id} style={styles.row} accessible accessibilityLabel={`Misión cumplida: ${m.title}. Ganaste ${m.reward} bloques para tu nivel`}>
+          <View key={m.id} style={styles.row} accessible accessibilityLabel={tm.endA11y(missionTitle(m), m.reward)}>
             <View style={[styles.mark, styles.markDone]}>
               <Text style={styles.markT}>✓</Text>
             </View>
-            <Text style={[styles.title, styles.flex1]}>{m.title}</Text>
+            <Text style={[styles.title, styles.flex1]}>{missionTitle(m)}</Text>
             <Text style={styles.reward}>+{m.reward}</Text>
           </View>
         ))}
-        <Text style={styles.foot}>Bloques extra para tu nivel.</Text>
+        <Text style={styles.foot}>{tm.endFoot}</Text>
       </View>
     );
   }
@@ -49,9 +52,9 @@ export const MissionList = memo(function MissionList({
   const shown = missions.map((m) => (m.rewarded && !m.done ? { ...m, done: true, value: m.target } : m));
   const done = doneCount(shown);
   return (
-    <View style={[styles.box, style]} accessibilityLabel={`Misiones de hoy: ${done} de ${missions.length} cumplidas`}>
+    <View style={[styles.box, style]} accessibilityLabel={tm.headA11y(done, missions.length)}>
       <View style={styles.head}>
-        <Text style={styles.cap}>Misiones de hoy</Text>
+        <Text style={styles.cap}>{tm.head}</Text>
         <Text style={[styles.cap, done === missions.length && styles.good]}>
           {done}/{missions.length}
         </Text>
@@ -61,7 +64,7 @@ export const MissionList = memo(function MissionList({
           <Pressable
             key={m.id}
             accessibilityRole="button"
-            accessibilityLabel={`${m.title}: bloqueada, crea tu cuenta para desbloquearla`}
+            accessibilityLabel={tm.lockedA11y(missionTitle(m))}
             hitSlop={4}
             onPress={() => router.navigate('/perfil')}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
@@ -69,9 +72,9 @@ export const MissionList = memo(function MissionList({
             <Padlock />
             <View style={styles.flex1}>
               <Text style={[styles.title, styles.dim]} numberOfLines={1}>
-                {m.title}
+                {missionTitle(m)}
               </Text>
-              <Text style={styles.lockedT}>Crea tu cuenta para desbloquearla</Text>
+              <Text style={styles.lockedT}>{tm.locked}</Text>
             </View>
             <Text style={[styles.reward, styles.dim]}>+{m.reward}</Text>
           </Pressable>
@@ -80,11 +83,11 @@ export const MissionList = memo(function MissionList({
             key={m.id}
             style={styles.row}
             accessible
-            accessibilityLabel={`${m.title}: ${m.done ? 'cumplida' : `${m.value} de ${m.target}`}. Premio: ${m.reward} bloques`}
+            accessibilityLabel={tm.rowA11y(missionTitle(m), m.done, m.value, m.target, m.reward)}
           >
             <View style={[styles.mark, m.done && styles.markDone]}>{m.done ? <Text style={styles.markT}>✓</Text> : null}</View>
             <Text style={[styles.title, styles.flex1, m.done && styles.titleDone]} numberOfLines={1}>
-              {m.title}
+              {missionTitle(m)}
             </Text>
             <Text style={[styles.progress, m.done && styles.good]}>{progressLabel(m)}</Text>
             <Text style={styles.reward}>+{m.reward}</Text>

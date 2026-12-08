@@ -22,6 +22,8 @@ import { features } from '@/config';
 import { type OnbLevel, markViewSeen, parseView, requestStart } from '@/lib/onboarding';
 import { escapePenaltyFor, gainFor } from '@/lib/tutorialSandbox';
 import { HEART } from '@/components/heart';
+import { useT } from '@/i18n';
+import type { Seg, SlideKey, SlideNums } from '@/i18n/strings/onboarding';
 import { C } from '@/theme';
 import {
   DemoCombo,
@@ -48,10 +50,8 @@ function Red({ children }: { children: ReactNode }) {
 }
 
 interface Slide {
-  key: string;
+  key: SlideKey;
   Demo: ComponentType<DemoProps>;
-  text: ReactNode;
-  note?: ReactNode;
   /** Solo con cuentas (features.accounts). */
   accounts?: boolean;
   /** Tutorial en que aparece: el básico (dinámica del juego) o el avanzado (operaciones). */
@@ -59,138 +59,46 @@ interface Slide {
 }
 
 // Los números salen de las constantes del motor: si cambia el balance, el texto se actualiza solo.
+// Los textos (con esos números) están en i18n/strings/onboarding.ts.
+const NUMS: SlideNums = {
+  start: START_TIME,
+  gainN: 4,
+  gain: gainFor(4),
+  escN: 3,
+  escPenalty: escapePenaltyFor(3),
+  missNum: MISS_MULT_NUM_STAGE,
+  missAdd: MISS_MULT_ADD_STAGE,
+  missMul: MISS_MULT_MUL_STAGE,
+  lives: BASE_LIVES,
+  bomb: BOMB_PENALTY,
+  heartCombo: HEART_COMBO,
+  heartLife: HEART_LIFE,
+  heart: HEART,
+  cycle: COMBO_CYCLE,
+  cap: MAX_LIVES_CAP,
+};
+
 const ALL_SLIDES: Slide[] = [
-  {
-    key: 'tocar',
-    level: 'basico',
-    Demo: DemoTap,
-    text: (
-      <>
-        Toca cada bloque <B>tantas veces</B> como diga su número.
-      </>
-    ),
-  },
-  {
-    key: 'tiempo',
-    level: 'basico',
-    Demo: DemoGain,
-    text: (
-      <>
-        Empiezas con <B>{START_TIME} s</B>. Completar un bloque te <B>suma</B> su número en segundos.
-      </>
-    ),
-    note: `Un 4 completado = +${gainFor(4)} s.`,
-  },
-  {
-    key: 'escapa',
-    level: 'basico',
-    Demo: DemoEscape,
-    text: (
-      <>
-        Si un bloque se escapa, te <B>resta</B> su número ×{MISS_MULT_NUM_STAGE}.
-      </>
-    ),
-    note: `Un 3 que se escapa = −${escapePenaltyFor(3)} s. Cuando llegan las sumas y restas, cualquier bloque que se escape resta ×${MISS_MULT_ADD_STAGE}; con las multiplicaciones y divisiones, ×${MISS_MULT_MUL_STAGE}.`,
-  },
-  {
-    key: 'vidas',
-    level: 'basico',
-    Demo: DemoMiss,
-    text: (
-      <>
-        Tocar fuera de un bloque te quita <B>una vida</B>. Tienes <B>{BASE_LIVES}</B>.
-      </>
-    ),
-  },
-  {
-    key: 'trampas',
-    level: 'basico',
-    Demo: DemoTrap,
-    text: (
-      <>
-        Hay bloques <B>trampa</B>: su número es <Red>rojo</Red>. Tocar uno te quita <B>{BOMB_PENALTY} s</B>.
-      </>
-    ),
-    note: 'Fíjate bien: son iguales a los demás.',
-  },
-  {
-    key: 'operaciones',
-    level: 'avanzado',
-    Demo: DemoOps,
-    text: (
-      <>
-        Más adelante llegan bloques con <B>operaciones</B>: tócalos tantas veces como su <B>resultado</B>.
-      </>
-    ),
-    note: 'La operación no cambia mientras tocas: cuenta tú.',
-  },
-  {
-    key: 'restas',
-    level: 'avanzado',
-    Demo: DemoZero,
-    text: (
-      <>
-        Una resta que da <B>0 o negativo</B> también es <B>trampa</B>: habría que tocarla 0 veces, o menos… o sea, <B>déjala pasar</B>.
-      </>
-    ),
-    note: `Si la dejas pasar no pasa nada; si la tocas: −${BOMB_PENALTY} s.`,
-  },
-  {
-    key: 'positivos',
-    level: 'avanzado',
-    Demo: DemoPositive,
-    text: (
-      <>
-        Solo toca <B>números</B> o resultados <B>positivos</B>. Si da 0 o menos, es trampa.
-      </>
-    ),
-    note: `Ojo: las operaciones también pueden tener el texto rojo. Tocar una trampa: −${BOMB_PENALTY} s.`,
-  },
-  {
-    key: 'corazon',
-    level: 'avanzado',
-    Demo: DemoHeart,
-    text: (
-      <>
-        Con una racha de <B>{HEART_COMBO}</B> (y {HEART_COMBO * 2}, {HEART_COMBO * 3}…), si perdiste un corazón aparece un <B>bloque con {HEART}</B>: tócalo y <B>recuperas una vida</B>.
-      </>
-    ),
-    note: `Dura solo ${HEART_LIFE} s. Si se escapa no pasa nada: no resta tiempo ni corta la racha.`,
-  },
-  {
-    key: 'combos',
-    level: 'basico',
-    Demo: DemoCombo,
-    text: (
-      <>
-        Destruye bloques <B>seguidos</B> sin errores y gana <B>segundos extra</B>.
-      </>
-    ),
-    note: `Un escape, una trampa o un toque fuera cortan la racha, pero lo ganado se queda. Después de ${COMBO_CYCLE} vuelve a empezar.`,
-  },
-  {
-    key: 'invitar',
-    level: 'basico',
-    accounts: true,
-    Demo: DemoInvite,
-    text: (
-      <>
-        Invita amigos: <B>+1 corazón</B> por cada uno, hasta <B>{MAX_LIVES_CAP}</B>.
-      </>
-    ),
-  },
-  {
-    key: 'ranking',
-    level: 'basico',
-    accounts: true,
-    Demo: DemoRanking,
-    text: (
-      <>
-        Inicia sesión para competir en el ranking de <B>tu país</B> y del <B>mundo</B>.
-      </>
-    ),
-  },
+  { key: 'tocar', level: 'basico', Demo: DemoTap },
+  { key: 'tiempo', level: 'basico', Demo: DemoGain },
+  { key: 'escapa', level: 'basico', Demo: DemoEscape },
+  { key: 'vidas', level: 'basico', Demo: DemoMiss },
+  { key: 'trampas', level: 'basico', Demo: DemoTrap },
+  { key: 'operaciones', level: 'avanzado', Demo: DemoOps },
+  { key: 'restas', level: 'avanzado', Demo: DemoZero },
+  { key: 'positivos', level: 'avanzado', Demo: DemoPositive },
+  { key: 'corazon', level: 'avanzado', Demo: DemoHeart },
+  { key: 'combos', level: 'basico', Demo: DemoCombo },
+  { key: 'invitar', level: 'basico', accounts: true, Demo: DemoInvite },
+  { key: 'ranking', level: 'basico', accounts: true, Demo: DemoRanking },
 ];
+
+/** Dibuja los trozos de una slide: negrita ({ b }) o rojo de trampa ({ red }). */
+function renderSegs(segs: Seg[]): ReactNode {
+  return segs.map((s, i) =>
+    typeof s === 'string' ? s : 'b' in s ? <B key={i}>{s.b}</B> : <Red key={i}>{s.red}</Red>,
+  );
+}
 
 const SPRING = { duration: 280, easing: Easing.out(Easing.cubic) };
 
@@ -201,6 +109,7 @@ const SPRING = { duration: 280, easing: Easing.out(Easing.cubic) };
  * completo (básico y después avanzado).
  */
 export function Onboarding() {
+  const t = useT();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
@@ -294,10 +203,10 @@ export function Onboarding() {
     <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <View style={[styles.col, { width: W }]}>
         <View style={styles.top}>
-          <Text style={styles.kicker}>{view === 'avanzado' ? 'Nivel avanzado' : '¿Cómo se juega?'}</Text>
+          <Text style={styles.kicker}>{view === 'avanzado' ? t.onboarding.kickerAdvanced : t.onboarding.kicker}</Text>
           {index < last ? (
             <Pressable accessibilityRole="button" hitSlop={10} onPress={close} style={styles.skip}>
-              <Text style={styles.skipT}>Saltar</Text>
+              <Text style={styles.skipT}>{t.onboarding.skip}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -305,27 +214,31 @@ export function Onboarding() {
         <GestureDetector gesture={pan}>
           <View style={styles.viewport} collapsable={false}>
             <Animated.View style={[styles.track, { width: W * slides.length }, track]}>
-              {slides.map((s, i) => (
-                <View key={s.key} style={[styles.slide, { width: W }]} accessibilityElementsHidden={i !== index} importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}>
-                  <s.Demo w={stageW} h={stageH} active={i === index} reduced={reduced} />
-                  <Text style={styles.text}>{s.text}</Text>
-                  {s.note ? <Text style={styles.note}>{s.note}</Text> : null}
-                </View>
-              ))}
+              {slides.map((s, i) => {
+                const txt = t.onboarding.slides[s.key];
+                const note = txt.note(NUMS);
+                return (
+                  <View key={s.key} style={[styles.slide, { width: W }]} accessibilityElementsHidden={i !== index} importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}>
+                    <s.Demo w={stageW} h={stageH} active={i === index} reduced={reduced} />
+                    <Text style={styles.text}>{renderSegs(txt.text(NUMS))}</Text>
+                    {note ? <Text style={styles.note}>{note}</Text> : null}
+                  </View>
+                );
+              })}
             </Animated.View>
           </View>
         </GestureDetector>
 
         <View style={styles.dots}>
           {slides.map((s, i) => (
-            <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={`Ir a la slide ${i + 1}`} hitSlop={6} onPress={() => goTo(i)}>
+            <Pressable key={s.key} accessibilityRole="button" accessibilityLabel={t.onboarding.goToSlide(i + 1)} hitSlop={6} onPress={() => goTo(i)}>
               <View style={[styles.dot, i === index && styles.dotOn]} />
             </Pressable>
           ))}
         </View>
 
         <View style={styles.bottom}>
-          <MainButton title={index < last ? 'Siguiente' : '¡Jugar!'} onPress={index < last ? () => goTo(index + 1) : play} />
+          <MainButton title={index < last ? t.onboarding.next : t.onboarding.play} onPress={index < last ? () => goTo(index + 1) : play} />
         </View>
       </View>
     </View>

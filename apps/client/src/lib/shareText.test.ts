@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { ACHIEVEMENTS, ADD_START, LIFE_STAGE_START, MUL_START, NUM_STEP, TICKS_PER_SECOND, TIERS } from '@tb/engine';
 import { CATALOG, EMPTY_CATALOG_STATS } from '@/cosmetics/catalog';
 import { celebrationFromKey } from '@/game/celebrations';
+import { resetLangForTests } from '@/i18n/lang';
 import { PRIZE_CARD, isPrizeCard } from './shareCardStore';
-import { prizeCardTexts, prizeDetail, prizeShareText, resultText, shareItemOf, stageReached, stageText } from './shareText';
+import { inviteText, prizeCardTexts, prizeDetail, prizeShareText, resultText, shareItemOf, stageReached, stageText } from './shareText';
 
 const secs = (s: number) => s * TICKS_PER_SECOND;
 
@@ -305,5 +306,72 @@ describe('resultText', () => {
   it('no cambió', () => {
     expect(resultText(1)).toBe('¡Destruí 1 bloque en Touched Block! ¿Me superas?');
     expect(resultText(47, 3)).toBe('¡Destruí 47 bloques en Touched Block y voy #3 en el mundo! ¿Me superas?');
+  });
+});
+
+describe('en inglés', () => {
+  beforeEach(() => resetLangForTests('en'));
+
+  it('textos para compartir', () => {
+    expect(resultText(1)).toBe('I destroyed 1 block in Touched Block! Can you beat me?');
+    expect(resultText(47, 3)).toBe("I destroyed 47 blocks in Touched Block and I'm #3 in the world! Can you beat me?");
+    expect(inviteText('ana')).toBe("Play Touched Block! When you sign up, enter my username in 'Who invited you?': @ana");
+  });
+
+  it('etapa alcanzada', () => {
+    expect(stageText(secs(NUM_STEP))).toBe('I reached number 4');
+    expect(stageText(secs(ADD_START))).toBe('I reached additions and subtractions');
+    expect(stageText(secs(MUL_START + 10))).toBe('I reached multiplications and divisions');
+    expect(stageText(secs(LIFE_STAGE_START))).toBe('I reached the 4 s blocks');
+  });
+
+  it('premios: tarjeta y texto sin nada en español', () => {
+    const plata = { kind: 'tier', index: 4 } as const;
+    expect(prizeShareText(plata)).toBe('I earned the Silver badge in Touched Block! Can you beat me?');
+    expect(prizeCardTexts(plata)).toMatchObject({ kicker: 'Badge', title: 'Silver', sub: expect.stringMatching(/^I reached /) });
+    const oro = { kind: 'achievement', id: 'racha', level: 6 } as const;
+    expect(prizeCardTexts(oro)).toMatchObject({ kicker: 'Achievement', title: expect.stringMatching(/ · Gold$/) });
+    expect(prizeShareText(oro)).toMatch(/ · Gold achievement in Touched Block!$/);
+    expect(prizeShareText({ kind: 'item', type: 'palette', id: 'neon' })).toMatch(/^I unlocked the .+ palette in Touched Block! Can you beat me\?$/);
+    expect(prizeCardTexts({ kind: 'item', type: 'background', id: 'bosque' })).toMatchObject({ kicker: 'Background', sub: 'Reward unlocked' });
+    expect(prizeShareText({ kind: 'tier', index: -1 })).toBe('Play Touched Block! Can you beat me?');
+  });
+
+  it('ventana en grande', () => {
+    const stats = { ...EMPTY_CATALOG_STATS, runs: 20, bestTicks: secs(ADD_START + 5), bestStreak: 40 };
+    expect(prizeDetail({ kind: 'tier', index: 3 }, stats)).toMatchObject({
+      kicker: 'Badge',
+      title: 'Bronze',
+      goal: expect.stringMatching(/^You reached .+\.$/),
+      progress: 'Your longest run: 2 min 25 s',
+    });
+    expect(prizeDetail({ kind: 'tier', index: -1 }, EMPTY_CATALOG_STATS)).toMatchObject({
+      title: 'No badge',
+      status: "You don't have it yet",
+      goal: expect.stringMatching(/ to earn Paper\.$/),
+    });
+    expect(prizeDetail({ kind: 'achievement', id: 'racha', level: 2 }, stats)).toMatchObject({
+      material: 'Cardboard',
+      progress: 'Your max combo: 40',
+      next: expect.stringMatching(/^Next: Wood · /),
+    });
+    const ana = { username: 'ana', isMe: false, values: { racha: 137 } };
+    expect(prizeDetail({ kind: 'achievement', id: 'racha', level: 4 }, stats, ana)).toMatchObject({
+      whose: "@ana's",
+      material: 'Bronze',
+      goal: 'Level 4 of 7.',
+      progress: 'Their max combo: 137',
+      next: 'Next: Silver, with a combo of 200 (63 to go)',
+    });
+    const big = { username: 'yo', isMe: true, values: { racha: 1137 } };
+    expect(prizeDetail({ kind: 'achievement', id: 'racha', level: 7 }, stats, big)).toMatchObject({
+      whose: 'Your achievement',
+      progress: 'Your max combo: 1,137',
+      next: 'You have the top material!',
+    });
+    expect(prizeDetail({ kind: 'tier', index: -1 }, EMPTY_CATALOG_STATS, { username: 'ana', isMe: false })).toMatchObject({
+      status: '@ana has no badge yet',
+      goal: expect.stringMatching(/^The first one, Paper, is earned by reaching /),
+    });
   });
 });

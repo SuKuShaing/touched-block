@@ -10,7 +10,6 @@ import {
   TICKS_PER_SECOND,
   TIERS,
   achievementById,
-  achievementGoal,
   achievementLevel,
   achievementMaterial,
   achievementNext,
@@ -35,7 +34,6 @@ import {
   type CatalogStats,
   type CosmeticType,
   SETTING_KEY,
-  TYPE_LABEL,
   TYPE_ORDER,
   fmtCount,
   fmtSeconds,
@@ -44,8 +42,9 @@ import {
   tierGoal,
   tierIndexOfStats,
 } from '@/cosmetics/catalog';
-import { MATERIAL_COLOR, tierColor } from '@/cosmetics/tiers';
+import { MATERIAL_COLOR, achievementGoalText, achievementName, materialName, tierColor, tierName } from '@/cosmetics/tiers';
 import { sounds } from '@/game/sounds';
+import { useT } from '@/i18n';
 import { useMarkCollectionSeen } from '@/lib/collectionNews';
 import { achievementValues } from '@/lib/achievementValues';
 import { levelFor, xpOf } from '@/lib/level';
@@ -100,6 +99,7 @@ function EmptyMedal({ size }: { size: number }) {
 // ---------------------------------------------------------------- insignia
 
 function TierCard({ stats, me, onOpen }: { stats: CatalogStats; me: Me | null; onOpen: (prize: PrizeRef) => void }) {
+  const s = useT().cosmetics.screen;
   const idx = tierIndexOfStats(stats);
   const cur = idx >= 0 ? TIERS[idx] : null;
   const next = idx + 1 < TIERS.length ? TIERS[idx + 1] : null;
@@ -107,46 +107,43 @@ function TierCard({ stats, me, onOpen }: { stats: CatalogStats; me: Me | null; o
   const from = cur ? cur.at : 0;
   const ratio = next ? (best - from) / Math.max(1, next.at - from) : 1;
   const first = TIERS[0];
-  const name = cur ? `Insignia ${cur.name}` : 'Sin insignia';
-  const detail = cur ? `Tu partida más larga: ${fmtSeconds(best)}` : `${tierGoal(first)} para ganar ${first.name}.`;
+  const name = cur ? s.tierName(tierName(cur)) : s.noTier;
+  const detail = cur ? s.longest(fmtSeconds(best)) : s.toEarn(tierGoal(first), tierName(first));
   // con sesión, la insignia pública es la de la cuenta (las partidas de invitado sin guardar no cuentan)
   const serverIdx = me && me.tier !== undefined ? tierIndexOf(me.tier) : null;
 
   return (
-    <Section title="Insignia">
+    <Section title={s.tierSection}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${name}. ${detail.replace(/\.$/, '')}. Ver en grande`}
+        accessibilityLabel={`${name}. ${detail.replace(/\.$/, '')}. ${s.viewLarger}`}
         onPress={() => onOpen({ kind: 'tier', index: idx })}
         style={({ pressed }) => [styles.head, pressed && styles.pressed]}
       >
         {cur ? <TierBadge tier={cur} size="lg" /> : <EmptyMedal size={BADGE_PX.lg} />}
         <View style={styles.flex1}>
-          <Text style={styles.big}>{cur ? cur.name : 'Sin insignia'}</Text>
+          <Text style={styles.big}>{cur ? tierName(cur) : s.noTier}</Text>
           <Text style={styles.muted}>{detail}</Text>
         </View>
       </Pressable>
       {next ? (
         <View style={styles.stack}>
           <View style={styles.inline}>
-            <Text style={styles.label}>Siguiente:</Text>
+            <Text style={styles.label}>{s.next}</Text>
             <TierBadge tier={next} size="sm" />
             <Text style={[styles.label, styles.strong, styles.shrink]}>
-              {next.name} <Text style={styles.normal}>· {lowerFirst(tierGoal(next))}</Text>
+              {tierName(next)} <Text style={styles.normal}>· {lowerFirst(tierGoal(next))}</Text>
             </Text>
           </View>
           <Bar ratio={ratio} color={tierColor(next)} />
           <Text style={styles.small}>
-            {best > 0 ? `Te faltaron ${fmtSeconds(next.at - best)} en tu mejor partida.` : `Te faltan ${fmtSeconds(next.at)}.`}
+            {best > 0 ? s.shortBest(fmtSeconds(next.at - best)) : s.shortNone(fmtSeconds(next.at))}
           </Text>
         </View>
       ) : null}
-      {!next ? <Text style={[styles.label, styles.gold]}>¡Tienes la insignia más alta!</Text> : null}
+      {!next ? <Text style={[styles.label, styles.gold]}>{s.topTier}</Text> : null}
       {serverIdx !== null && serverIdx < idx ? (
-        <Text style={styles.small}>
-          En tu perfil público se ve {serverIdx >= 0 ? TIERS[serverIdx].name : 'sin insignia'}: ahí solo cuentan las partidas guardadas
-          en tu cuenta.
-        </Text>
+        <Text style={styles.small}>{s.publicTier(serverIdx >= 0 ? tierName(TIERS[serverIdx]) : null)}</Text>
       ) : null}
     </Section>
   );
@@ -155,25 +152,22 @@ function TierCard({ stats, me, onOpen }: { stats: CatalogStats; me: Me | null; o
 // ---------------------------------------------------------------- experiencia
 
 function LevelCard({ stats }: { stats: CatalogStats }) {
+  const s = useT().cosmetics.screen;
   const lv = levelFor(xpOf(stats));
   const missing = lv.next - lv.xp;
   return (
-    <Section title="Experiencia">
+    <Section title={s.levelSection}>
       <View style={styles.head}>
         <View style={styles.levelBubble}>
           <Text style={styles.levelN}>{lv.level}</Text>
         </View>
         <View style={styles.flex1}>
-          <Text style={styles.big}>Nivel {lv.level}</Text>
-          <Text style={styles.muted}>
-            {fmtInt(lv.xp)} {lv.xp === 1 ? 'bloque destruido' : 'bloques destruidos'}
-          </Text>
+          <Text style={styles.big}>{s.level(lv.level)}</Text>
+          <Text style={styles.muted}>{s.destroyed(lv.xp, fmtInt(lv.xp))}</Text>
         </View>
       </View>
       <Bar ratio={lv.progress} />
-      <Text style={styles.small}>
-        {missing === 1 ? 'Te falta 1 bloque' : `Te faltan ${fmtInt(missing)} bloques`} para el nivel {lv.level + 1}.
-      </Text>
+      <Text style={styles.small}>{s.toLevel(missing, fmtInt(missing), lv.level + 1)}</Text>
     </Section>
   );
 }
@@ -216,8 +210,6 @@ const Preview = memo(function Preview({ item, locked }: { item: CatalogItem; loc
   }
 });
 
-const TYPE_WORD: Record<CosmeticType, string> = { palette: 'Paleta', sound: 'Sonido', effect: 'Efecto', background: 'Fondo' };
-
 const ItemRow = memo(function ItemRow({
   item,
   stats,
@@ -233,15 +225,16 @@ const ItemRow = memo(function ItemRow({
   last: boolean;
   onPick: (item: CatalogItem) => void;
 }) {
+  const t = useT().cosmetics;
   const unlocked = isUnlocked(item, stats);
-  const miss = unlocked ? null : item.requires === 'accounts' && !loggedIn ? 'necesitas una cuenta' : missingText(item, stats);
+  const miss = unlocked ? null : item.requires === 'accounts' && !loggedIn ? t.missing.account : missingText(item, stats);
   const req = unlocked ? null : `${item.goal}${miss ? ` · ${miss}` : ''}`;
-  const status = selected ? 'En uso' : unlocked ? (item.note ?? null) : null;
+  const status = selected ? t.screen.inUse : unlocked ? (item.note ?? null) : null;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected, disabled: !unlocked }}
-      accessibilityLabel={`${TYPE_WORD[item.type]} ${item.name}${selected ? ', en uso' : unlocked ? '' : `, bloqueado: ${lowerFirst(req ?? '')}`}`}
+      accessibilityLabel={t.screen.itemA11y(t.typeWord[item.type], item.name, selected ? 'on' : unlocked ? 'free' : 'locked', lowerFirst(req ?? ''))}
       disabled={!unlocked}
       onPress={() => onPick(item)}
       style={({ pressed }) => [styles.item, last && styles.itemLast, selected && styles.itemOn, pressed && styles.pressed]}
@@ -348,6 +341,7 @@ function prizeOfStep(id: AchievementId, level: number): CatalogItem | undefined 
 
 /** "Premio: …" del siguiente escalón, con el icono del efecto o la miniatura del fondo. */
 function PrizeLine({ item }: { item: CatalogItem }) {
+  const s = useT().cosmetics.screen;
   return (
     <View style={styles.prize}>
       {item.type === 'effect' ? (
@@ -360,7 +354,7 @@ function PrizeLine({ item }: { item: CatalogItem }) {
           </View>
         </View>
       )}
-      <Text style={styles.prizeT}>Premio: {item.name}</Text>
+      <Text style={styles.prizeT}>{s.reward(item.name)}</Text>
     </View>
   );
 }
@@ -376,8 +370,11 @@ function AchievementRow({
   last: boolean;
   onOpen: (prize: PrizeRef) => void;
 }) {
+  const s = useT().cosmetics.screen;
   const level = achievementLevel(a.id, value);
-  const mat = achievementMaterial(level);
+  const engineMat = achievementMaterial(level);
+  const mat = materialName(level);
+  const name = achievementName(a.id);
   const next = achievementNext(a.id, value);
   const th = achievementById(a.id).thresholds;
   const prev = level > 0 ? th[level - 1] : 0;
@@ -386,23 +383,23 @@ function AchievementRow({
   const pct = a.id === 'mejorReto';
   const detail =
     next === null
-      ? '¡Nivel máximo!'
-      : `${achievementGoal(a.id, level + 1)}${value !== null ? ` · llevas ${fmtInt(v)}${pct ? ' %' : ''}` : ''}`;
+      ? s.maxLevel
+      : `${achievementGoalText(a.id, level + 1)}${value !== null ? s.soFar(fmtInt(v), pct) : ''}`;
   const prize = next === null ? undefined : prizeOfStep(a.id, level + 1);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Logro ${a.name}, ${mat ?? 'sin material'}. ${detail}${prize ? `. Premio: ${prize.name}` : ''}. Ver en grande`}
+      accessibilityLabel={s.achA11y(name, mat, detail, prize ? prize.name : null)}
       onPress={() => onOpen({ kind: 'achievement', id: a.id, level })}
       style={({ pressed }) => [styles.item, last && styles.itemLast, pressed && styles.pressed]}
     >
       <AchievementIcon id={a.id} level={level} size="md" />
       <View style={styles.itemText}>
         <Text style={styles.itemName}>
-          {a.name}
+          {name}
           {mat ? <Text style={styles.matT}> · {mat}</Text> : null}
         </Text>
-        <Bar ratio={ratio} color={mat ? MATERIAL_COLOR[mat] : C.accent} />
+        <Bar ratio={ratio} color={engineMat ? MATERIAL_COLOR[engineMat] : C.accent} />
         <Text style={styles.small}>{detail}</Text>
         {prize ? <PrizeLine item={prize} /> : null}
       </View>
@@ -413,10 +410,11 @@ function AchievementRow({
 // ---------------------------------------------------------------- galería (APK de prueba)
 
 function GalleryCell({ caption, label, onPress, children }: { caption: string; label: string; onPress: () => void; children: ReactNode }) {
+  const s = useT().cosmetics.screen;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label}. Ver en grande`}
+      accessibilityLabel={`${label}. ${s.viewLarger}`}
       onPress={onPress}
       style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
     >
@@ -428,29 +426,30 @@ function GalleryCell({ caption, label, onPress, children }: { caption: string; l
 
 /** Todas las insignias y los materiales de cada logro (también vacíos), para verlos en grande y compartirlos. */
 function TestGallery({ onOpen }: { onOpen: (prize: PrizeRef) => void }) {
+  const t = useT().cosmetics;
   return (
-    <Section title="Galería de prueba">
-      <Text style={styles.small}>Solo en esta versión de prueba. Toca uno para verlo en grande y compartirlo.</Text>
-      <Text style={styles.itemName}>Insignias</Text>
+    <Section title={t.screen.gallery}>
+      <Text style={styles.small}>{t.screen.galleryHelp}</Text>
+      <Text style={styles.itemName}>{t.screen.galleryTiers}</Text>
       <View style={styles.gallery}>
-        {TIERS.map((t) => (
-          <GalleryCell key={t.name} caption={t.name} label={`Insignia ${t.name}`} onPress={() => onOpen({ kind: 'tier', index: t.index })}>
-            <TierBadge tier={t} size={GALLERY_PX} />
+        {TIERS.map((tier) => (
+          <GalleryCell key={tier.index} caption={tierName(tier)} label={t.screen.tierName(tierName(tier))} onPress={() => onOpen({ kind: 'tier', index: tier.index })}>
+            <TierBadge tier={tier} size={GALLERY_PX} />
           </GalleryCell>
         ))}
       </View>
       {ACHIEVEMENTS.map((a) => (
         <View key={a.id} style={styles.stack}>
-          <Text style={styles.itemName}>{a.name}</Text>
+          <Text style={styles.itemName}>{achievementName(a.id)}</Text>
           <View style={styles.gallery}>
             {/* 0 = vacío; 1 … 7 = Papel … Diamante */}
             {[0, ...a.thresholds.map((_, i) => i + 1)].map((level) => {
-              const caption = achievementMaterial(level) ?? 'Vacío';
+              const caption = materialName(level) ?? t.screen.empty;
               return (
                 <GalleryCell
                   key={level}
                   caption={caption}
-                  label={`Logro ${a.name}, ${caption}`}
+                  label={t.screen.galleryAch(achievementName(a.id), caption)}
                   onPress={() => onOpen({ kind: 'achievement', id: a.id, level })}
                 >
                   <AchievementIcon id={a.id} level={level} size={GALLERY_PX} />
@@ -475,6 +474,8 @@ function TestGallery({ onOpen }: { onOpen: (prize: PrizeRef) => void }) {
  * Volver. El APK de prueba (`config.unlockAll`) lo dice arriba y añade una galería de premios.
  */
 export function CollectionScreen() {
+  const t = useT().cosmetics;
+  const s = t.screen;
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const viewer = useViewer();
@@ -507,8 +508,8 @@ export function CollectionScreen() {
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {features.accounts ? null : (
         <View style={styles.top}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Volver" hitSlop={10} onPress={back} style={styles.backBtn}>
-            <Text style={styles.backT}>‹ Volver</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={s.backA11y} hitSlop={10} onPress={back} style={styles.backBtn}>
+            <Text style={styles.backT}>{s.back}</Text>
           </Pressable>
         </View>
       )}
@@ -516,24 +517,22 @@ export function CollectionScreen() {
         contentContainerStyle={[styles.content, { paddingTop: features.accounts ? 24 : 4, paddingBottom: 28 + insets.bottom + tabSpace }]}
       >
         <Text style={styles.title} accessibilityRole="header">
-          Colección
+          {s.title}
         </Text>
-        <Text style={styles.intro}>Tus premios cambian cómo se ve y suena el juego, nunca las reglas.</Text>
-        {config.unlockAll ? <Text style={styles.testMode}>MODO PRUEBA</Text> : null}
+        <Text style={styles.intro}>{s.intro}</Text>
+        {config.unlockAll ? <Text style={styles.testMode}>{s.testMode}</Text> : null}
 
         {features.accounts && !viewer.loggedIn ? (
           <View style={styles.guest}>
-            <Text style={[styles.label, styles.flex1]}>
-              Inicia sesión para guardar tus logros. Lo que ganes como invitado queda solo en este dispositivo.
-            </Text>
-            <SmallButton title="Iniciar sesión" onPress={() => router.navigate('/perfil')} />
+            <Text style={[styles.label, styles.flex1]}>{s.guest}</Text>
+            <SmallButton title={s.signIn} onPress={() => router.navigate('/perfil')} />
           </View>
         ) : null}
 
         <TierCard stats={stats} me={me} onOpen={open} />
         <LevelCard stats={stats} />
 
-        <Section title="Logros">
+        <Section title={s.achievements}>
           <View style={styles.list}>
             {achievements.map((a, i) => (
               <AchievementRow key={a.id} a={a} value={values[a.id]} last={i === achievements.length - 1} onOpen={open} />
@@ -545,7 +544,7 @@ export function CollectionScreen() {
           const items = CATALOG.filter((i) => i.type === type && listed(i));
           const chosen = active[SETTING_KEY[type]];
           return (
-            <Section key={type} title={TYPE_LABEL[type]}>
+            <Section key={type} title={t.typeLabel[type]}>
               <PrizeList
                 rows={items.map((it, i) => (
                   <ItemRow
@@ -567,7 +566,7 @@ export function CollectionScreen() {
 
         {config.unlockAll ? <TestGallery onOpen={openDemo} /> : null}
 
-        <Text style={styles.foot}>Lo que eliges se guarda en este dispositivo.</Text>
+        <Text style={styles.foot}>{s.foot}</Text>
       </ScrollView>
       <PrizeModal prize={shown?.prize ?? null} stats={shown?.demo ? galleryStats(shown.prize) : stats} onClose={() => setShown(null)} />
     </View>

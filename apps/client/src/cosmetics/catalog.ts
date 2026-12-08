@@ -4,15 +4,15 @@ import {
   TIERS,
   type TierStep,
   achievementById,
-  achievementGoal,
   achievementLevel,
-  achievementMaterial,
   tierIndexForTicks,
 } from '@tb/engine';
 import { config } from '@/config';
+import { DICTS, fmtInt, tr } from '@/i18n';
 import { achievementValues } from '@/lib/achievementValues';
 import { levelStart, xpOf } from '@/lib/level';
 import type { BackgroundId, EffectId, PaletteId, SoundId } from './ids';
+import { achievementGoalText, achievementName, materialName, tierName, tierTodo } from './tiers';
 
 /**
  * Catálogo de premios cosméticos (plan, fase 2.4). Ninguno da ventaja. Nada se "entrega" ni se
@@ -73,14 +73,18 @@ export type Requirement =
 /** Escalón de un logro que puede pedir un premio. */
 export type AchievementStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
+/**
+ * Un premio. `name`, `goal` y `note` se leen en el idioma actual cada vez que se consultan (son
+ * getters sobre `t.cosmetics.items`): el catálogo se arma al cargar el módulo, sus textos no.
+ */
 export interface CatalogItem {
   id: string;
   type: CosmeticType;
-  name: string;
+  readonly name: string;
   /** Requisito en palabras ("Llega a las sumas y restas"). */
-  goal: string;
+  readonly goal: string;
   /** Aclaración opcional ("Pensada para daltónicos"). */
-  note?: string;
+  readonly note?: string;
   req: Requirement;
   /**
    * Función que tiene que existir para poder ganarlo: `accounts` (invitar amigos) o `daily`
@@ -104,43 +108,33 @@ export type Selection = Record<SelectionKey, string>;
 export const DEFAULT_SELECTION: Selection = { palette: 'clasica', soundPack: '8bits', effect: 'normal', background: 'liso' };
 
 export const TYPE_ORDER: readonly CosmeticType[] = ['palette', 'sound', 'effect', 'background'];
-export const TYPE_LABEL: Record<CosmeticType, string> = {
-  palette: 'Paletas',
-  sound: 'Sonidos',
-  effect: 'Efectos al destruir',
-  background: 'Fondos del campo',
-};
-
 // ---- requisitos ----
 
-/** "Llegar a las sumas y restas" (motor) → "Llega a las sumas y restas". */
-const imperative = (goal: string) => goal.replace(/^Llegar\b/, 'Llega').replace(/^Terminar\b/, 'Termina');
-
-/** Requisito de una insignia, dicho al jugador: "Llega a las sumas y restas". */
-export const tierGoal = (t: TierStep) => imperative(t.goal);
+/** Requisito de una insignia, dicho al jugador: "Llega a las sumas y restas" (idioma actual). */
+export const tierGoal = (t: TierStep) => tierTodo(t);
 
 const ALWAYS: Requirement = { kind: 'always' };
-/** 1650 → "1.650" (separador de miles en español, sin depender de Intl). */
-export const fmtCount = (n: number) => String(Math.max(0, Math.floor(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-const plural = (n: number, one: string, many: string) => `${fmtCount(n)} ${n === 1 ? one : many}`;
+/** 1650 → "1.650" (en inglés "1,650"): separador de miles del idioma actual, sin depender de Intl. */
+export const fmtCount = (n: number) => fmtInt(Math.max(0, Math.floor(n)));
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 function goalOf(req: Requirement): string {
+  const g = tr().cosmetics.goal;
   switch (req.kind) {
     case 'always':
-      return 'Disponible desde el inicio';
+      return g.always;
     case 'runs':
-      return `Termina ${plural(req.n, 'partida', 'partidas')}`;
+      return g.runs(req.n, fmtCount(req.n));
     case 'tier': {
       const t = TIERS[req.index];
-      return `Insignia ${t.name} · ${tierGoal(t)}`;
+      return g.tier(tierName(t), tierGoal(t));
     }
     case 'level':
-      return `Llega al nivel ${req.n}`;
+      return g.level(req.n);
     case 'invited':
-      return `Invita a ${plural(req.n, 'amigo', 'amigos')}`;
+      return g.invited(req.n, fmtCount(req.n));
     case 'achievement':
-      return `Logro ${achievementById(req.id).name} · ${achievementMaterial(req.level)} (${lowerFirst(achievementGoal(req.id, req.level))})`;
+      return g.achievement(achievementName(req.id), materialName(req.level) ?? '', lowerFirst(achievementGoalText(req.id, req.level)));
   }
 }
 
@@ -151,16 +145,38 @@ function requiresOf(req: Requirement): CatalogItem['requires'] {
   return undefined;
 }
 
-function item(id: string, type: CosmeticType, name: string, req: Requirement, note?: string): CatalogItem {
+type ItemText = { name: string; note?: string };
+/** Nombre y aclaración de un premio en un diccionario (los ids son los de `ids.ts`). */
+const textIn = (items: typeof DICTS.es.cosmetics.items, type: CosmeticType, id: string): ItemText | undefined =>
+  (items[type] as Record<string, ItemText>)[id];
+
+function item(id: string, type: CosmeticType, req: Requirement): CatalogItem {
   const requires = requiresOf(req);
-  return { id, type, name, goal: goalOf(req), req, ...(note ? { note } : {}), ...(requires ? { requires } : {}) };
+  const text = () => textIn(tr().cosmetics.items, type, id) ?? textIn(DICTS.es.cosmetics.items, type, id);
+  const out = {
+    id,
+    type,
+    req,
+    get name() {
+      return text()?.name ?? id;
+    },
+    get goal() {
+      return goalOf(req);
+    },
+    ...(requires ? { requires } : {}),
+  } as CatalogItem;
+  // la aclaración existe solo en los premios que la tienen (igual en los dos idiomas)
+  if (textIn(DICTS.es.cosmetics.items, type, id)?.note !== undefined) {
+    Object.defineProperty(out, 'note', { enumerable: true, get: () => text()?.note });
+  }
+  return out;
 }
 
-// uno por tipo, para que un id mal escrito no compile
-const palette = (id: PaletteId, name: string, req: Requirement, note?: string) => item(id, 'palette', name, req, note);
-const sound = (id: SoundId, name: string, req: Requirement, note?: string) => item(id, 'sound', name, req, note);
-const effect = (id: EffectId, name: string, req: Requirement, note?: string) => item(id, 'effect', name, req, note);
-const background = (id: BackgroundId, name: string, req: Requirement, note?: string) => item(id, 'background', name, req, note);
+// uno por tipo, para que un id mal escrito no compile; nombres y aclaraciones en `i18n/strings/cosmetics.ts`
+const palette = (id: PaletteId, req: Requirement) => item(id, 'palette', req);
+const sound = (id: SoundId, req: Requirement) => item(id, 'sound', req);
+const effect = (id: EffectId, req: Requirement) => item(id, 'effect', req);
+const background = (id: BackgroundId, req: Requirement) => item(id, 'background', req);
 
 const tier = (index: number): Requirement => ({ kind: 'tier', index });
 const level = (n: number): Requirement => ({ kind: 'level', n });
@@ -170,64 +186,64 @@ const ach = (id: AchievementId, step: AchievementStep): Requirement => ({ kind: 
 /** Los 55 premios, en el orden en que se muestran. */
 export const CATALOG: readonly CatalogItem[] = [
   // paletas: por nivel (Amistad, invitando)
-  palette('clasica', 'Clásica', ALWAYS),
-  palette('contraste', 'Alto contraste', ALWAYS, 'Pensada para daltónicos'), // gratis (D9)
-  palette('pastel', 'Pastel', level(3)),
-  palette('neon', 'Neón', level(7)),
-  palette('tenue', 'Tenue', level(9), 'Relleno atenuado, borde intenso'),
-  palette('cristal', 'Cristal', level(12), 'Translúcida, con brillo'),
-  palette('retro', 'Retro', level(15)),
-  palette('boton', 'Botón', level(16), 'Relieve interior de botón'),
-  palette('contorno', 'Contorno', level(18), 'Borde intenso, relleno translúcido'),
-  palette('degrade', 'Degradé', level(22), 'Degradé sutil, relleno opaco'),
-  palette('dorado', 'Dorado', level(25)),
-  palette('esmerilado', 'Esmerilado', level(27), 'Vidrio esmerilado, color insinuado'),
-  palette('diamante', 'Diamante', level(30), 'Con brillo'),
-  palette('constancia', 'Amistad', invited(2)),
+  palette('clasica', ALWAYS),
+  palette('contraste', ALWAYS), // gratis (D9)
+  palette('pastel', level(3)),
+  palette('neon', level(7)),
+  palette('tenue', level(9)),
+  palette('cristal', level(12)),
+  palette('retro', level(15)),
+  palette('boton', level(16)),
+  palette('contorno', level(18)),
+  palette('degrade', level(22)),
+  palette('dorado', level(25)),
+  palette('esmerilado', level(27)),
+  palette('diamante', level(30)),
+  palette('constancia', invited(2)),
   // sonidos: desde Marimba, uno por insignia
-  sound('8bits', '8 bits', ALWAYS),
-  sound('suave', 'Suave', { kind: 'runs', n: 1 }),
-  sound('marimba', 'Marimba', tier(0)),
-  sound('palitos', 'Palitos', tier(1), 'Dos palitos de madera que chocan'),
-  sound('electronico', 'Electrónico', tier(2), 'Sintetizador: sierras con filtro que se cierra'),
-  sound('viento', 'Viento', tier(3), 'Flauta: soplo suave con vibrato'),
-  sound('piano', 'Piano', tier(4), 'Piano sintético: cuerdas y golpe de martillo'),
-  sound('guitarra', 'Guitarra eléctrica', tier(5), 'Distorsionada: toque con la palma, acorde al destruir'),
-  sound('futurista', 'Futurista', tier(6), 'Tonos metálicos que suben, con eco'),
+  sound('8bits', ALWAYS),
+  sound('suave', { kind: 'runs', n: 1 }),
+  sound('marimba', tier(0)),
+  sound('palitos', tier(1)),
+  sound('electronico', tier(2)),
+  sound('viento', tier(3)),
+  sound('piano', tier(4)),
+  sound('guitarra', tier(5)),
+  sound('futurista', tier(6)),
   // efectos al destruir: por logro (Corazones, invitando)
-  effect('normal', 'Clásico', ALWAYS),
-  effect('chispas', 'Chispas', ach('partidas', 1)),
-  effect('emojis', 'Emojis', ach('diasReto', 1), 'Emojis que saltan: 🎉 ⭐ 🔥 💥 😎 😍 💯 ✨'),
-  effect('confeti', 'Confeti', ach('racha', 2)),
-  effect('burbujas', 'Burbujas', ach('mejorReto', 2), 'Burbujas con reflejo que suben y revientan'),
-  effect('ondas', 'Ondas', ach('diasReto', 3), 'Anillos que se expanden y gotas'),
-  effect('rayos', 'Rayos', ach('racha', 4), 'Rayos en zigzag con un destello'),
-  effect('monedas', 'Monedas', ach('partidas', 4), 'Monedas que giran y caen'),
-  effect('pixeles', 'Píxeles', ach('racha', 7), 'El bloque se rompe en píxeles que saltan y caen, como en 8 bits'),
-  effect('fugaces', 'Estrellas fugaces', ach('diasReto', 7), 'Estrellas con estela que cruzan el bloque en diagonal'),
-  effect('fuegos', 'Fuegos artificiales', ach('mejorReto', 7), 'Un cohete sube y estalla en chispas'),
-  effect('corazones', 'Corazones', invited(1)),
+  effect('normal', ALWAYS),
+  effect('chispas', ach('partidas', 1)),
+  effect('emojis', ach('diasReto', 1)),
+  effect('confeti', ach('racha', 2)),
+  effect('burbujas', ach('mejorReto', 2)),
+  effect('ondas', ach('diasReto', 3)),
+  effect('rayos', ach('racha', 4)),
+  effect('monedas', ach('partidas', 4)),
+  effect('pixeles', ach('racha', 7)),
+  effect('fugaces', ach('diasReto', 7)),
+  effect('fuegos', ach('mejorReto', 7)),
+  effect('corazones', invited(1)),
   // fondos del campo: por logro (Bosque nocturno, invitando)
-  background('liso', 'Liso', ALWAYS),
-  background('grilla', 'Grilla', ach('racha', 1)),
-  background('rayas', 'Rayas', ach('mejorReto', 1), 'Rayas diagonales violetas, del morado al azul'),
-  background('estrellas', 'Estrellas', ach('partidas', 2)),
-  background('puntos', 'Puntos', ach('diasReto', 2), 'Puntos violetas y celestes sobre azul índigo'),
-  background('circuito', 'Circuito', ach('racha', 3), 'Pistas de placa electrónica sobre verde azulado'),
-  background('aurora', 'Aurora', ach('partidas', 3)),
-  background('hexagonos', 'Hexágonos', ach('mejorReto', 3), 'Panal de líneas celestes sobre azul'),
-  background('atardecer', 'Atardecer', ach('diasReto', 4), 'Del azul índigo al ámbar, con el sol tras los montes'),
-  background('topografia', 'Topografía', ach('mejorReto', 4), 'Curvas de nivel doradas sobre verde oliva'),
-  background('oceano', 'Océano', ach('racha', 5), 'Agua azul con rayos de luz y burbujas'),
-  background('ciudad', 'Ciudad nocturna', ach('partidas', 5), 'Rascacielos con ventanas encendidas'),
-  background('cristales', 'Cristales', ach('diasReto', 5), 'Cuarzos turquesas y violetas'),
-  background('lluvia', 'Lluvia', ach('mejorReto', 5), 'Lluvia azul acero que cae (animado)'),
-  background('nebulosa', 'Nebulosa', ach('racha', 6), 'Nubes de gas violetas, turquesas y magentas'),
-  background('nieve', 'Nieve', ach('partidas', 6), 'Copos que bajan sobre lomas nevadas (animado)'),
-  background('luciernagas', 'Luciérnagas', ach('diasReto', 6), 'Luces que laten sobre el pasto (animado)'),
-  background('vitral', 'Vitral', ach('mejorReto', 6), 'Vidrios de colores con uniones de plomo'),
-  background('galaxia', 'Galaxia', ach('partidas', 7), 'Una galaxia espiral que gira muy lento (animado)'),
-  background('bosque', 'Bosque nocturno', invited(3), 'Pinos verdes bajo la luna'),
+  background('liso', ALWAYS),
+  background('grilla', ach('racha', 1)),
+  background('rayas', ach('mejorReto', 1)),
+  background('estrellas', ach('partidas', 2)),
+  background('puntos', ach('diasReto', 2)),
+  background('circuito', ach('racha', 3)),
+  background('aurora', ach('partidas', 3)),
+  background('hexagonos', ach('mejorReto', 3)),
+  background('atardecer', ach('diasReto', 4)),
+  background('topografia', ach('mejorReto', 4)),
+  background('oceano', ach('racha', 5)),
+  background('ciudad', ach('partidas', 5)),
+  background('cristales', ach('diasReto', 5)),
+  background('lluvia', ach('mejorReto', 5)),
+  background('nebulosa', ach('racha', 6)),
+  background('nieve', ach('partidas', 6)),
+  background('luciernagas', ach('diasReto', 6)),
+  background('vitral', ach('mejorReto', 6)),
+  background('galaxia', ach('partidas', 7)),
+  background('bosque', invited(3)),
 ];
 
 /** Premio por tipo e id (o undefined). */
@@ -306,35 +322,35 @@ export function fmtSeconds(sec: number): string {
 export function missingText(item: CatalogItem, s: CatalogStats): string | null {
   const req = item.req;
   if (isUnlocked(item, s)) return null;
+  const m = tr().cosmetics.missing;
   switch (req.kind) {
     case 'always':
       return null;
     case 'runs': {
       const n = req.n - s.runs;
       if (s.runs <= 0) return null;
-      return `te ${n === 1 ? 'falta' : 'faltan'} ${plural(n, 'partida', 'partidas')}`;
+      return m.runs(n, fmtCount(n));
     }
     case 'tier': {
       const missing = (TIERS[req.index].at * TICKS_PER_SECOND - s.bestTicks) / TICKS_PER_SECOND;
-      return `${s.bestTicks > 0 ? 'te faltaron' : 'te faltan'} ${fmtSeconds(missing)}`;
+      return m.time(s.bestTicks > 0, fmtSeconds(missing));
     }
     case 'level': {
       const n = levelStart(req.n) - xpOf(s);
-      return `te ${n === 1 ? 'falta' : 'faltan'} ${plural(n, 'bloque', 'bloques')}`;
+      return m.blocks(n, fmtCount(n));
     }
     case 'invited': {
       if (s.invitedCount <= 0) return null;
       const n = req.n - s.invitedCount;
-      return `te ${n === 1 ? 'falta' : 'faltan'} ${plural(n, 'amigo', 'amigos')}`;
+      return m.friends(n, fmtCount(n));
     }
     case 'achievement': {
       // sin avance (o sin un número que decir) queda solo el requisito
       const value = achievementValues(s)[req.id] ?? 0;
       if (req.id === 'mejorReto' || value <= 0) return null;
       const n = achievementById(req.id).thresholds[req.level - 1] - value;
-      if (req.id === 'partidas') return `te ${n === 1 ? 'falta' : 'faltan'} ${plural(n, 'partida', 'partidas')}`;
-      const verb = n === 1 ? 'te faltó' : 'te faltaron';
-      return `${verb} ${req.id === 'racha' ? plural(n, 'bloque seguido', 'bloques seguidos') : plural(n, 'día', 'días')}`;
+      if (req.id === 'partidas') return m.runs(n, fmtCount(n));
+      return req.id === 'racha' ? m.combo(n, fmtCount(n)) : m.days(n, fmtCount(n));
     }
   }
 }

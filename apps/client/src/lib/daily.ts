@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
+  ADD_START,
   DAILY_ATTEMPTS_ACCOUNT,
   DAILY_ATTEMPTS_GUEST,
   DAILY_EPOCH,
@@ -12,8 +13,11 @@ import {
   dailyStreak,
   dayIndex,
   isDateKey,
+  LIFE_STAGE_START,
+  MUL_START,
   weekdayOf,
 } from '@tb/engine';
+import { tr } from '@/i18n';
 import { lifecycle } from '@/platform/lifecycle';
 import { storage } from '@/platform/storage';
 
@@ -98,16 +102,14 @@ export function fmtCountdown(ms: number): string {
 /** Cuenta regresiva para leer en voz alta: "5 h 12 min", "12 min", "menos de 1 min". */
 export function countdownWords(ms: number): string {
   const min = Math.floor(Math.max(0, ms) / 60_000);
-  if (min < 1) return 'menos de 1 min';
+  if (min < 1) return tr().daily.lessThanMin;
   const h = Math.floor(min / 60);
   const m = min % 60;
   return h > 0 ? (m > 0 ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
 }
 
-/** 12 → "12.º". */
-export const ordinal = (n: number) => `${n}.º`;
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** 12 → "12.º" (en inglés, "12th"). */
+export const ordinal = (n: number) => tr().daily.ordinal(n);
 
 // ---------------------------------------------------------------- el reto de una fecha
 
@@ -119,14 +121,56 @@ export interface DailyInfo {
   mods: GameMods | null;
 }
 
-/** Número, modificador y título del reto de esa fecha, calculados con el motor (sin red). */
+/**
+ * Título del modificador del día en el idioma actual, a partir de los modificadores (los textos
+ * del motor, `DAILY_CYCLE`, están en español; en español da exactamente lo mismo). Si llega una
+ * combinación que el cliente no conoce (una API más nueva), se usa `fallback` tal cual.
+ */
+export function dailyTitle(mods: GameMods | null | undefined, fallback: string): string {
+  const t = tr().daily.mod;
+  if (!mods) return t.normal;
+  const { startAt, only, lives, noRed, ...rest } = mods;
+  if (Object.keys(rest).length > 0) return fallback;
+  const has = (startAt !== undefined ? 'S' : '') + (only !== undefined ? 'O' : '') + (lives !== undefined ? 'L' : '') + (noRed ? 'R' : '');
+  switch (has) {
+    case '':
+      return t.normal;
+    case 'S':
+      if (startAt === ADD_START) return t.toAdd;
+      if (startAt === MUL_START) return t.toMul;
+      if (startAt === LIFE_STAGE_START) return t.toFinal;
+      return fallback;
+    case 'L':
+      return lives === 1 ? t.oneLife : t.lives(lives as number);
+    case 'R':
+      return t.noRed;
+    case 'O':
+      return only === 'num' ? t.onlyNum : only === 'add' ? t.onlyAdd : t.onlyMul;
+    case 'SO':
+      return only === 'mul' && startAt === MUL_START ? t.onlyMul : fallback;
+    case 'SOL':
+      return only === 'mul' && startAt === MUL_START ? t.mulLives(lives as number) : fallback;
+    case 'SR':
+      return startAt === ADD_START ? t.addNoRed : fallback;
+    default:
+      return fallback;
+  }
+}
+
+/** Título del reto que trae la API (`GET /daily`, `POST /runs`…) en el idioma actual. */
+export const dailyTitleOf = (d: { title: string; mods?: GameMods | null }) => dailyTitle(d.mods, d.title);
+
+/**
+ * Número, modificador y título del reto de esa fecha, calculados con el motor (sin red). El
+ * título sale en el idioma actual: quien lo dibuja debe volver a llamarla al cambiar el idioma.
+ */
 export function dailyInfo(date: DateKey): DailyInfo {
   const { mods, title } = dailyModsFor(date);
-  return { date, number: dailyNumber(date), title, mods };
+  return { date, number: dailyNumber(date), title: dailyTitle(mods, title), mods };
 }
 
 /** "Hoy: directo a las sumas". */
-export const todayLine = (title: string) => `Hoy: ${title.charAt(0).toLowerCase()}${title.slice(1)}`;
+export const todayLine = (title: string) => tr().daily.todayLine(`${title.charAt(0).toLowerCase()}${title.slice(1)}`);
 
 /** Intentos como puntos: los que quedan llenos (●●○ = quedan 2 de 3). */
 export function attemptDots(left: number, max: number): string {
@@ -137,8 +181,7 @@ export function attemptDots(left: number, max: number): string {
 
 /** "Te quedan 2 intentos", "Te queda 1 intento", "Sin intentos por hoy". */
 export function attemptsText(left: number): string {
-  if (left <= 0) return 'Sin intentos por hoy';
-  return left === 1 ? 'Te queda 1 intento' : `Te quedan ${left} intentos`;
+  return tr().daily.attemptsLeft(left);
 }
 
 // ---------------------------------------------------------------- posición
@@ -148,26 +191,25 @@ export function attemptsText(left: number): string {
  * (o "Habrías quedado 2.º de 4" para un invitado). Con 1 jugador: "Eres el primero en jugarlo".
  */
 export function positionText(r: { rank: number; total: number; betterThanPct: number }, guest = false): string {
+  const t = tr().daily.position;
   if (guest) {
-    const base = `Habrías quedado ${ordinal(r.rank)} de ${r.total}`;
-    return r.total >= PCT_MIN_PLAYERS ? `${base} (mejor que el ${r.betterThanPct} %)` : base;
+    const base = t.guest(ordinal(r.rank), r.total);
+    return r.total >= PCT_MIN_PLAYERS ? t.guestPct(base, r.betterThanPct) : base;
   }
-  if (r.total >= PCT_MIN_PLAYERS) return `Mejor que el ${r.betterThanPct} %`;
-  if (r.total <= 1) return 'Eres el primero en jugarlo hoy';
-  return `Vas ${ordinal(r.rank)} de ${r.total}`;
+  if (r.total >= PCT_MIN_PLAYERS) return t.pct(r.betterThanPct);
+  if (r.total <= 1) return t.first;
+  return t.rank(ordinal(r.rank), r.total);
 }
 
 /** "Superaste a 2 de tus 3 amigos" (null si ningún amigo jugó). */
 export function friendsText(f: { beaten: number; total: number }): string | null {
   if (!(f.total > 0)) return null;
-  if (f.beaten >= f.total) return f.total === 1 ? 'Superaste a tu amigo que jugó hoy' : `¡Superaste a tus ${f.total} amigos que jugaron hoy!`;
-  if (f.beaten === 0) return f.total === 1 ? 'Tu amigo que jugó hoy va mejor que tú' : `Tus ${f.total} amigos que jugaron hoy van mejor que tú`;
-  return `Superaste a ${f.beaten} de tus ${f.total} amigos que jugaron hoy`;
+  return tr().daily.friends(f.beaten, f.total);
 }
 
 /** "Racha: 4 días" (null sin racha). */
 export function streakText(current: number): string | null {
-  return current > 0 ? `Racha: ${plural(current, 'día', 'días')}` : null;
+  return current > 0 ? tr().daily.streak(current) : null;
 }
 
 export interface YesterdaySummary {
@@ -179,22 +221,19 @@ export interface YesterdaySummary {
 
 /** "Ayer quedaste 12.º de 80. Ganó @jose con 91." / "Ayer ganó @jose con 91 bloques (80 jugadores)." */
 export function yesterdayText(y: YesterdaySummary): string {
-  const players = plural(y.total, 'jugador', 'jugadores');
-  if (y.rank === 1) return y.total > 1 ? `¡Ayer ganaste el reto! Jugaron ${players}.` : 'Ayer fuiste el único en jugar el reto.';
-  if (y.rank) return `Ayer quedaste ${ordinal(y.rank)} de ${y.total}. Ganó @${y.winner.username} con ${y.winner.killed}.`;
-  return `Ayer ganó @${y.winner.username} con ${plural(y.winner.killed, 'bloque', 'bloques')} (${players}).`;
+  const t = tr().daily.yesterday;
+  if (y.rank === 1) return y.total > 1 ? t.wonMany(y.total) : t.wonAlone;
+  if (y.rank) return t.ranked(ordinal(y.rank), y.total, y.winner.username, y.winner.killed);
+  return t.winner(y.winner.username, y.winner.killed, y.total);
 }
 
 // ---------------------------------------------------------------- semana
 
-export const WEEK_LABELS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'] as const;
-const WEEK_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'] as const;
-
 export interface WeekDay {
   date: DateKey;
-  /** L M M J V S D */
+  /** L M M J V S D (en inglés, M T W T F S S; `weekLabels` del diccionario). */
   label: string;
-  /** "lunes"… (para lectores de pantalla). */
+  /** "lunes"… / "Monday"… (para lectores de pantalla). */
   name: string;
   played: boolean;
   today: boolean;
@@ -206,9 +245,10 @@ export function weekStrip(today: DateKey, played: readonly string[]): WeekDay[] 
   const set = new Set(played);
   const monday = addDays(today, -weekdayOf(today));
   const t = dayIndex(today);
-  return WEEK_LABELS.map((label, i) => {
+  const { weekLabels, weekNames } = tr().daily;
+  return weekLabels.map((label, i) => {
     const date = addDays(monday, i);
-    return { date, label, name: WEEK_NAMES[i], played: set.has(date), today: date === today, future: dayIndex(date) > t };
+    return { date, label, name: weekNames[i], played: set.has(date), today: date === today, future: dayIndex(date) > t };
   });
 }
 
@@ -507,7 +547,7 @@ export function dailyStatus(o: { date: DateKey; loggedIn: boolean; server?: Dail
   const attemptsLeft = Math.max(0, attemptsMax - attemptsUsed);
   return {
     ...info,
-    ...(server ? { number: server.number, title: server.title, mods: server.mods } : {}),
+    ...(server ? { number: server.number, title: dailyTitle(server.mods, server.title), mods: server.mods } : {}),
     attemptsMax,
     attemptsUsed: Math.min(attemptsUsed, attemptsMax),
     attemptsLeft,
@@ -587,8 +627,7 @@ export function runsToUnlock(o: UnlockState): number | null {
 }
 
 /** "Te faltan 2 partidas para desbloquear el reto del día y las misiones." */
-export const unlockHintText = (left: number) =>
-  `Te ${left === 1 ? 'falta 1 partida' : `faltan ${left} partidas`} para desbloquear el reto del día y las misiones.`;
+export const unlockHintText = (left: number) => tr().daily.unlockHint(left);
 
 /** Parámetro del enlace que comparte el reto: `https://web.touchedblock.app/?diario=1`. */
 export const DAILY_PARAM = 'diario';
@@ -601,7 +640,7 @@ export function readDailyParam(params: Record<string, unknown> | null | undefine
 }
 
 /** Botón principal después de una partida del reto: "Otro intento (quedan 2)" / "Otro intento (queda 1)". */
-export const anotherAttemptText = (left: number) => `Otro intento (${left === 1 ? 'queda 1' : `quedan ${left}`})`;
+export const anotherAttemptText = (left: number) => tr().daily.anotherAttempt(left);
 
 export type HomeCard = 'daily' | 'install' | null;
 

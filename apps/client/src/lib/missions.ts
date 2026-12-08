@@ -1,5 +1,6 @@
-import { type DateKey, type DayAgg, addDays, dailyModsFor, dayIndex, isDateKey, missionProgress, missionsFor } from '@tb/engine';
+import { type DateKey, type DayAgg, MILESTONES, addDays, dailyModsFor, dayIndex, isDateKey, missionProgress, missionsFor } from '@tb/engine';
 import type { MissionView } from '@/api/daily';
+import { tr } from '@/i18n';
 import { storage } from '@/platform/storage';
 import { type DailyLocal, type DailyRunLocal, localDayRange, localRuns } from './daily';
 import type { HistEntry } from './history';
@@ -124,8 +125,40 @@ export function newlyCompleted(before: readonly MissionView[] | null | undefined
 /** Cuántas están cumplidas. */
 export const doneCount = (views: readonly MissionView[]) => views.filter(isMissionDone).length;
 
+/**
+ * Título de una misión en el idioma actual, por su tipo y meta (el `title` del motor y de la API
+ * está en español; en español da exactamente lo mismo). Un tipo o una meta que el cliente no
+ * conoce (una API más nueva) usa `title` tal cual.
+ */
+export function missionTitle(m: Pick<MissionView, 'kind' | 'target' | 'title'>): string {
+  const t = tr().daily.missions;
+  switch (m.kind) {
+    case 'streak':
+      return t.streak(m.target);
+    case 'killDay':
+      return t.killDay(m.target);
+    case 'runsDay':
+      return t.runsDay(m.target);
+    case 'daily':
+      return t.daily;
+    case 'follow':
+      return t.follow;
+    case 'reach': {
+      // la meta es el segundo de un hito (MILESTONES): el título sale de su tipo y valor
+      const ms = MILESTONES.find((x) => x.at === m.target);
+      if (!ms) return m.title;
+      if (ms.kind === 'num') return t.reachNum(ms.value);
+      if (ms.kind === 'add') return t.reachAdd;
+      if (ms.kind === 'mul') return t.reachMul;
+      return t.reachLife(ms.value);
+    }
+    default:
+      return m.title;
+  }
+}
+
 /** "9/15", "112/140 s", "Lista". */
 export function progressLabel(m: MissionView): string {
-  if (isMissionDone(m)) return 'Lista';
+  if (isMissionDone(m)) return tr().daily.missions.done;
   return m.kind === 'reach' ? `${m.value}/${m.target} s` : `${m.value}/${m.target}`;
 }

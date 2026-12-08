@@ -1,6 +1,8 @@
 import { memo } from 'react';
 import { View } from 'react-native';
-import { type AchievementId, achievementById, achievementMaterial } from '@tb/engine';
+import type { AchievementId } from '@tb/engine';
+import { achievementName, materialName } from '@/cosmetics/tiers';
+import { useT } from '@/i18n';
 import { AchievementImage } from './AchievementImage';
 import { BADGE_PX, type BadgeSize } from './TierBadge';
 
@@ -21,12 +23,13 @@ export const AchievementIcon = memo(function AchievementIcon({
   /** Otra etiqueta accesible (por defecto "<logro>, <material>"). */
   label?: string;
 }) {
+  const t = useT();
   const px = typeof size === 'number' ? size : BADGE_PX[size];
   return (
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={label ?? `${achievementById(id).name}, ${achievementMaterial(level) ?? 'sin material'}`}
+      accessibilityLabel={label ?? t.cosmetics.achIconA11y(achievementName(id), materialName(level))}
       style={{ width: px, height: px }}
     >
       <AchievementImage id={id} level={level} size={px} />

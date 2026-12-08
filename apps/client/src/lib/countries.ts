@@ -1,3 +1,4 @@
+import { type Lang, getLang } from '@/i18n';
 import { deviceLocale } from '@/platform/locale';
 
 /** Códigos ISO 3166-1 alfa-2 (los mismos que acepta la API: apps/api/src/common/countries.ts). */
@@ -15,29 +16,30 @@ const VALID = new Set(COUNTRY_CODES);
 
 export const isCountry = (c: unknown): c is string => typeof c === 'string' && VALID.has(c.toUpperCase());
 
-let names: { of(code: string): string | undefined } | null | undefined;
+// un Intl.DisplayNames por idioma (null = no existe en este motor JS)
+const names: Partial<Record<Lang, { of(code: string): string | undefined } | null>> = {};
 
 /**
- * Nombre del país en español ("CL" → "Chile"). Si Intl.DisplayNames no existe (Hermes, en la
- * app), la tabla de respaldo de la plataforma; si tampoco, el código.
+ * Nombre del país en el idioma del juego ("CL" → "Chile"). Si Intl.DisplayNames no existe (Hermes,
+ * en la app), la tabla de respaldo de la plataforma; si tampoco, el código.
  */
-export function countryName(code: string | null | undefined): string {
+export function countryName(code: string | null | undefined, lang: Lang = getLang()): string {
   if (!code) return '';
-  if (names === undefined) {
+  if (names[lang] === undefined) {
     try {
-      names = new Intl.DisplayNames(['es'], { type: 'region' });
+      names[lang] = new Intl.DisplayNames([lang], { type: 'region' });
     } catch {
-      names = null;
+      names[lang] = null;
     }
   }
   try {
-    const n = names?.of(code);
+    const n = names[lang]?.of(code);
     if (n) return n;
   } catch {
     // Intl.DisplayNames parcial: sigue con la tabla de respaldo
   }
   try {
-    return deviceLocale.countryNameFallback(code) ?? code;
+    return deviceLocale.countryNameFallback(code, lang) ?? code;
   } catch {
     return code;
   }
@@ -50,9 +52,9 @@ export function flag(code: string | null | undefined): string {
   return String.fromCodePoint(0x1f1e6 + up.charCodeAt(0) - 65, 0x1f1e6 + up.charCodeAt(1) - 65);
 }
 
-/** Países ordenados por su nombre en español. */
-export function sortedCountries(): { code: string; name: string }[] {
-  return COUNTRY_CODES.map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+/** Países ordenados por su nombre en el idioma del juego. */
+export function sortedCountries(lang: Lang = getLang()): { code: string; name: string }[] {
+  return COUNTRY_CODES.map((code) => ({ code, name: countryName(code, lang) })).sort((a, b) => a.name.localeCompare(b.name, lang));
 }
 
 /**

@@ -17,7 +17,8 @@ export default defineConfig({
     ],
   },
   test: {
-    include: ['src/lib/**/*.test.ts', 'src/cosmetics/**/*.test.ts', 'src/game/**/*.test.ts', 'src/components/**/*.test.ts'],
+    include: ['src/lib/**/*.test.ts', 'src/i18n/**/*.test.ts', 'src/cosmetics/**/*.test.ts', 'src/game/**/*.test.ts', 'src/components/**/*.test.ts'],
     environment: 'node',
+    setupFiles: ['src/i18n/testSetup.ts'],
   },
 });

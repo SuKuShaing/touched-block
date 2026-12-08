@@ -1,22 +1,20 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DAILY_ATTEMPTS_ACCOUNT, DAILY_ATTEMPTS_GUEST, DAILY_LIVES, type GameMods } from '@tb/engine';
+import { tr, useT } from '@/i18n';
 import { todayLine } from '@/lib/daily';
 import { C } from '@/theme';
-
-const intentos = (n: number) => (n === 1 ? '1 intento' : `${n} intentos`);
 
 /** Reglas del reto diario en frases (los números salen de las constantes del motor). */
 export function dailyRulesLines(loggedIn: boolean, mods: GameMods | null | undefined): string[] {
   const lives = mods?.lives ?? DAILY_LIVES;
+  const t = tr().daily.rules;
   return [
-    'La misma partida para todos: los mismos bloques, en el mismo orden.',
-    loggedIn
-      ? `Tienes ${intentos(DAILY_ATTEMPTS_ACCOUNT)} por día y cuenta el mejor.`
-      : `Como invitado tienes ${intentos(DAILY_ATTEMPTS_GUEST)}; con una cuenta, ${intentos(DAILY_ATTEMPTS_ACCOUNT)} y cuenta el mejor.`,
-    'El intento se gasta al empezar, aunque no termines la partida.',
-    'Si se corta la conexión a mitad de partida, el intento se pierde.',
-    `Juegas con ${lives} vidas. Tiene su propio ranking del día: no cuenta para tu récord ni para el ranking general.`,
+    t.same,
+    loggedIn ? t.account(DAILY_ATTEMPTS_ACCOUNT) : t.guest(DAILY_ATTEMPTS_GUEST, DAILY_ATTEMPTS_ACCOUNT),
+    t.spent,
+    t.connection,
+    t.lives(lives),
   ];
 }
 
@@ -44,12 +42,13 @@ export function DailyRulesSheet({
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const t = useT();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Cerrar" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t.daily.rules.close} />
         <View style={[styles.sheet, { paddingBottom: 20 + insets.bottom }]} accessibilityViewIsModal>
-          <Text style={styles.cap}>Reto de hoy #{number}</Text>
+          <Text style={styles.cap}>{t.daily.card.cap(number)}</Text>
           <Text style={styles.title} accessibilityRole="header">
             {todayLine(title)}
           </Text>
@@ -63,10 +62,10 @@ export function DailyRulesSheet({
           </View>
           <View style={styles.row}>
             <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.btn, styles.cancel, pressed && styles.pressed]}>
-              <Text style={styles.cancelT}>Ahora no</Text>
+              <Text style={styles.cancelT}>{t.daily.rules.notNow}</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={onStart} style={({ pressed }) => [styles.btn, styles.ok, pressed && styles.pressed]}>
-              <Text style={styles.okT}>Empezar</Text>
+              <Text style={styles.okT}>{t.daily.rules.start}</Text>
             </Pressable>
           </View>
         </View>

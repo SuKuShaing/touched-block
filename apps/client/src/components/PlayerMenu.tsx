@@ -20,7 +20,8 @@ import { blockUser, reportUser, unblockUser } from '@/api/endpoints';
 import { useApiFeatures, useBlocks, useInvalidate, useViewer } from '@/api/hooks';
 import type { ReportReason } from '@/api/types';
 import { features } from '@/config';
-import { LONG_PRESS_MS, MODERATION_SOON, REPORT_DETAILS_MAX, REPORT_REASONS, REPORT_REVIEW_HOURS, moderationUnavailable, truncateChars } from '@/lib/moderation';
+import { tr, useT } from '@/i18n';
+import { LONG_PRESS_MS, REPORT_DETAILS_MAX, REPORT_REASONS, REPORT_REVIEW_HOURS, moderationSoon, moderationUnavailable, truncateChars } from '@/lib/moderation';
 import { fx } from '@/platform/fx';
 import { C } from '@/theme';
 import { LoginOptions } from './LoginOptions';
@@ -59,6 +60,8 @@ type Mode = 'menu' | 'login' | 'report' | 'block';
 
 /** Estado y modales del menú de un jugador. */
 export function usePlayerMenu(): PlayerMenu {
+  const t = useT();
+  const mod = t.account.moderation;
   const { moderation } = useApiFeatures();
   const viewer = useViewer();
   const enabled = features.accounts && moderation;
@@ -134,7 +137,7 @@ export function usePlayerMenu(): PlayerMenu {
   };
   const refresh = () => invalidate('blocks', 'lb', 'dailyLb', 'following', 'profile', 'search', 'me');
 
-  const fail = (e: unknown) => setErr(moderationUnavailable(e) ? MODERATION_SOON : errorMessage(e));
+  const fail = (e: unknown) => setErr(moderationUnavailable(e) ? moderationSoon() : errorMessage(e));
 
   const sendReport = async () => {
     if (!target || !reason) return;
@@ -144,12 +147,12 @@ export function usePlayerMenu(): PlayerMenu {
       await reportUser(target.username, reason, truncateChars(details, REPORT_DETAILS_MAX));
       setBusy(false);
       close();
-      toast(`Gracias. Revisaremos el reporte dentro de ${REPORT_REVIEW_HOURS} horas.`);
+      toast(tr().account.moderation.reportThanks(REPORT_REVIEW_HOURS));
     } catch (e) {
       setBusy(false);
       if (isApiError(e) && e.code === 'already_reported') {
         close();
-        toast(e.message);
+        toast(errorMessage(e));
       } else fail(e);
     }
   };
@@ -163,7 +166,7 @@ export function usePlayerMenu(): PlayerMenu {
       setBusy(false);
       close();
       refresh();
-      toast(`Bloqueaste a @${target.username}`);
+      toast(tr().account.moderation.blocked(target.username));
     } catch (e) {
       setBusy(false);
       fail(e);
@@ -179,7 +182,7 @@ export function usePlayerMenu(): PlayerMenu {
       setBusy(false);
       close();
       refresh();
-      toast(`Desbloqueaste a @${target.username}`);
+      toast(tr().account.ui.unblocked(target.username));
     } catch (e) {
       setBusy(false);
       fail(e);
@@ -190,37 +193,37 @@ export function usePlayerMenu(): PlayerMenu {
     <>
       <Modal visible={mode !== null} transparent animationType="fade" onRequestClose={close}>
         <View style={styles.backdrop}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Cerrar" />
+          <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={t.account.ui.close} />
           <View style={styles.card} accessibilityViewIsModal>
             {mode === 'menu' ? (
               <>
                 <Text style={styles.title} numberOfLines={1}>
                   @{name}
                 </Text>
-                <MenuItem label="Reportar nombre" disabled={busy} onPress={() => settled() && needLogin('report')} />
+                <MenuItem label={mod.reportName} disabled={busy} onPress={() => settled() && needLogin('report')} />
                 {blocksLoading ? (
-                  <MenuItem label="Bloquear jugador" busy onPress={() => {}} />
+                  <MenuItem label={mod.block} busy onPress={() => {}} />
                 ) : isBlocked ? (
-                  <MenuItem label="Desbloquear jugador" onPress={() => settled() && void doUnblock()} busy={busy} />
+                  <MenuItem label={mod.unblockPlayer} onPress={() => settled() && void doUnblock()} busy={busy} />
                 ) : (
-                  <MenuItem label="Bloquear jugador" danger onPress={() => settled() && needLogin('block')} />
+                  <MenuItem label={mod.block} danger onPress={() => settled() && needLogin('block')} />
                 )}
                 {err ? <Text style={styles.err}>{err}</Text> : null}
-                <MenuItem label="Cancelar" muted disabled={busy} onPress={close} />
+                <MenuItem label={t.account.ui.cancel} muted disabled={busy} onPress={close} />
               </>
             ) : mode === 'login' ? (
               <>
-                <Text style={styles.title}>Inicia sesión</Text>
-                <Text style={styles.msg}>Para reportar o bloquear a @{name} necesitas una cuenta.</Text>
+                <Text style={styles.title}>{mod.signInTitle}</Text>
+                <Text style={styles.msg}>{mod.needAccount(name)}</Text>
                 <LoginOptions onLoggedIn={onLoggedIn} />
-                <MenuItem label="Cancelar" muted onPress={close} />
+                <MenuItem label={t.account.ui.cancel} muted onPress={close} />
               </>
             ) : mode === 'report' ? (
               <ScrollView contentContainerStyle={styles.reportBody} keyboardShouldPersistTaps="handled">
                 <Text style={styles.title} numberOfLines={1}>
-                  Reportar a @{name}
+                  {mod.reportTitle(name)}
                 </Text>
-                <Text style={styles.msg}>¿Qué pasa con este jugador?</Text>
+                <Text style={styles.msg}>{mod.whatsWrong}</Text>
                 <View accessibilityRole="radiogroup" style={styles.reasons}>
                   {REPORT_REASONS.map((r) => {
                     const on = reason === r.value;
@@ -241,17 +244,14 @@ export function usePlayerMenu(): PlayerMenu {
                 <TextInput
                   value={details}
                   onChangeText={(t) => setDetails(truncateChars(t, REPORT_DETAILS_MAX))}
-                  placeholder="Cuéntanos más (opcional)"
+                  placeholder={mod.detailsPh}
                   placeholderTextColor="rgba(255,255,255,0.35)"
                   multiline
                   maxLength={REPORT_DETAILS_MAX}
-                  accessibilityLabel="Detalles del reporte (opcional)"
+                  accessibilityLabel={mod.detailsA11y}
                   style={styles.details}
                 />
-                <Text style={styles.note}>
-                  Revisamos cada reporte dentro de {REPORT_REVIEW_HOURS} horas. Si el nombre no cumple las reglas, lo cambiamos o
-                  eliminamos la cuenta.
-                </Text>
+                <Text style={styles.note}>{mod.reportNote(REPORT_REVIEW_HOURS)}</Text>
                 {err ? <Text style={styles.err}>{err}</Text> : null}
                 <View style={styles.row}>
                   <Pressable
@@ -260,7 +260,7 @@ export function usePlayerMenu(): PlayerMenu {
                     disabled={busy}
                     style={({ pressed }) => [styles.btn, styles.cancel, pressed && styles.pressed]}
                   >
-                    <Text style={styles.cancelT}>Cancelar</Text>
+                    <Text style={styles.cancelT}>{t.account.ui.cancel}</Text>
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
@@ -269,19 +269,16 @@ export function usePlayerMenu(): PlayerMenu {
                     disabled={!reason || busy}
                     style={({ pressed }) => [styles.btn, styles.ok, (!reason || busy) && styles.off, pressed && styles.pressed]}
                   >
-                    <Text style={styles.okT}>{busy ? 'Enviando…' : 'Enviar reporte'}</Text>
+                    <Text style={styles.okT}>{busy ? mod.sending : mod.send}</Text>
                   </Pressable>
                 </View>
               </ScrollView>
             ) : mode === 'block' ? (
               <>
                 <Text style={styles.title} numberOfLines={2}>
-                  ¿Bloquear a @{name}?
+                  {mod.blockTitle(name)}
                 </Text>
-                <Text style={styles.msg}>
-                  Dejarán de seguirse y @{name} no podrá seguirte ni ver tu perfil. No lo verás en tu ranking de Amigos ni en la
-                  búsqueda. Puedes desbloquearlo desde tu perfil.
-                </Text>
+                <Text style={styles.msg}>{mod.blockMsg(name)}</Text>
                 {err ? <Text style={styles.err}>{err}</Text> : null}
                 <View style={styles.row}>
                   <Pressable
@@ -290,7 +287,7 @@ export function usePlayerMenu(): PlayerMenu {
                     disabled={busy}
                     style={({ pressed }) => [styles.btn, styles.cancel, pressed && styles.pressed]}
                   >
-                    <Text style={styles.cancelT}>Cancelar</Text>
+                    <Text style={styles.cancelT}>{t.account.ui.cancel}</Text>
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
@@ -298,7 +295,7 @@ export function usePlayerMenu(): PlayerMenu {
                     disabled={busy}
                     style={({ pressed }) => [styles.btn, styles.danger, (pressed || busy) && styles.pressed]}
                   >
-                    <Text style={styles.dangerT}>{busy ? 'Un momento…' : 'Bloquear'}</Text>
+                    <Text style={styles.dangerT}>{busy ? t.account.ui.oneMoment : mod.blockBtn}</Text>
                   </Pressable>
                 </View>
               </>
@@ -331,6 +328,7 @@ function MenuItem({
   /** Otra acción del menú está en curso. */
   disabled?: boolean;
 }) {
+  const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
@@ -339,7 +337,7 @@ function MenuItem({
       disabled={busy || disabled}
       style={({ pressed }) => [styles.item, pressed && styles.pressed]}
     >
-      <Text style={[styles.itemT, danger && styles.itemDanger, muted && styles.itemMuted]}>{busy ? 'Un momento…' : label}</Text>
+      <Text style={[styles.itemT, danger && styles.itemDanger, muted && styles.itemMuted]}>{busy ? t.account.ui.oneMoment : label}</Text>
     </Pressable>
   );
 }
@@ -352,7 +350,7 @@ export function playerLongPress(menu: PlayerMenu, u: PlayerRef | null | undefine
   if (!u || !menu.canOpen(u)) return {};
   return {
     ...menu.longPress(u),
-    accessibilityActions: [{ name: 'longpress', label: 'Reportar o bloquear' }],
+    accessibilityActions: [{ name: 'longpress', label: tr().account.moderation.a11yAction }],
     onAccessibilityAction: (e) => {
       if (e.nativeEvent.actionName === 'longpress') menu.open(u);
     },
@@ -391,6 +389,7 @@ export function PlayerHoverArea({
   a11yLabel?: string;
   children: ReactNode;
 }) {
+  const t = useT();
   const [hover, setHover] = useState(false);
   const active = !!user && menu.canOpen(user);
   if (!active) return <View style={style}>{children}</View>;
@@ -417,7 +416,7 @@ export function PlayerHoverArea({
         {...(a11yLabel
           ? {
               accessibilityLabel: a11yLabel,
-              accessibilityActions: [{ name: 'longpress', label: 'Reportar o bloquear' }],
+              accessibilityActions: [{ name: 'longpress', label: t.account.moderation.a11yAction }],
               onAccessibilityAction: (e: AccessibilityActionEvent) => {
                 if (e.nativeEvent.actionName === 'longpress') menu.open(user);
               },
@@ -430,7 +429,7 @@ export function PlayerHoverArea({
       {hover ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Más opciones para ${user.username}`}
+          accessibilityLabel={t.account.moderation.moreFor(user.username)}
           onPress={openIt}
           hitSlop={6}
           style={({ hovered, pressed }) => [styles.more, moreStyle, (hovered || pressed) && styles.moreOn]}

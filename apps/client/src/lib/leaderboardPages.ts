@@ -1,4 +1,4 @@
-import { fmtCount } from '@/cosmetics/catalog';
+import { fmtInt } from '@/i18n';
 
 /**
  * Páginas de los rankings (`page`/`around=me` de GET /leaderboards) y el aviso de la foto diaria
@@ -24,8 +24,8 @@ export interface PagerState {
   outOfTop: { rankText: string } | null;
 }
 
-/** Puesto con separador de miles: "#4.500". */
-export const rankText = (rank: number) => `#${fmtCount(rank)}`;
+/** Puesto con el separador de miles del idioma: "#4.500" (en inglés, "#4,500"). */
+export const rankText = (rank: number) => `#${fmtInt(rank)}`;
 
 const NONE: PagerState = { show: false, page: 1, pages: 1, canPrev: false, canNext: false, outOfTop: null };
 

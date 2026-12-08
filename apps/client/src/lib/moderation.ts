@@ -1,4 +1,5 @@
 import type { ReportReason } from '@/api/types';
+import { tr } from '@/i18n';
 
 /**
  * Reportar y bloquear jugadores (guía 1.2 de Apple). El menú no se ve por defecto: aparece al
@@ -14,11 +15,15 @@ export const REPORT_REVIEW_HOURS = 24;
 /** Largo máximo del texto opcional de un reporte (como la API). */
 export const REPORT_DETAILS_MAX = 200;
 
-export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
-  { value: 'offensive_name', label: 'Nombre ofensivo' },
-  { value: 'impersonation', label: 'Se hace pasar por otra persona o por Touched Block' },
-  { value: 'other', label: 'Otro motivo' },
-];
+const reason = (value: ReportReason): { value: ReportReason; readonly label: string } => ({
+  value,
+  // en el idioma actual cada vez que se lee (i18n: account.moderation.reasons)
+  get label() {
+    return tr().account.moderation.reasons[value];
+  },
+});
+
+export const REPORT_REASONS: { value: ReportReason; readonly label: string }[] = [reason('offensive_name'), reason('impersonation'), reason('other')];
 
 /**
  * La API todavía no tiene la ruta (404 de ruta desconocida, no "ese usuario no existe"): la web
@@ -32,7 +37,8 @@ export function moderationUnavailable(e: unknown): boolean {
   return status === 404 && (code === 'not_found' || code === 'http_404');
 }
 
-export const MODERATION_SOON = 'Disponible pronto.';
+/** "Disponible pronto." en el idioma actual. */
+export const moderationSoon = () => tr().account.moderation.soon;
 
 /** Recorta a `max` caracteres reales (como @MaxLength de la API) sin partir emojis. */
 export function truncateChars(s: string, max: number): string {

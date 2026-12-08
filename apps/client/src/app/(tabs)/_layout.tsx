@@ -6,6 +6,7 @@ import { useViewer } from '@/api/hooks';
 import { BlurScreen, TabBarBackground } from '@/components/TabBarBlur';
 import { PersonIcon, PlayIcon, PodiumIcon, TrophyIcon } from '@/components/TabIcons';
 import { features } from '@/config';
+import { useT } from '@/i18n';
 import { useActiveCosmetics } from '@/cosmetics/active';
 import { tierRefForTicks } from '@tb/engine';
 import { fx } from '@/platform/fx';
@@ -22,6 +23,7 @@ import { C } from '@/theme';
  * la partida no cambie el tamaño del campo; cada pantalla deja su espacio con useTabBarSpace().
  */
 export default function TabsLayout() {
+  const nav = useT().account.nav;
   const playing = usePlaying();
   const hidden = !features.accounts || playing;
   const insets = useSafeAreaInsets();
@@ -79,8 +81,8 @@ export default function TabsLayout() {
         name="index"
         listeners={tap}
         options={{
-          title: 'Touched Block',
-          tabBarLabel: 'Jugar',
+          title: nav.titleHome,
+          tabBarLabel: nav.play,
           tabBarIcon: ({ color }) => <PlayIcon color={String(color)} focused={on('index')} />,
         }}
       />
@@ -88,8 +90,8 @@ export default function TabsLayout() {
         name="rankings"
         listeners={tap}
         options={{
-          title: 'Rankings · Touched Block',
-          tabBarLabel: 'Rankings',
+          title: nav.titleRankings,
+          tabBarLabel: nav.rankings,
           href: features.accounts ? undefined : null,
           tabBarIcon: ({ color }) => <PodiumIcon color={String(color)} focused={on('rankings')} />,
         }}
@@ -98,9 +100,9 @@ export default function TabsLayout() {
         name="coleccion"
         listeners={tap}
         options={{
-          title: 'Colección · Touched Block',
-          tabBarLabel: 'Colección',
-          tabBarAccessibilityLabel: news ? 'Colección, hay novedades' : 'Colección',
+          title: nav.titleCollection,
+          tabBarLabel: nav.collection,
+          tabBarAccessibilityLabel: news ? nav.collectionNews : nav.collection,
           tabBarIcon: ({ color }) => <TrophyIcon color={String(color)} focused={on('coleccion')} dot={news && !on('coleccion')} />,
         }}
       />
@@ -108,8 +110,8 @@ export default function TabsLayout() {
         name="perfil"
         listeners={tap}
         options={{
-          title: 'Perfil · Touched Block',
-          tabBarLabel: 'Perfil',
+          title: nav.titleProfile,
+          tabBarLabel: nav.profile,
           tabBarIcon: ({ color }) => <PersonIcon color={String(color)} focused={on('perfil')} tier={tier} />,
         }}
       />

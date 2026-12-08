@@ -1,4 +1,5 @@
 import { type GameMods, MILESTONES, type Milestone, TICKS_PER_SECOND, milestoneIndexAt } from '@tb/engine';
+import { tr } from '@/i18n';
 
 /**
  * Camino de etapas: posiciones en la pista, avance hacia el próximo hito y las frases de la
@@ -40,6 +41,12 @@ export function milestoneProgress(played: number): { ratio: number; next: Milest
   return { ratio: clamp01((played - prevAt) / (next.at - prevAt)), next };
 }
 
+/**
+ * Nombre del hito en el idioma actual para las frases ("el 5", "las sumas y restas"; en inglés
+ * "number 5"…). En español es exactamente el `name` del motor.
+ */
+export const milestoneName = (m: Milestone): string => tr().game.stage.milestone[m.kind](m.value);
+
 /** "a" + nombre del hito, con la contracción: "al 5", "a las sumas y restas". */
 export const toMilestone = (name: string) => (name.startsWith('el ') ? 'al ' + name.slice(3) : 'a ' + name);
 
@@ -51,10 +58,13 @@ export const toMilestone = (name: string) => (name.startsWith('el ') ? 'al ' + n
  */
 export function stagePhrase(todayTicks: number, prevBestTicks: number): string {
   const today = ticksToSeconds(todayTicks);
-  const idx = milestoneIndexAt(today);
-  const prevIdx = milestoneIndexAt(ticksToSeconds(prevBestTicks));
-  if (idx > prevIdx) return `¡Llegaste ${toMilestone(MILESTONES[idx - 1].name)}!`;
+  if (reachedNewMilestone(todayTicks, prevBestTicks)) return tr().game.stage.reachedNew(milestoneName(MILESTONES[milestoneIndexAt(today) - 1]));
   return nextMilestonePhrase(today);
+}
+
+/** ¿Esta partida cruzó un hito que su mejor partida anterior no había cruzado? (la frase va destacada) */
+export function reachedNewMilestone(todayTicks: number, prevBestTicks: number): boolean {
+  return milestoneIndexAt(ticksToSeconds(todayTicks)) > milestoneIndexAt(ticksToSeconds(prevBestTicks));
 }
 
 /**
@@ -67,10 +77,11 @@ export function stagePhrase(todayTicks: number, prevBestTicks: number): string {
 export function nextMilestonePhrase(seconds: number): string {
   const s = seconds > 0 ? seconds : 0;
   const idx = milestoneIndexAt(s);
-  if (idx >= MILESTONES.length) return `Llegaste ${toMilestone(MILESTONES[MILESTONES.length - 1].name)}`;
+  const t = tr().game.stage;
+  if (idx >= MILESTONES.length) return t.reachedAll(milestoneName(MILESTONES[MILESTONES.length - 1]));
   const next = MILESTONES[idx];
   const left = Math.max(1, Math.ceil(next.at - s - 1e-9));
-  return `Te faltaron ${left} s para ${next.name}`;
+  return t.shortBy(left, milestoneName(next));
 }
 
 /**
@@ -90,8 +101,7 @@ export function challengeTrackStart(mods: GameMods | null | undefined): number |
 /** "Te faltaron N bloques para tu récord" (los que faltaban para superarlo), o null si fue récord o no había. */
 export function recordGapText(killed: number, bestBefore: number): string | null {
   if (bestBefore <= 0 || killed > bestBefore) return null;
-  const n = bestBefore - killed + 1;
-  return n === 1 ? 'Te faltó 1 bloque para tu récord' : `Te faltaron ${n} bloques para tu récord`;
+  return tr().game.stage.recordGap(bestBefore - killed + 1);
 }
 
 // ---------------------------------------------------------------- amigos
@@ -119,8 +129,7 @@ export function friendAhead(entries: readonly FriendScore[], meId: string | null
   return best ? { username: best.username, diff: best.killed - ref } : null;
 }
 
-export const friendAheadText = (f: { username: string; diff: number }) =>
-  f.diff === 1 ? `Estás a 1 bloque de @${f.username} en los últimos 7\u00a0días` : `Estás a ${f.diff} bloques de @${f.username} en los últimos 7\u00a0días`;
+export const friendAheadText = (f: { username: string; diff: number }) => tr().game.stage.friendAhead(f.diff, f.username);
 
 /**
  * Amigos que vale la pena avisar al superarlos en plena partida: los que todavía no superé en los

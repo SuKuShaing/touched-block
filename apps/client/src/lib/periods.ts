@@ -1,4 +1,5 @@
 import type { Period } from '@/api/types';
+import { tr } from '@/i18n';
 
 /**
  * Días de cada ventana móvil, igual que la API: `week`, `month` y `year` son los últimos 7, 30 y
@@ -14,17 +15,31 @@ export function periodStart(period: Period, now = Date.now()): number {
   return period === 'all' ? 0 : now - PERIOD_DAYS[period] * DAY_MS;
 }
 
-export const PERIODS: { value: Period; label: string }[] = [
-  { value: 'week', label: '7 días' },
-  { value: 'month', label: '30 días' },
-  { value: 'year', label: '365 días' },
-  { value: 'all', label: 'Histórico' },
-];
+const period = (value: Period): { value: Period; readonly label: string } => ({
+  value,
+  // en el idioma actual cada vez que se lee (i18n: textos de account.periods)
+  get label() {
+    return tr().account.periods.label[value];
+  },
+});
 
-/** Para frases como "No tienes partidas {…}." o "Sin puntaje {…}.". Con espacio duro entre el número y "días" para que "días" no quede solo en otra línea. */
-export const PERIOD_EMPTY: Record<Period, string> = {
-  week: 'en los últimos 7\u00a0días',
-  month: 'en los últimos 30\u00a0días',
-  year: 'en los últimos 365\u00a0días',
-  all: 'todavía',
+export const PERIODS: { value: Period; readonly label: string }[] = [period('week'), period('month'), period('year'), period('all')];
+
+/**
+ * Para frases como "No tienes partidas {…}." o "Sin puntaje {…}.". Con espacio duro entre el número y "días" para que "días" no quede solo en otra línea.
+ * Cada lectura devuelve el texto en el idioma actual.
+ */
+export const PERIOD_EMPTY: Readonly<Record<Period, string>> = {
+  get week() {
+    return tr().account.periods.empty.week;
+  },
+  get month() {
+    return tr().account.periods.empty.month;
+  },
+  get year() {
+    return tr().account.periods.empty.year;
+  },
+  get all() {
+    return tr().account.periods.empty.all;
+  },
 };

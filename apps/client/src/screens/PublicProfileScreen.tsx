@@ -13,10 +13,11 @@ import { type PlayerMenu, PlayerHoverArea, playerLongPress, usePlayerMenu } from
 import { PrizeModal, type PrizeRef } from '@/components/PrizeModal';
 import { TierBadge } from '@/components/TierBadge';
 import { toast } from '@/components/Toast';
-import { EMPTY_CATALOG_STATS, fmtCount } from '@/cosmetics/catalog';
-import { MATERIAL_COLOR, tierColor, tierStepOf } from '@/cosmetics/tiers';
+import { EMPTY_CATALOG_STATS } from '@/cosmetics/catalog';
+import { MATERIAL_COLOR, tierColor, tierName, tierStepOf } from '@/cosmetics/tiers';
+import { fmtInt, useT } from '@/i18n';
 import { countryName, flag } from '@/lib/countries';
-import { MODERATION_SOON, moderationUnavailable } from '@/lib/moderation';
+import { moderationSoon, moderationUnavailable } from '@/lib/moderation';
 import { type PublicAchievement, type PublicAchievements, publicAchievements } from '@/lib/publicAchievements';
 import { C } from '@/theme';
 
@@ -35,7 +36,7 @@ const MAX_W = 480;
 function Stat({ value, label }: { value: number; label: string }) {
   return (
     <View style={styles.stat}>
-      <Text style={styles.statN}>{fmtCount(value)}</Text>
+      <Text style={styles.statN}>{fmtInt(value)}</Text>
       <Text style={styles.statL}>{label}</Text>
     </View>
   );
@@ -77,10 +78,9 @@ function FitName({ username }: { username: string }) {
  * solo lectura. El toque sostenido sobre ella sigue abriendo "Reportar o bloquear".
  */
 function Header({ p, menu, onOpen }: { p: PublicProfile; menu: PlayerMenu; onOpen(prize: PrizeRef): void }) {
+  const pp = useT().account.publicProfile;
   const step = tierStepOf(p.tier);
-  const label = step
-    ? `Insignia ${step.name} de @${p.username}. Ver insignia en grande`
-    : `${p.isMe ? 'Aún no tienes insignia' : `@${p.username} aún no tiene insignia`}. Ver insignia en grande`;
+  const label = `${step ? pp.badgeA11y(tierName(step), p.username) : p.isMe ? pp.noBadgeMe : pp.noBadgeOtherA11y(p.username)}. ${pp.viewBadge}`;
   return (
     <View style={styles.headRow}>
       <Pressable
@@ -101,7 +101,7 @@ function Header({ p, menu, onOpen }: { p: PublicProfile; menu: PlayerMenu; onOpe
       <View style={styles.info}>
         <FitName username={p.username} />
         <Text style={[styles.tierT, step ? { color: tierColor(step) } : styles.dimText]} numberOfLines={1}>
-          {step ? `Insignia ${step.name}` : p.isMe ? 'Aún no tienes insignia' : 'Aún no tiene insignia'}
+          {step ? pp.badgeName(tierName(step)) : p.isMe ? pp.noBadgeMe : pp.noBadgeOther}
         </Text>
         {p.country ? (
           <Text style={styles.country} numberOfLines={1}>
@@ -126,12 +126,13 @@ function Pips({ level, color }: { level: number; color: string }) {
 
 /** Tarjeta de un logro; al tocarla se ve en grande (como en la Colección), con los datos de este jugador. */
 function AchievementTile({ a, onOpen }: { a: PublicAchievement; onOpen(prize: PrizeRef): void }) {
+  const pp = useT().account.publicProfile;
   const got = a.level > 0;
   const color = a.material ? MATERIAL_COLOR[a.material] : C.panelBorder;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${a.name}: ${got ? `${a.material}, ${a.detail}` : 'aún sin conseguir'}. Ver logro en grande`}
+      accessibilityLabel={`${a.name}: ${got ? `${a.materialName}, ${a.detail}` : pp.achNotYet}. ${pp.viewAch}`}
       onPress={() => onOpen({ kind: 'achievement', id: a.id, level: a.level })}
       style={({ pressed }) => [styles.tile, got ? { borderColor: color + '55' } : styles.tileOff, pressed && styles.badgePressed]}
     >
@@ -143,7 +144,7 @@ function AchievementTile({ a, onOpen }: { a: PublicAchievement; onOpen(prize: Pr
       </Text>
       {got ? (
         <>
-          <Text style={[styles.mat, { color }]}>{a.material}</Text>
+          <Text style={[styles.mat, { color }]}>{a.materialName}</Text>
           <Pips level={a.level} color={color} />
           <Text style={styles.tileDetail} numberOfLines={2}>
             {a.detail}
@@ -158,19 +159,20 @@ function AchievementTile({ a, onOpen }: { a: PublicAchievement; onOpen(prize: Pr
 
 /** Logros del jugador. Sin el campo en la API (versión anterior) no se muestra. */
 function Achievements({ data, isMe, onOpen }: { data: PublicAchievements | null; isMe: boolean; onOpen(prize: PrizeRef): void }) {
+  const pp = useT().account.publicProfile;
   if (!data) return null;
   const total = data.list.length;
   return (
     <View style={styles.card}>
       <View style={styles.capRow}>
         <Text style={styles.cap} accessibilityRole="header">
-          Logros
+          {pp.achievements}
         </Text>
         <Text style={[styles.count, data.unlocked === 0 && styles.dimText]}>
-          {data.unlocked} de {total}
+          {pp.countOf(data.unlocked, total)}
         </Text>
       </View>
-      {data.unlocked === 0 ? <Text style={styles.muted}>{isMe ? 'Todavía no consigues ningún logro.' : 'Todavía no consigue ningún logro.'}</Text> : null}
+      {data.unlocked === 0 ? <Text style={styles.muted}>{isMe ? pp.noAchMe : pp.noAchOther}</Text> : null}
       <View style={styles.grid}>
         {data.list.map((a) => (
           <AchievementTile key={a.id} a={a} onOpen={onOpen} />
@@ -186,6 +188,8 @@ function Achievements({ data, isMe, onOpen }: { data: PublicAchievements | null;
  * sostenido: reportar o bloquear (PlayerMenu).
  */
 export function PublicProfileScreen() {
+  const t = useT();
+  const pp = t.account.publicProfile;
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { username: raw } = useLocalSearchParams<{ username: string }>();
@@ -220,9 +224,9 @@ export function PublicProfileScreen() {
     try {
       await unblockUser(q.data.username);
       invalidate('blocks', 'lb', 'dailyLb', 'following', 'profile', 'search', 'me');
-      toast(`Desbloqueaste a @${q.data.username}`);
+      toast(t.account.ui.unblocked(q.data.username));
     } catch (e) {
-      toast(moderationUnavailable(e) ? MODERATION_SOON : errorMessage(e));
+      toast(moderationUnavailable(e) ? moderationSoon() : errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -234,9 +238,9 @@ export function PublicProfileScreen() {
     body = (
       <View style={styles.center}>
         <Text style={styles.muted}>
-          {isApiError(q.error) && q.error.code === 'user_not_found' ? `No existe el usuario @${username}.` : errorMessage(q.error)}
+          {isApiError(q.error) && q.error.code === 'user_not_found' ? pp.userNotFound(username) : errorMessage(q.error)}
         </Text>
-        {!(isApiError(q.error) && q.error.status === 404) ? <SmallButton title="Reintentar" kind="ghost" onPress={() => void q.refetch()} /> : null}
+        {!(isApiError(q.error) && q.error.status === 404) ? <SmallButton title={t.account.ui.retry} kind="ghost" onPress={() => void q.refetch()} /> : null}
       </View>
     );
   else {
@@ -246,44 +250,44 @@ export function PublicProfileScreen() {
       <>
         {/* caja del ancho de las tarjetas: así el "⋯" del menú queda dentro de la cabecera también en pantallas anchas */}
         <View style={styles.headBox}>
-          <PlayerHoverArea menu={menu} user={p.isMe ? null : p} style={styles.head} moreStyle={styles.more} a11yLabel={`Perfil de @${p.username}`}>
+          <PlayerHoverArea menu={menu} user={p.isMe ? null : p} style={styles.head} moreStyle={styles.more} a11yLabel={pp.profileA11y(p.username)}>
             <Header p={p} menu={menu} onOpen={setShown} />
           </PlayerHoverArea>
         </View>
 
         {p.isMe ? (
-          <SmallButton title="Este eres tú · Ir a tu perfil" kind="ghost" onPress={() => router.navigate('/perfil')} />
+          <SmallButton title={pp.isYou} kind="ghost" onPress={() => router.navigate('/perfil')} />
         ) : viewer.loggedIn && p.isBlocked ? (
           <>
-            <Text style={styles.muted}>Bloqueaste a @{p.username}: no puede seguirte ni ver tu perfil.</Text>
-            <SmallButton title="Desbloquear" kind="ghost" accessibilityLabel={`Desbloquear a ${p.username}`} busy={busy} onPress={doUnblock} />
+            <Text style={styles.muted}>{pp.blockedMsg(p.username)}</Text>
+            <SmallButton title={t.account.ui.unblock} kind="ghost" accessibilityLabel={t.account.ui.unblockA11y(p.username)} busy={busy} onPress={doUnblock} />
           </>
         ) : viewer.loggedIn ? (
           <SmallButton
-            title={p.isFollowing ? 'Siguiendo ✓' : 'Seguir'}
+            title={p.isFollowing ? t.account.ui.following : t.account.ui.follow}
             kind={p.isFollowing ? 'ghost' : 'primary'}
-            accessibilityLabel={p.isFollowing ? `Dejar de seguir a ${p.username}` : `Seguir a ${p.username}`}
+            accessibilityLabel={p.isFollowing ? t.account.ui.unfollowA11y(p.username) : t.account.ui.followA11y(p.username)}
             busy={busy}
             onPress={toggleFollow}
           />
         ) : (
-          <Text style={styles.muted}>Inicia sesión en tu perfil para seguir a @{p.username}.</Text>
+          <Text style={styles.muted}>{pp.loginToFollow(p.username)}</Text>
         )}
 
         <View style={styles.card}>
-          <Text style={[styles.cap, styles.capCenter]}>Récord histórico</Text>
+          <Text style={[styles.cap, styles.capCenter]}>{pp.best}</Text>
           {p.best ? (
             <Text style={styles.best}>
-              {fmtCount(p.best.killed)} <Text style={styles.bestU}>{p.best.killed === 1 ? 'bloque' : 'bloques'}</Text>
+              {fmtInt(p.best.killed)} <Text style={styles.bestU}>{pp.blocksUnit(p.best.killed)}</Text>
             </Text>
           ) : (
-            <Text style={styles.muted}>{p.isMe ? 'Todavía no tienes puntaje.' : 'Todavía no tiene puntaje.'}</Text>
+            <Text style={styles.muted}>{p.isMe ? pp.noScoreMe : pp.noScoreOther}</Text>
           )}
           <View style={styles.divider} />
           <View style={styles.stats}>
-            <Stat value={p.followersCount} label={p.followersCount === 1 ? 'seguidor' : 'seguidores'} />
-            <Stat value={p.followingCount} label="siguiendo" />
-            <Stat value={p.invitedCount} label={p.invitedCount === 1 ? 'invitado' : 'invitados'} />
+            <Stat value={p.followersCount} label={pp.followers(p.followersCount)} />
+            <Stat value={p.followingCount} label={pp.followingStat} />
+            <Stat value={p.invitedCount} label={pp.invited(p.invitedCount)} />
           </View>
         </View>
 
@@ -306,12 +310,12 @@ export function PublicProfileScreen() {
       <View style={styles.top}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Volver"
+          accessibilityLabel={t.account.ui.back}
           hitSlop={10}
           onPress={back}
           style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
         >
-          <Text style={styles.backT}>‹ Volver</Text>
+          <Text style={styles.backT}>{t.account.ui.backArrow}</Text>
         </Pressable>
       </View>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 28 + insets.bottom }]}>{body}</ScrollView>

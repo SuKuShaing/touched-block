@@ -1,7 +1,8 @@
 import { LIFE_STAGE_STEP, MILESTONES, type MilestoneKind, NUM_MAX, NUM_STEP, milestoneIndexAt, maxNumFor } from '@tb/engine';
+import { tr } from '@/i18n';
 import { storage } from '@/platform/storage';
 import { fmtTime } from './format';
-import { toMilestone } from './stagePath';
+import { milestoneName } from './stagePath';
 
 /**
  * Explicación del camino de etapas de la pantalla final ("¿qué es esta barra?"). Los tramos y
@@ -27,6 +28,7 @@ const KINDS: readonly MilestoneKind[] = ['num', 'add', 'mul', 'life'];
 
 /** Una fila por tipo de hito, en el orden de la barra. */
 export function stageGuideRows(): StageGuideRow[] {
+  const t = tr().game.guide;
   const rows: StageGuideRow[] = [];
   for (const kind of KINDS) {
     const ms = MILESTONES.filter((m) => m.kind === kind);
@@ -38,20 +40,17 @@ export function stageGuideRows(): StageGuideRow[] {
     switch (kind) {
       case 'num':
         icon = ms.length > 1 ? `${first.icon}–${last.icon}` : first.icon;
-        text = `Números: partes con bloques hasta el ${maxNumFor(0)} y cada ${NUM_STEP} s aparece uno más alto.`;
+        text = t.num(maxNumFor(0), NUM_STEP);
         break;
       case 'add':
-        text = `Sumas y restas, y llega el ${NUM_MAX}.`;
+        text = t.add(NUM_MAX);
         break;
       case 'mul':
-        text = 'Multiplicaciones y divisiones.';
+        text = t.mul;
         break;
       case 'life':
         icon = ms.length > 1 ? `${first.icon} → ${last.icon}` : first.icon;
-        text =
-          ms.length > 1
-            ? `Etapa final: los bloques duran ${first.value} s y cada ${LIFE_STAGE_STEP} s, uno menos, hasta ${last.value} s.`
-            : `Etapa final: los bloques duran ${first.value} s.`;
+        text = ms.length > 1 ? t.lifeRange(first.value, LIFE_STAGE_STEP, last.value) : t.lifeOne(first.value);
         break;
     }
     rows.push({ kind, icon, from: fmtTime(first.at), text });
@@ -64,11 +63,12 @@ export function stageGuideRows(): StageGuideRow[] {
  * (para resaltar su fila; null si no cruzó ninguno) y la frase.
  */
 export function stageGuideReached(seconds: number): { kind: MilestoneKind | null; text: string } {
+  const t = tr().game.guide;
   const idx = milestoneIndexAt(seconds > 0 ? seconds : 0);
   if (idx === 0) {
     const m = MILESTONES[0];
-    return { kind: null, text: `Esta vez no llegaste ${toMilestone(m.name)}: aparece a los ${fmtTime(m.at)}.` };
+    return { kind: null, text: t.notReached(milestoneName(m), fmtTime(m.at)) };
   }
   const m = MILESTONES[idx - 1];
-  return { kind: m.kind, text: `Esta vez llegaste ${toMilestone(m.name)}.` };
+  return { kind: m.kind, text: t.reached(milestoneName(m)) };
 }

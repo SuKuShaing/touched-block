@@ -2,6 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as Sharing from 'expo-sharing';
 import { Platform, Share as RNShare, ToastAndroid } from 'react-native';
 import { toast } from '@/components/Toast';
+import { tr } from '@/i18n';
 import { requestCardImage, type ShareCard } from '@/lib/shareCardStore';
 import type { Share, ShareOutcome } from './share.types';
 
@@ -54,16 +55,16 @@ async function shareText(text: string, url: string): Promise<ShareOutcome> {
   return (await copyText(withUrl(text, url))) ? 'copied' : 'failed';
 }
 
-/** Título de la hoja y cómo avisar (en Android) que el texto quedó copiado. */
+/** Título de la hoja (en el idioma actual, al compartir) y cómo avisar (en Android) que el texto quedó copiado. */
 interface Sheet {
-  title: string;
+  title: () => string;
   notice: (message: string) => void;
 }
 
-const RESULT_SHEET: Sheet = { title: 'Compartir resultado', notice: toast };
+const RESULT_SHEET: Sheet = { title: () => tr().share.sheet.result, notice: toast };
 
 const PRIZE_SHEET: Sheet = {
-  title: 'Compartir premio',
+  title: () => tr().share.sheet.prize,
   notice: (message) => {
     try {
       ToastAndroid.show(message, ToastAndroid.LONG);
@@ -79,11 +80,11 @@ async function shareImage(uri: string, text: string, url: string, sheet: Sheet):
     if (!(await Sharing.isAvailableAsync())) return null;
     if (await copyText(withUrl(text, url))) {
       copied = true;
-      sheet.notice('Texto copiado: pégalo junto a la imagen');
+      sheet.notice(tr().share.sheet.textCopied);
       await wait(TOAST_READ_MS);
     }
     // se resuelve al volver de la hoja; Android no dice si se compartió o se canceló
-    await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: sheet.title });
+    await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: sheet.title() });
     return 'shared';
   } catch {
     // si el texto ya quedó copiado (y se avisó), no abrir otra hoja de solo texto

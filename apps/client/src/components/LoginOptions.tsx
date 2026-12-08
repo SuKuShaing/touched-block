@@ -4,6 +4,7 @@ import { errorMessage } from '@/api/client';
 import { loginApple, loginGoogle } from '@/api/endpoints';
 import type { LoginResponse } from '@/api/types';
 import { config } from '@/config';
+import { useLang, useT } from '@/i18n';
 import { appleNameForLogin, forgetAppleName } from '@/lib/appleName';
 import { auth } from '@/platform/auth';
 import { C } from '@/theme';
@@ -18,6 +19,8 @@ function GoogleButton({ onCredential, onError }: { onCredential: (t: string) => 
   const cb = useRef({ onCredential, onError });
   cb.current = { onCredential, onError };
   const [ready, setReady] = useState(false);
+  // el botón de Google se dibuja en el idioma del juego: al cambiarlo se vuelve a dibujar
+  const lang = useLang();
 
   useEffect(() => {
     const el = host.current as unknown as HTMLElement | null;
@@ -39,7 +42,7 @@ function GoogleButton({ onCredential, onError }: { onCredential: (t: string) => 
       if (timer) clearInterval(timer);
       stop();
     };
-  }, []);
+  }, [lang]);
 
   return (
     <View style={styles.gWrap}>
@@ -64,6 +67,7 @@ function NativeGoogleButton({
   onStart: () => void;
   disabled: boolean;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const press = async () => {
     // mientras se inicia sesión con un token no se abre otro selector
@@ -83,14 +87,14 @@ function NativeGoogleButton({
       onPress={press}
       disabled={open || disabled}
       accessibilityRole="button"
-      accessibilityLabel="Iniciar sesión con Google"
+      accessibilityLabel={t.account.login.google}
       style={({ pressed }) => [styles.gNative, (pressed || open) && { opacity: 0.8 }]}
     >
       <View style={styles.gLogoBox}>
         <Image source={require('@/assets/google-g.png')} style={styles.gLogo} />
       </View>
       <Text style={styles.gText} numberOfLines={1}>
-        Iniciar sesión con Google
+        {t.account.login.google}
       </Text>
     </Pressable>
   );
@@ -107,6 +111,7 @@ const slug = (name: string) =>
 
 /** Solo desarrollo (EXPO_PUBLIC_AUTH_DEV_FAKE=1): login con un nombre, sin Google. */
 function DevLogin({ onToken, busy }: { onToken: (t: string) => void; busy: boolean }) {
+  const t = useT();
   const [name, setName] = useState('');
   const s = slug(name);
   const submit = () => {
@@ -118,13 +123,13 @@ function DevLogin({ onToken, busy }: { onToken: (t: string) => void; busy: boole
         <TextField
           value={name}
           onChangeText={setName}
-          placeholder="Nombre (dev)"
+          placeholder={t.account.login.devName}
           autoCapitalize="words"
           onSubmitEditing={submit}
-          accessibilityLabel="Nombre para entrar (dev)"
+          accessibilityLabel={t.account.login.devNameA11y}
           maxLength={60}
         />
-        <SmallButton title="Entrar (dev)" kind="ghost" onPress={submit} disabled={!s} busy={busy} />
+        <SmallButton title={t.account.login.devEnter} kind="ghost" onPress={submit} disabled={!s} busy={busy} />
       </View>
     </View>
   );
@@ -155,6 +160,7 @@ function useAppleAvailable() {
  * Llama `onLoggedIn` cuando la sesión quedó guardada.
  */
 export function LoginOptions({ onLoggedIn }: { onLoggedIn?: (r: LoginResponse) => void | Promise<void> }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -217,7 +223,7 @@ export function LoginOptions({ onLoggedIn }: { onLoggedIn?: (r: LoginResponse) =
       {googleButton}
       {appleFirst ? null : appleButton}
       {config.authDevFake ? <DevLogin onToken={login} busy={busy} /> : null}
-      {busy ? <Text style={styles.busy}>Iniciando sesión…</Text> : null}
+      {busy ? <Text style={styles.busy}>{t.account.login.busy}</Text> : null}
       {err ? <Hint tone="bad">{err}</Hint> : null}
       {auth.googleAvailable || apple || config.authDevFake ? <LegalConsent /> : null}
     </View>

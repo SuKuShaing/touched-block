@@ -1,9 +1,8 @@
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useT } from '@/i18n';
 import { DAILY_FROM_RUNS, unlockHintText } from '@/lib/daily';
 import { C } from '@/theme';
-
-const UNLOCKED_TEXT = '¡Desbloqueaste el reto del día y las misiones!';
 
 /**
  * Para un jugador nuevo, en el inicio y en la pantalla final: cuántas partidas le faltan para
@@ -11,9 +10,10 @@ const UNLOCKED_TEXT = '¡Desbloqueaste el reto del día y las misiones!';
  * Con `left` 0 celebra que se acaban de desbloquear (pantalla final de la partida que lo logró).
  */
 export const UnlockHint = memo(function UnlockHint({ left }: { left: number }) {
+  const t = useT();
   const unlocked = left <= 0;
   const done = Math.min(DAILY_FROM_RUNS, Math.max(0, DAILY_FROM_RUNS - left));
-  const text = unlocked ? UNLOCKED_TEXT : unlockHintText(left);
+  const text = unlocked ? t.game.unlocked : unlockHintText(left);
   return (
     <View style={[styles.box, unlocked && styles.boxDone]} accessible accessibilityLabel={text} accessibilityLiveRegion="polite">
       <View style={styles.dots}>

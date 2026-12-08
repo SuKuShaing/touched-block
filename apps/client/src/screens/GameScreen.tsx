@@ -42,8 +42,9 @@ import { TierBadge } from '@/components/TierBadge';
 import { GhostButton, HistoryList, Logo, MainButton, RecordPill, SoundToggle } from '@/components/ui';
 import { UnlockHint } from '@/components/UnlockHint';
 import { config, features } from '@/config';
+import { type Strings, tr, useT } from '@/i18n';
 import { type CatalogItem, SETTING_KEY } from '@/cosmetics/catalog';
-import { tierStepOf } from '@/cosmetics/tiers';
+import { tierName, tierStepOf } from '@/cosmetics/tiers';
 import { endTapReady } from '@/game/endGuard';
 import { type EndPrize, endPrize, endStats } from '@/game/endPrize';
 import { offerRunCelebrations } from '@/game/celebrationQueue';
@@ -81,6 +82,7 @@ import {
   homeCard,
   loadDailyLocal,
   localStreakBest,
+  dailyTitleOf,
   localUsed,
   markDailyStarted,
   playedRuns,
@@ -119,7 +121,8 @@ interface EndInfo {
   id: number;
   /** Partida normal (récord e historial) o de reto (duel, daily: no los tocan, D6). */
   normal: boolean;
-  title: string;
+  /** Título: récord, sin vidas o sin tiempo (el texto se arma al dibujar, en el idioma actual). */
+  title: EndTitle;
   killed: number;
   missed: number;
   bestStreak: number;
@@ -128,10 +131,10 @@ interface EndInfo {
   mods: GameMods | null;
   /** Su partida más larga antes de esta (ticks; 0 si es la primera): el máximo entre el dispositivo y la cuenta. */
   prevBestTicks: number;
-  /** "Te faltaron N bloques para tu récord" (null si fue récord, si no había o si no es normal). */
-  recordGap: string | null;
-  /** "Estás a N bloques de @x en los últimos 7 días" (null sin sesión, sin datos, si nadie está arriba o si no es normal). */
-  friendGap: string | null;
+  /** Para "Te faltaron N bloques para tu récord": bloques y récord (null si fue récord o si no es normal). */
+  recordGap: { killed: number; best: number } | null;
+  /** Para "Estás a N bloques de @x en los últimos 7 días" (null sin sesión, sin datos, si nadie está arriba o si no es normal). */
+  friendGap: { username: string; diff: number } | null;
   /** Insignia nueva y premios desbloqueados por esta partida (null si nada). */
   prize: EndPrize | null;
   /** Reto diario: fecha del reto e intentos que quedan (null en los otros modos). */
@@ -174,10 +177,15 @@ const centerOf = (b: EngineBlock, a: PlayArea) => ({ cx: (b.x + b.w / 2) * a.sx,
 /** Espera antes de celebrar lo ganado: primero se ve el resultado de la partida. */
 const CELEBRATION_DELAY_MS = 900;
 
-function endTitle(isRecord: boolean, reason: EndReason) {
-  if (isRecord) return '¡Nuevo récord!';
-  return reason === 'vidas' ? '¡Sin vidas!' : '¡Se acabó el tiempo!';
+type EndTitle = 'record' | 'lives' | 'time';
+
+function endTitle(isRecord: boolean, reason: EndReason): EndTitle {
+  if (isRecord) return 'record';
+  return reason === 'vidas' ? 'lives' : 'time';
 }
+
+const endTitleText = (t: Strings, k: EndTitle) =>
+  k === 'record' ? t.game.end.titleRecord : k === 'lives' ? t.game.end.titleLives : t.game.end.titleTime;
 
 /** Insignia de este dispositivo (sin sesión), como la calcula el servidor: nada sin partidas. */
 const localTier = (s: { runs: number; bestTicks: number }): TierRef | null => (s.runs > 0 ? tierRefForTicks(s.bestTicks) : null);
@@ -199,6 +207,7 @@ export function GameScreen() {
   const rootNav = useRootNavigationState();
   const insets = useSafeAreaInsets();
   const tabSpace = useTabBarSpace();
+  const t = useT();
   const viewer = useViewer();
   const localStats = useLocalStats();
   const fetchFriendsWeek = useFetchFriendsWeek();
@@ -460,8 +469,8 @@ export function GameScreen() {
     setEndRun({ id, result: r, mode, finish, ...(rd ? { dailyDate: rd.date } : {}) });
     const me = session.get().user;
     let title = endTitle(false, r.endReason);
-    let recordGap: string | null = null;
-    let friendGap: string | null = null;
+    let recordGap: EndInfo['recordGap'] = null;
+    let friendGap: EndInfo['friendGap'] = null;
     let stats: ReturnType<typeof recordStats>;
     if (normal) {
       const rec = recordRun(r);
@@ -469,10 +478,9 @@ export function GameScreen() {
       setHist(rec.hist);
       stats = rec.stats;
       title = endTitle(rec.isRecord, r.endReason);
-      recordGap = rec.isRecord ? null : recordGapText(r.killed, rec.best);
+      recordGap = rec.isRecord ? null : { killed: r.killed, best: rec.best };
       const lb = track.current.lb;
-      const ahead = lb ? friendAhead(lb.entries, lb.meId, Math.max(r.killed, lb.myWeek)) : null;
-      friendGap = ahead ? friendAheadText(ahead) : null;
+      friendGap = lb ? friendAhead(lb.entries, lb.meId, Math.max(r.killed, lb.myWeek)) : null;
     } else {
       // retos (D6): ni récord ni historial; sí bloques y partidas para el nivel y los premios
       stats = recordStats(r, { normal: false });
@@ -628,7 +636,7 @@ export function GameScreen() {
           // el enlace ya se usó: recargar no repite el reto
           if (opts.mode === 'duel' && opts.challenge) dropInviteRef.current();
         } else if (prep.mode === 'daily' && prep.daily) {
-          offerNotice(modeNotice(`Reto #${prep.daily.number}${prep.daily.title ? ` · ${prep.daily.title}` : ''}`));
+          offerNotice(modeNotice(tr().game.notice.daily(prep.daily.number, prep.daily.title ? dailyTitleOf(prep.daily) : null)));
         }
       } else {
         letterbox.current = false;
@@ -751,16 +759,19 @@ export function GameScreen() {
   // después del reto diario: "Otro intento (quedan N)" mientras queden; sin intentos, "Jugar" (normal)
   const dailyAgain = end?.daily && end.daily.date === today && end.daily.left > 0 ? end.daily : null;
   const mainTitle = starting
-    ? 'Preparando…'
+    ? t.game.end.preparing
     : end
       ? dailyAgain
         ? anotherAttemptText(dailyAgain.left)
         : end.daily
-          ? 'Jugar'
-          : 'Jugar de nuevo'
+          ? t.game.end.play
+          : t.game.end.playAgain
       : inviteActive
-        ? 'Jugar el reto'
-        : 'Jugar';
+        ? t.game.end.playChallenge
+        : t.game.end.play;
+  // textos de la pantalla final que se arman al dibujar (siguen al idioma si se cambia después)
+  const recordGapLine = end?.recordGap ? recordGapText(end.recordGap.killed, end.recordGap.best) : null;
+  const friendGapLine = end?.friendGap ? friendAheadText(end.friendGap) : null;
   // insignia pública: con sesión, la de la cuenta (Me.tier); sin sesión, la de este dispositivo
   const publicTier = features.accounts && viewer.user ? (viewer.user.tier ?? null) : localTier(localStats);
   const publicTierStep = tierStepOf(publicTier);
@@ -856,24 +867,31 @@ export function GameScreen() {
               <>
                 {/* Orden "una más": resultado → premio → camino → Jugar de nuevo (sin desplazarse) → reto/ranking → historial */}
                 <Text style={styles.endTitle} accessibilityRole="header">
-                  {end.title}
+                  {endTitleText(t, end.title)}
                 </Text>
                 <Text style={styles.endText}>
-                  Destruiste <Text style={styles.endBig}>{end.killed}</Text> bloques{'\n'}Bloques que se escaparon: {end.missed}
-                  {'\n'}Máximo combo: <Text style={styles.endStreak}>{end.bestStreak}</Text>
+                  {t.game.end.destroyedPre}
+                  <Text style={styles.endBig}>{end.killed}</Text>
+                  {t.game.end.destroyedPost(end.killed)}
+                  {'\n'}
+                  {t.game.end.escaped}
+                  {end.missed}
+                  {'\n'}
+                  {t.game.end.maxCombo}
+                  <Text style={styles.endStreak}>{end.bestStreak}</Text>
                 </Text>
                 {end.prize ? (
                   <PrizeCard key={`prize${end.id}`} prize={end.prize} onTry={tryPrize} />
                 ) : publicTierStep ? (
-                  <View style={styles.tierRow} accessible accessibilityLabel={`Tu insignia: ${publicTierStep.name}`}>
+                  <View style={styles.tierRow} accessible accessibilityLabel={t.game.end.tierA11y(tierName(publicTierStep))}>
                     <TierBadge tier={publicTierStep} size="sm" />
-                    <Text style={styles.tierT}>{publicTierStep.name}</Text>
+                    <Text style={styles.tierT}>{tierName(publicTierStep)}</Text>
                   </View>
                 ) : null}
-                {end.recordGap || end.friendGap ? (
+                {recordGapLine || friendGapLine ? (
                   <View style={styles.near}>
-                    {end.recordGap ? <Text style={styles.nearT}>{end.recordGap}</Text> : null}
-                    {end.friendGap ? <Text style={[styles.nearT, styles.nearFriend]}>{end.friendGap}</Text> : null}
+                    {recordGapLine ? <Text style={styles.nearT}>{recordGapLine}</Text> : null}
+                    {friendGapLine ? <Text style={[styles.nearT, styles.nearFriend]}>{friendGapLine}</Text> : null}
                   </View>
                 ) : null}
                 {end.normal ? (
@@ -903,18 +921,18 @@ export function GameScreen() {
             ) : (
               <>
                 <Logo />
-                {config.unlockAll ? <Text style={styles.testMode}>MODO PRUEBA</Text> : null}
+                {config.unlockAll ? <Text style={styles.testMode}>{t.game.home.testMode}</Text> : null}
                 {invite ? (
                   <ChallengeInvite invite={invite} onRetry={() => void inviteQ.refetch()} />
                 ) : (
-                  <Text style={styles.tag}>Toca cada bloque tantas veces como diga su número… o su resultado.</Text>
+                  <Text style={styles.tag}>{t.game.home.tag}</Text>
                 )}
                 {otherFail ? <Text style={styles.fail}>{otherFail.message}</Text> : null}
                 <MainButton title={mainTitle} onPress={onMain} />
                 {invite ? (
-                  <GhostButton small title={inviteActive ? 'Mejor una partida normal' : 'Cerrar'} onPress={dropInvite} />
+                  <GhostButton small title={inviteActive ? t.game.home.normalInstead : t.game.home.close} onPress={dropInvite} />
                 ) : challengeOffer ? (
-                  <GhostButton small title="Retar a un amigo" onPress={() => void startGame({ mode: 'duel' })} />
+                  <GhostButton small title={t.game.home.challengeFriend} onPress={() => void startGame({ mode: 'duel' })} />
                 ) : null}
                 {invite ? null : homeSlot === 'daily' ? (
                   dailyBlock(false)
@@ -932,7 +950,7 @@ export function GameScreen() {
           {features.accounts ? null : (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Perfil"
+              accessibilityLabel={t.game.home.profile}
               hitSlop={10}
               onPress={() => router.push('/perfil')}
               style={({ pressed }) => [styles.profileBtn, styles.cornerBtn, { right: 14, top: insets.top + 10 }, pressed && styles.pressed]}

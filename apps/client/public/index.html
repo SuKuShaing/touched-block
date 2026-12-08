@@ -121,6 +121,10 @@
         function marca(v, cur) {
           return v === '1' && cur !== '1' ? '1' : null;
         }
+        // idioma elegido en el Perfil (i18n/lang.ts): solo 'es' o 'en', y solo si aquí no se eligió
+        function idioma(v, cur) {
+          return cur === null && (v === 'es' || v === 'en') ? v : null;
+        }
         function siFalta(v, cur) {
           return cur === null && obj(v) ? v : null;
         }
@@ -138,6 +142,7 @@
           tb_resexp1: marca,
           tb_set1: siFalta,
           tb_reto1: siFalta,
+          tb_lang1: idioma,
           // estadísticas (lib/stats.ts): el mayor campo a campo, como su maxOf
           tb_stats2: function (v, cur) {
             var a = obj(v);

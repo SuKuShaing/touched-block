@@ -91,6 +91,7 @@ function oldStorage() {
   ls.setItem('tb_last1', String(d(3)));
   ls.setItem('tb_unlock1', '1');
   ls.setItem('tb_resexp1', '1');
+  ls.setItem('tb_lang1', 'en');
   ls.setItem('tb_miss2', JSON.stringify({ '2026-11-10': ['a', 'b'] }));
   ls.setItem('tb_cele2', JSON.stringify(['tier:0', 'tier:1']));
   ls.setItem(
@@ -122,7 +123,7 @@ describe('página vieja (GitHub Pages)', () => {
     const json = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))));
     expect(json.v).toBe(1);
     expect(json.d.otro_proyecto).toBeUndefined();
-    expect(Object.keys(json.d)).toHaveLength(15); // todas las sembradas (no hay tb_reto1)
+    expect(Object.keys(json.d)).toHaveLength(16); // todas las sembradas (no hay tb_reto1)
   });
 
   it('sin datos no agrega fragmento; las páginas legales van a la landing', () => {
@@ -176,6 +177,7 @@ describe('sitio nuevo: importar #tbmigrar', () => {
     ls.setItem('tb_stats2', JSON.stringify({ bestTicks: 30000, bestStreak: 50, totalKilled: 120, runs: 1, bonusXp: 0 }));
     ls.setItem('tb_set1', JSON.stringify({ sound: false }));
     ls.setItem('tb_visits1', '2');
+    ls.setItem('tb_lang1', 'es');
     ls.setItem('tb_cele2', JSON.stringify(['tier:0', 'tier:2']));
     ls.setItem('tb_miss2', JSON.stringify({ '2026-11-10': ['b', 'c'] }));
     ls.setItem(
@@ -197,6 +199,8 @@ describe('sitio nuevo: importar #tbmigrar', () => {
     expect(JSON.parse(ls.getItem('tb_hist6')!).map((g: { k: number }) => g.k)).toEqual([120, 87, 40]);
     expect(ls.getItem('tb_set1')).toBe(JSON.stringify({ sound: false }));
     expect(ls.getItem('tb_visits1')).toBe('7');
+    // el idioma elegido aquí no se cambia por el de la web vieja
+    expect(ls.getItem('tb_lang1')).toBe('es');
     expect(ls.getItem('tb_onb1')).toBe('1');
     expect(JSON.parse(ls.getItem('tb_cele2')!)).toEqual(['tier:0', 'tier:2', 'tier:1']);
     expect(JSON.parse(ls.getItem('tb_miss2')!)).toEqual({ '2026-11-10': ['b', 'c', 'a'] });
@@ -211,6 +215,22 @@ describe('sitio nuevo: importar #tbmigrar', () => {
     // la sesión del sitio nuevo no se cambia
     expect(ls.getItem('tb_rt1')).toBe('SesionNuevaSesionNuevaSesionNueva');
     expect(JSON.parse(ls.getItem('tb_me2')!).username).toBe('nuevo');
+  });
+});
+
+describe('idioma (tb_lang1)', () => {
+  const pack = (d: Record<string, string>) => {
+    const bytes = new TextEncoder().encode(JSON.stringify({ v: 1, d }));
+    return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+
+  it('se trae si aquí no se eligió; un valor inválido se ignora', () => {
+    const ls = new Mem();
+    run(NEW_JS, `${NUEVA}/#tbmigrar=${pack({ tb_lang1: 'en' })}`, ls, { referrer: VIEJA + '/' });
+    expect(ls.getItem('tb_lang1')).toBe('en');
+    const ls2 = new Mem();
+    run(NEW_JS, `${NUEVA}/#tbmigrar=${pack({ tb_lang1: 'fr' })}`, ls2, { referrer: VIEJA + '/' });
+    expect(ls2.getItem('tb_lang1')).toBeNull();
   });
 });
 

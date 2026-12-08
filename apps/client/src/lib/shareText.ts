@@ -6,7 +6,6 @@ import {
   TICKS_PER_SECOND,
   TIERS,
   achievementById,
-  achievementGoal,
   achievementLevel,
   achievementMaterial,
   achievementNext,
@@ -14,22 +13,29 @@ import {
 } from '@tb/engine';
 import type { PrizeRef } from '@/components/PrizeModal';
 import { config } from '@/config';
-import { type CatalogStats, type CosmeticType, findItem, fmtCount, fmtSeconds, tierGoal } from '@/cosmetics/catalog';
-import { MATERIAL_COLOR, tierColor } from '@/cosmetics/tiers';
+import { type CatalogStats, type CosmeticType, findItem, fmtSeconds } from '@/cosmetics/catalog';
+import {
+  MATERIAL_COLOR,
+  achievementGoalText,
+  achievementName,
+  materialLabel,
+  materialName,
+  tierColor,
+  tierGoalText,
+  tierName,
+} from '@/cosmetics/tiers';
 import type { Celebration } from '@/game/celebrations';
+import { fmtInt, tr } from '@/i18n';
 import { achievementValues } from '@/lib/achievementValues';
 import type { PrizeShareItem } from '@/platform/share.types';
 import { C } from '@/theme';
 
 /** Texto para invitar amigos con mi usuario (lo ponen en "¿Quién te invitó?"). */
-export const inviteText = (username: string) =>
-  `¡Juega Touched Block! Al registrarte, en '¿Quién te invitó?' pon mi usuario: @${username}`;
+export const inviteText = (username: string) => tr().share.invite(username);
 
 /** Texto que acompaña la tarjeta del resultado. */
 export function resultText(killed: number, worldRank?: number | null) {
-  const b = killed === 1 ? 'bloque' : 'bloques';
-  const rank = worldRank ? ` y voy #${worldRank} en el mundo` : '';
-  return `¡Destruí ${killed} ${b} en Touched Block${rank}! ¿Me superas?`;
+  return tr().share.result(killed, worldRank);
 }
 
 /** Último hito del camino de etapas que alcanzó una partida de `ticks` de duración (o null). */
@@ -45,23 +51,31 @@ export function stageReached(ticks: number | null | undefined): Milestone | null
  */
 export function stageText(ticks: number | null | undefined): string | null {
   const m = stageReached(ticks);
-  return m ? `Llegué a ${m.name}`.replace(/\ba el\b/, 'al') : null;
+  return m ? tr().share.stage(m) : null;
 }
 
 export const SITE_URL = config.siteUrl;
 
 // ---------------------------------------------------------------- premios
 
-/** Cómo se nombra cada tipo de premio del catálogo: en la frase ("la paleta") y en la tarjeta. */
-const ITEM_WORDS: Record<CosmeticType, { phrase: string; label: string }> = {
-  palette: { phrase: 'la paleta', label: 'Paleta' },
-  sound: { phrase: 'el sonido', label: 'Sonido' },
-  effect: { phrase: 'el efecto', label: 'Efecto' },
-  background: { phrase: 'el fondo', label: 'Fondo' },
-};
+// Los nombres y metas de insignias, materiales y logros (del motor, en español) se traducen en
+// `cosmetics/tiers.ts`; aquí solo las frases que los rodean.
 
-/** "Llegar a las sumas y restas" (motor) → la meta ya cumplida: "Llegué…" o "Llegaste…". */
-const reached = (goal: string, verb: 'Llegué' | 'Llegaste' | 'Llegó') => goal.replace(/^Llegar\b/, verb);
+/** Número con separador de miles del idioma (como `fmtCount`: entero y nunca negativo). */
+const count = (n: number) => fmtInt(Math.max(0, Math.floor(n)));
+
+/** Material de un nivel (1–7) en el idioma actual ('' si no existe). */
+const materialOf = (level: number) => materialName(level) ?? '';
+
+/** Nombre de un premio del catálogo en el idioma actual (el del catálogo si no está traducido). */
+function itemName(type: CosmeticType, id: string, fallback: string): string {
+  try {
+    const byId = tr().cosmetics.items[type] as Record<string, { name: string } | undefined>;
+    return byId[id]?.name ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 export interface PrizeCardTexts {
   /** Rótulo chico ("Insignia", "Logro", "Paleta"). */
@@ -78,21 +92,24 @@ export function prizeCardTexts(p: PrizeShareItem): PrizeCardTexts | null {
   switch (p.kind) {
     case 'tier': {
       const t = TIERS[p.index];
-      return t ? { kicker: 'Insignia', title: t.name, sub: reached(t.goal, 'Llegué'), color: tierColor(t) } : null;
+      const s = tr().share.prize;
+      return t ? { kicker: s.kickerTier, title: tierName(t), sub: s.tierReachedMe(tierGoalText(t)), color: tierColor(t) } : null;
     }
     case 'achievement': {
       const material = achievementMaterial(p.level);
       if (!material) return null;
+      const s = tr().share.prize;
       return {
-        kicker: 'Logro',
-        title: `${achievementById(p.id).name} · ${material}`,
-        sub: achievementGoal(p.id, p.level),
+        kicker: s.kickerAchievement,
+        title: s.achievementTitle(achievementName(p.id), materialLabel(material)),
+        sub: achievementGoalText(p.id, p.level),
         color: MATERIAL_COLOR[material],
       };
     }
     case 'item': {
       const item = findItem(p.type, p.id);
-      return item ? { kicker: ITEM_WORDS[p.type].label, title: item.name, sub: 'Premio desbloqueado', color: C.accent } : null;
+      if (!item) return null;
+      return { kicker: tr().cosmetics.typeWord[p.type], title: itemName(p.type, p.id, item.name), sub: tr().share.prize.unlocked, color: C.accent };
     }
   }
 }
@@ -100,14 +117,15 @@ export function prizeCardTexts(p: PrizeShareItem): PrizeCardTexts | null {
 /** Texto que acompaña la tarjeta de un premio. */
 export function prizeShareText(p: PrizeShareItem): string {
   const t = prizeCardTexts(p);
-  if (!t) return '¡Juega Touched Block! ¿Me superas?';
+  const s = tr().share.prize;
+  if (!t) return s.fallback;
   switch (p.kind) {
     case 'tier':
-      return `¡Conseguí la insignia ${t.title} en Touched Block! ¿Me superas?`;
+      return s.tierShare(t.title);
     case 'achievement':
-      return `¡Logro ${t.title} en Touched Block!`;
+      return s.achievementShare(t.title);
     case 'item':
-      return `¡Desbloqueé ${ITEM_WORDS[p.type].phrase} ${t.title} en Touched Block! ¿Me superas?`;
+      return s.itemShare(p.type, t.title);
   }
 }
 
@@ -127,7 +145,8 @@ export function shareItemOf(c: Celebration): PrizeShareItem | null {
 
 /** Contenido de la ventana de una insignia o un logro en grande (`components/PrizeModal.tsx`). */
 export interface PrizeDetail {
-  kicker: 'Insignia' | 'Logro';
+  /** "Insignia" o "Logro" (en el idioma actual). */
+  kicker: string;
   title: string;
   /** Material del logro que se mira (null en las insignias y en el logro vacío). */
   material: string | null;
@@ -163,64 +182,43 @@ export interface PrizeOwner {
   values?: Partial<Record<AchievementId, number | null>> | null;
 }
 
-const NOT_YET = 'Todavía no lo tienes';
-const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** Insignia vista desde un perfil público (sin estadísticas: solo la insignia que muestra la API). */
 function ownerTierDetail(index: number, owner: PrizeOwner): PrizeDetail {
   const t = TIERS[index] ?? null;
+  const { prize: s, detail: d } = tr().share;
+  const base = { kicker: s.kickerTier, material: null, progress: null, ratio: null, next: null, share: null };
+  const title = t ? tierName(t) : d.noTier;
   const first = TIERS[0];
-  const base = { kicker: 'Insignia' as const, material: null, progress: null, ratio: null, next: null, share: null };
   if (owner.isMe) {
     return {
       ...base,
-      title: t ? t.name : 'Sin insignia',
-      status: t ? null : NOT_YET,
-      goal: t ? `${reached(t.goal, 'Llegaste')}.` : `${tierGoal(first)} para ganar ${first.name}.`,
+      title,
+      status: t ? null : d.notYet,
+      goal: t ? s.tierReachedYou(tierGoalText(t)) : s.tierFirstHow(tierGoalText(first), tierName(first)),
       color: t ? tierColor(t) : null,
-      whose: 'Tu insignia',
+      whose: d.yourTier,
     };
   }
   return {
     ...base,
-    title: t ? t.name : 'Sin insignia',
-    status: t ? null : `@${owner.username} todavía no tiene insignia`,
-    goal: t ? `${reached(t.goal, 'Llegó')}.` : `La primera, ${first.name}, se gana al ${lowerFirst(first.goal)}.`,
+    title,
+    status: t ? null : d.noTierThey(owner.username),
+    goal: t ? s.tierReachedThey(tierGoalText(t)) : s.tierFirstHowThey(tierGoalText(first), tierName(first)),
     color: t ? tierColor(t) : null,
-    whose: `de @${owner.username}`,
+    whose: d.whose(owner.username),
   };
 }
 
 /** Cómo se gana un material (1–7), sin imperativo, para hablar de otro jugador: "con una racha de 200". */
 function earnedBy(id: AchievementId, level: number): string {
   const t = achievementById(id).thresholds[level - 1];
-  switch (id) {
-    case 'racha':
-      return `con una racha de ${fmtCount(t)}`;
-    case 'partidas':
-      return `con ${fmtCount(t)} partidas jugadas`;
-    case 'diasReto':
-      return `con ${fmtCount(t)} días seguidos de reto diario`;
-    case 'mejorReto':
-      return level === 1 ? 'al participar en un reto diario' : `con un resultado mejor que el ${t}\u00a0% en un reto diario`;
-  }
+  return tr().share.detail.earnedBy(id, level, t, count(t));
 }
 
 /** Lo que lleva el dueño del perfil, en segunda ("Tu máximo combo") o tercera persona ("Su máximo combo"). */
 function ownerProgress(id: AchievementId, value: number | null, me: boolean): string {
-  const v = value ?? 0;
-  const su = me ? 'Tu' : 'Su';
-  switch (id) {
-    case 'racha':
-      return `${su} máximo combo: ${fmtCount(v)}`;
-    case 'partidas':
-      return `Partidas jugadas: ${fmtCount(v)}`;
-    case 'diasReto':
-      return `${su} mejor racha en el reto: ${fmtCount(v)} ${v === 1 ? 'día' : 'días'}`;
-    case 'mejorReto':
-      if (value === null) return me ? 'Aún no participas en un reto diario' : 'Aún no participa en un reto diario';
-      return `${su} mejor resultado: mejor que el ${v}\u00a0%`;
-  }
+  return tr().share.detail.progress(id, value, count(value ?? 0), me, true);
 }
 
 /**
@@ -238,28 +236,29 @@ function ownerAchievementDetail(id: AchievementId, owner: PrizeOwner, values: Pa
   const prev = level > 0 ? achievementById(id).thresholds[level - 1] : 0;
   const ratio = next === null ? 1 : Math.max(0, Math.min(1, (v - prev) / Math.max(1, next - prev)));
   const total = ACHIEVEMENT_MATERIALS.length;
+  const { prize: s, detail: d } = tr().share;
   let nextText: string | null = null;
   if (material) {
-    if (next === null) nextText = me ? '¡Tienes el material más alto!' : '¡Tiene el material más alto!';
+    if (next === null) nextText = d.topMaterial(me);
     else {
       // en el reto diario cuenta el mejor resultado de un día, no se suma: no se dice cuánto falta
       const left = next - v;
-      const missing = id === 'mejorReto' ? '' : ` (${me ? 'te' : 'le'} ${left === 1 ? 'falta' : 'faltan'}\u00a0${fmtCount(left)})`;
-      nextText = `Siguiente: ${achievementMaterial(level + 1)}, ${earnedBy(id, level + 1)}${missing}`;
+      const missing = id === 'mejorReto' ? '' : d.missing(me, left, count(left));
+      nextText = d.nextOwner(materialOf(level + 1), earnedBy(id, level + 1), missing);
     }
   }
   return {
-    kicker: 'Logro',
-    title: achievementById(id).name,
-    material,
-    status: material ? null : me ? NOT_YET : `@${owner.username} todavía no lo consigue`,
-    goal: material ? `Nivel ${level} de ${total}.` : `El primer material, ${achievementMaterial(1)}, se gana ${earnedBy(id, 1)}.`,
+    kicker: s.kickerAchievement,
+    title: achievementName(id),
+    material: material ? materialLabel(material) : null,
+    status: material ? null : me ? d.notYet : d.notYetThey(owner.username),
+    goal: material ? d.level(level, total) : d.firstMaterial(materialOf(1), earnedBy(id, 1)),
     progress: ownerProgress(id, value, me),
     ratio,
     next: nextText,
     color: material ? MATERIAL_COLOR[material] : null,
     share: null,
-    whose: me ? 'Tu logro' : `de @${owner.username}`,
+    whose: me ? d.yourAchievement : d.whose(owner.username),
   };
 }
 
@@ -271,16 +270,17 @@ function ownerAchievementDetail(id: AchievementId, owner: PrizeOwner, values: Pa
 export function prizeDetail(prize: PrizeRef, stats: CatalogStats, owner?: PrizeOwner | null): PrizeDetail {
   if (prize.kind === 'tier' && owner) return ownerTierDetail(prize.index, owner);
   if (prize.kind === 'achievement' && owner?.values) return ownerAchievementDetail(prize.id, owner, owner.values);
+  const { prize: s, detail: d } = tr().share;
   if (prize.kind === 'tier') {
     const t = TIERS[prize.index] ?? null;
     const best = stats.bestTicks / TICKS_PER_SECOND;
     return {
-      kicker: 'Insignia',
-      title: t ? t.name : 'Sin insignia',
+      kicker: s.kickerTier,
+      title: t ? tierName(t) : d.noTier,
       material: null,
-      status: t ? null : NOT_YET,
-      goal: t ? `${reached(t.goal, 'Llegaste')}.` : `${tierGoal(TIERS[0])} para ganar ${TIERS[0].name}.`,
-      progress: best > 0 ? `Tu partida más larga: ${fmtSeconds(best)}` : null,
+      status: t ? null : d.notYet,
+      goal: t ? s.tierReachedYou(tierGoalText(t)) : s.tierFirstHow(tierGoalText(TIERS[0]), tierName(TIERS[0])),
+      progress: best > 0 ? d.longestRun(fmtSeconds(best)) : null,
       ratio: null,
       next: null,
       color: t ? tierColor(t) : null,
@@ -297,29 +297,24 @@ export function prizeDetail(prize: PrizeRef, stats: CatalogStats, owner?: PrizeO
   const next = achievementNext(id, value);
   const prev = have > 0 ? achievementById(id).thresholds[have - 1] : 0;
   const ratio = next === null ? 1 : Math.max(0, Math.min(1, (v - prev) / Math.max(1, next - prev)));
-  const progress = {
-    racha: `Tu máximo combo: ${fmtCount(v)}`,
-    partidas: `Partidas jugadas: ${fmtCount(v)}`,
-    diasReto: `Tu mejor racha en el reto: ${fmtCount(v)} ${v === 1 ? 'día' : 'días'}`,
-    mejorReto: value === null ? 'Aún no participas en un reto diario' : `Tu mejor resultado: mejor que el ${v} %`,
-  }[id];
+  const progress = d.progress(id, value, count(v), true, false);
   let nextText: string | null = null;
   if (material) {
-    nextText = next === null ? '¡Tienes el material más alto!' : `Siguiente: ${achievementMaterial(have + 1)} · ${achievementGoal(id, have + 1)}`;
+    nextText = next === null ? d.topMaterial(true) : d.next(materialOf(have + 1), achievementGoalText(id, have + 1));
   }
   const other = owner && !owner.isMe;
   return {
-    kicker: 'Logro',
-    title: achievementById(id).name,
-    material,
-    status: material ? null : other ? `@${owner.username} todavía no lo tiene` : NOT_YET,
-    goal: `${achievementGoal(id, material ? level : 1)}.`,
+    kicker: s.kickerAchievement,
+    title: achievementName(id),
+    material: material ? materialLabel(material) : null,
+    status: material ? null : other ? d.notHaveThey(owner.username) : d.notYet,
+    goal: `${achievementGoalText(id, material ? level : 1)}.`,
     // el avance y el siguiente material son los de este dispositivo: no se muestran en el de otro
     progress: other ? null : progress,
     ratio: other ? null : ratio,
     next: other ? null : nextText,
     color: material ? MATERIAL_COLOR[material] : null,
     share: material && !owner ? { kind: 'achievement', id, level } : null,
-    whose: owner ? (owner.isMe ? 'Tu logro' : `de @${owner.username}`) : null,
+    whose: owner ? (owner.isMe ? d.yourAchievement : d.whose(owner.username)) : null,
   };
 }

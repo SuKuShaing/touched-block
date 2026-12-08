@@ -1,4 +1,5 @@
 import { LIFE_STAGE_FIRST, type Milestone, missMultFor } from '@tb/engine';
+import { tr } from '@/i18n';
 
 /**
  * Avisos de la partida. Van todos en la franja fija bajo la barra de tiempo (nunca sobre el
@@ -34,32 +35,31 @@ export function pickNotice(cands: readonly Notice[]): Notice | null {
  */
 export function milestoneText(m: Milestone): string {
   const mult = missMultFor(m);
+  const t = tr().game.notice;
   switch (m.kind) {
     case 'num':
-      return `¡Aparece el ${m.value}!`;
+      return t.num(m.value);
     case 'add':
-      return `¡Sumas y restas! Escapar ahora resta ×${mult}`;
+      return t.add(mult);
     case 'mul':
-      return `¡Multiplicaciones y divisiones! Escapar resta ×${mult}`;
+      return t.mul(mult);
     case 'life':
-      return m.value === LIFE_STAGE_FIRST
-        ? `¡Etapa final! Bloques de ${m.value} s · escapar resta ×${mult}`
-        : `¡Bloques de ${m.value} s!`;
+      return m.value === LIFE_STAGE_FIRST ? t.finalStage(m.value, mult) : t.life(m.value);
   }
 }
 
 export const milestoneNotice = (m: Milestone): Notice => ({ kind: 'milestone', text: milestoneText(m), tone: 'accent', ms: 2600 });
-export const recordNotice = (): Notice => ({ kind: 'record', text: '¡Nuevo récord!', tone: 'gold', ms: 2200 });
-export const friendNotice = (username: string): Notice => ({ kind: 'friend', text: `Superaste a @${username}`, tone: 'good', ms: 2200 });
+export const recordNotice = (): Notice => ({ kind: 'record', text: tr().game.notice.record, tone: 'gold', ms: 2200 });
+export const friendNotice = (username: string): Notice => ({ kind: 'friend', text: tr().game.notice.friend(username), tone: 'good', ms: 2200 });
 export const comboNotice = (streak: number, bonus: number): Notice => ({
   kind: 'combo',
-  text: `+${bonus}s · ¡Combo ×${streak}!`,
+  text: tr().game.notice.combo(streak, bonus),
   tone: 'good',
   ms: 1300,
 });
 export const streakBreakNotice = (streak: number, earned: number): Notice => ({
   kind: 'streak',
-  text: `Racha de ${streak} · +${earned} s`,
+  text: tr().game.notice.streakBreak(streak, earned),
   tone: 'gold',
   ms: 1700,
 });
@@ -72,9 +72,10 @@ export const modeNotice = (text: string): Notice => ({ kind: 'mode', text, tone:
 
 /** Aviso al empezar un reto a un amigo: contra quién se juega, o que es un reto nuevo. */
 export function duelStartText(creator: { username: string | null; killed: number } | null, joining: boolean): string {
-  if (!joining) return 'Reto nuevo: al terminar, compártelo';
-  if (!creator) return 'Reto: la misma partida para todos';
-  return `A superar: ${creator.username ? '@' + creator.username : 'un invitado'} con ${creator.killed}`;
+  const t = tr().game.notice;
+  if (!joining) return t.duelNew;
+  if (!creator) return t.duelSame;
+  return t.duelBeat(creator.username ? '@' + creator.username : t.guest, creator.killed);
 }
 
 /**

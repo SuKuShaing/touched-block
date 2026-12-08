@@ -1,9 +1,10 @@
 import { type GameMods, RULES_VERSION } from '@tb/engine';
-import { ApiError } from '@/api/client';
+import { ApiError, errorMessage } from '@/api/client';
 import { startRun } from '@/api/endpoints';
 import { session } from '@/api/session';
 import type { ChallengeStartInfo, DailyStartInfo, RunModeName, RunResult } from '@/api/types';
 import { features } from '@/config';
+import { tr } from '@/i18n';
 import { type RunStartFailReason, startFailureText } from '@/lib/challenge';
 import { submitPending } from './pendingRuns';
 import { FIELD_MAX, FIELD_MIN, serverField } from './playArea';
@@ -83,7 +84,7 @@ function failureFrom(mode: 'duel' | 'daily', e: unknown): RunStartFailure {
     if (e.code === 'client_outdated') return failure(mode, 'outdated');
     const code = e.code as RunStartFailReason;
     if (KNOWN.includes(code)) return failure(mode, code);
-    return failure(mode, 'error', e.message);
+    return failure(mode, 'error', errorMessage(e));
   }
   return failure(mode, 'error');
 }
@@ -99,7 +100,7 @@ export async function prepareRun(fieldW: number, fieldH: number, opts: RunOption
   const challenge = opts.mode !== 'normal';
   if (!features.accounts) return challenge ? failure(opts.mode, 'off') : { kind: 'local', reason: 'off' };
   if (fieldW < FIELD_MIN || fieldH < FIELD_MIN || fieldW > FIELD_MAX || fieldH > FIELD_MAX) {
-    return challenge ? failure(opts.mode, 'error', 'La pantalla es demasiado chica para jugar el reto.') : { kind: 'local', reason: 'offline' };
+    return challenge ? failure(opts.mode, 'error', tr().game.screenTooSmall) : { kind: 'local', reason: 'offline' };
   }
   const wait = challenge ? CHALLENGE_WAIT_MS : START_WAIT_MS;
   const body = {

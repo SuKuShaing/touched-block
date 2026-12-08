@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { type LayoutChangeEvent, StyleSheet, Text, View } from 'react-native';
 import type { TierRef } from '@tb/engine';
 import { BADGE_PX, TierBadge } from '@/components/TierBadge';
-import { tierStepOf } from '@/cosmetics/tiers';
+import { tierName, tierStepOf } from '@/cosmetics/tiers';
+import { useT } from '@/i18n';
 import { C } from '@/theme';
 
 const GAP = 10;
@@ -33,9 +34,10 @@ export function ProfileName({
   /** Para el texto sin insignia: "Aún no tienes" (tu perfil) o "Aún no tiene" (el de otro). */
   isMe: boolean;
 }) {
+  const pp = useT().account.publicProfile;
   const step = tierStepOf(tier);
   const badge = step ? <TierBadge tier={step} size="md" /> : <View style={styles.noBadge} accessibilityElementsHidden importantForAccessibility="no" />;
-  const tierText = step ? `Insignia ${step.name}` : isMe ? 'Aún no tienes insignia' : 'Aún no tiene insignia';
+  const tierText = step ? pp.badgeName(tierName(step)) : isMe ? pp.noBadgeMe : pp.noBadgeOther;
   const [avail, setAvail] = useState(0);
   const [nameW, setNameW] = useState(0);
   const badgeW = BADGE_PX.md + GAP;

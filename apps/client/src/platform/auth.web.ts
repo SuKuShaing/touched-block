@@ -1,4 +1,5 @@
 import { config } from '@/config';
+import { getLang, tr } from '@/i18n';
 import { appleWebName } from '@/lib/appleName';
 import type { AppleSignInResult, Auth } from './auth.types';
 
@@ -111,7 +112,8 @@ function randomState(): string {
   }
 }
 
-const APPLE_NET_ERROR = 'No se pudo iniciar sesión con Apple. Revisa tu conexión e inténtalo de nuevo.';
+/** En el idioma actual (se lee al fallar). */
+const appleNetError = () => tr().account.errors.appleFailed;
 
 async function signInAppleWeb(): Promise<AppleSignInResult> {
   // Si el script ya está (se precarga al mostrar el botón), la ventana se abre sin ninguna espera
@@ -121,7 +123,7 @@ async function signInAppleWeb(): Promise<AppleSignInResult> {
     try {
       a = await loadAppleJs();
     } catch {
-      return { identityToken: null, error: APPLE_NET_ERROR };
+      return { identityToken: null, error: appleNetError() };
     }
   }
   const state = randomState();
@@ -132,7 +134,7 @@ async function signInAppleWeb(): Promise<AppleSignInResult> {
     const r = await a.signIn();
     const token = r?.authorization?.id_token;
     if (!token || r.authorization?.state !== state) {
-      return { identityToken: null, error: 'Apple no entregó la credencial. Inténtalo de nuevo.' };
+      return { identityToken: null, error: tr().account.errors.appleNoCredential };
     }
     return {
       identityToken: token,
@@ -147,9 +149,9 @@ async function signInAppleWeb(): Promise<AppleSignInResult> {
       return { identityToken: null };
     }
     if (code === 'popup_blocked_by_browser') {
-      return { identityToken: null, error: 'El navegador bloqueó la ventana de Apple. Permite las ventanas emergentes e inténtalo de nuevo.' };
+      return { identityToken: null, error: tr().account.errors.applePopupBlocked };
     }
-    return { identityToken: null, error: APPLE_NET_ERROR };
+    return { identityToken: null, error: appleNetError() };
   }
 }
 
@@ -185,7 +187,8 @@ export const auth: Auth = {
             shape: 'pill',
             text: opts.text ?? 'signin_with',
             logo_alignment: 'left',
-            locale: 'es',
+            // idioma del juego; LoginOptions vuelve a dibujar el botón al cambiarlo
+            locale: getLang(),
             width: Math.round(Math.max(200, Math.min(400, opts.width))),
             click_listener: () => {
               current = onCredential;
@@ -193,11 +196,11 @@ export const auth: Auth = {
           });
           current = onCredential;
         } catch {
-          onError('No se pudo mostrar el botón de Google.');
+          onError(tr().account.errors.gisFailed);
         }
       })
       .catch(() => {
-        if (alive) onError('No se pudo cargar el inicio de sesión con Google. Revisa tu conexión.');
+        if (alive) onError(tr().account.errors.gisLoad);
       });
     return () => {
       alive = false;

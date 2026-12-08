@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useT } from '@/i18n';
 import type { AppleSignInButtonProps } from './AppleSignInButton';
 
 // Logo de Apple (glifo de la manzana, viewBox 24×24).
@@ -12,12 +13,13 @@ const APPLE_LOGO =
  * appleid.auth.js) para no esperar al script y abrir la ventana de Apple directo desde el toque.
  */
 export function AppleSignInButton({ onPress, disabled, width, height }: AppleSignInButtonProps) {
+  const t = useT();
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel="Iniciar sesión con Apple"
+      accessibilityLabel={t.account.login.apple}
       style={({ pressed }) => [
         styles.btn,
         { width, height, borderRadius: height / 2 },
@@ -30,7 +32,7 @@ export function AppleSignInButton({ onPress, disabled, width, height }: AppleSig
         </svg>
       </View>
       <Text style={styles.text} numberOfLines={1}>
-        Iniciar sesión con Apple
+        {t.account.login.apple}
       </Text>
     </Pressable>
   );

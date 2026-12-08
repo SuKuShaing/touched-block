@@ -17,6 +17,7 @@ import {
   useDailyLocal,
 } from '@/lib/daily';
 import { dailyShareText } from '@/lib/dailyShare';
+import { useT } from '@/i18n';
 import { share } from '@/platform/share';
 import { C } from '@/theme';
 import { AccountPrompt } from './AccountPrompt';
@@ -58,6 +59,8 @@ export interface DailyResultProps {
  * spoilers). Como invitado: "Habrías quedado 12.º" y la oferta de iniciar sesión.
  */
 export function DailyResult({ date, run, mods, daily, pending, error, onRetry, loginOffer }: DailyResultProps) {
+  const t = useT();
+  const tx = t.daily.result;
   const viewer = useViewer();
   const local = useDailyLocal();
   const { status: current } = useDailyStatus(date);
@@ -65,7 +68,7 @@ export function DailyResult({ date, run, mods, daily, pending, error, onRetry, l
   const guest = !!daily && !account;
   // Partida de invitado: racha y semana de este dispositivo, aunque después se haya iniciado
   // sesión con una cuenta que ya había jugado el reto (y la partida no se pudo sumar a ella).
-  const deviceStatus = useMemo(() => dailyStatus({ date, loggedIn: false, server: null, local }), [date, local]);
+  const deviceStatus = useMemo(() => dailyStatus({ date, loggedIn: false, server: null, local }), [date, local, t]);
   const status = guest ? deviceStatus : current;
 
   const attemptsLeft = account ? account.attemptsLeft : status.attemptsLeft;
@@ -86,12 +89,12 @@ export function DailyResult({ date, run, mods, daily, pending, error, onRetry, l
       mods: mods ?? status.mods,
       position: daily ? { rank: daily.rank, total: daily.total, betterThanPct: daily.betterThanPct } : null,
     });
-  }, [local, date, run, mods, daily, status.number, status.mods]);
+  }, [local, date, run, mods, daily, status.number, status.mods, t]);
 
   const onShare = async () => {
     const r = await share.shareText(shared.text, shared.url);
-    if (r === 'copied') toast('Copiado al portapapeles');
-    else if (r === 'failed') toast('No se pudo compartir');
+    if (r === 'copied') toast(tx.copied);
+    else if (r === 'failed') toast(tx.shareFailed);
   };
 
   const friends = account ? friendsText(account.friends) : null;
@@ -99,13 +102,14 @@ export function DailyResult({ date, run, mods, daily, pending, error, onRetry, l
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.box} accessibilityLabel={`Reto de hoy número ${daily?.number ?? status.number}`}>
-        <Text style={styles.cap}>Reto de hoy #{daily?.number ?? status.number}</Text>
+      <View style={styles.box} accessibilityLabel={t.daily.card.a11yNumber(daily?.number ?? status.number)}>
+        <Text style={styles.cap}>{t.daily.card.cap(daily?.number ?? status.number)}</Text>
 
-        {account?.isBestToday ? <Text style={styles.best}>★ ¡Tu mejor resultado de hoy!</Text> : null}
+        {account?.isBestToday ? <Text style={styles.best}>{tx.bestResult}</Text> : null}
         {account && !account.isBestToday && best ? (
           <Text style={styles.body}>
-            Tu mejor de hoy: <Text style={styles.strong}>{best.killed}</Text> {best.killed === 1 ? 'bloque' : 'bloques'}
+            {t.daily.card.bestToday}
+            <Text style={styles.strong}>{best.killed}</Text> {t.daily.blocksWord(best.killed)}
           </Text>
         ) : null}
 
@@ -113,13 +117,13 @@ export function DailyResult({ date, run, mods, daily, pending, error, onRetry, l
         {pending && !daily ? (
           <View style={styles.row}>
             <ActivityIndicator size="small" color={C.text} />
-            <Text style={styles.note}>Calculando tu posición…</Text>
+            <Text style={styles.note}>{tx.calculating}</Text>
           </View>
         ) : null}
         {error && !daily ? (
           <View style={styles.errBox}>
             <Text style={styles.note}>{error}</Text>
-            {onRetry ? <SmallButton title="Reintentar" kind="ghost" onPress={onRetry} /> : null}
+            {onRetry ? <SmallButton title={tx.retry} kind="ghost" onPress={onRetry} /> : null}
           </View>
         ) : null}
 
@@ -130,22 +134,19 @@ export function DailyResult({ date, run, mods, daily, pending, error, onRetry, l
             <Text style={styles.dots} accessible={false}>
               {attemptDots(attemptsLeft, attemptsMax)}
             </Text>
-            <Text style={styles.body}>{attemptsLeft > 0 ? attemptsText(attemptsLeft) : 'Vuelve mañana para un reto nuevo'}</Text>
+            <Text style={styles.body}>{attemptsLeft > 0 ? attemptsText(attemptsLeft) : tx.comeBackNew}</Text>
           </View>
         ) : null}
 
         {streakLine ? <Text style={styles.streak}>{streakLine}</Text> : null}
         <WeekStrip today={date} played={played} />
 
-        <SmallButton title="Compartir" kind="ghost" onPress={() => void onShare()} />
+        <SmallButton title={tx.share} kind="ghost" onPress={() => void onShare()} />
       </View>
 
       {guest && !viewer.loggedIn ? (
         <>
-          <Text style={styles.note}>
-            Como invitado tu partida no queda en el ranking del día. Con una cuenta se guarda y tienes {DAILY_ATTEMPTS_ACCOUNT} intentos cada
-            día.
-          </Text>
+          <Text style={styles.note}>{tx.guestNote(DAILY_ATTEMPTS_ACCOUNT)}</Text>
           {loginOffer ? <AccountPrompt onLoggedIn={loginOffer.onLoggedIn} onGuest={loginOffer.onGuest} /> : null}
         </>
       ) : null}

@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 import { errorMessage, isApiError } from '@/api/client';
 import { fetchChallenge } from '@/api/endpoints';
+import { tr, useT } from '@/i18n';
 import type { ChallengeEntry, ChallengeView } from '@/api/types';
 import {
   challengeHead,
@@ -27,35 +28,34 @@ const scoreOf = (e: { killed: number }) => String(e.killed);
 
 /** Lista corta de resultados del reto (como en los rankings), con mi fila resaltada. */
 function Entries({ entries }: { entries: ChallengeEntry[] }) {
+  const tc = useT().daily.challenge;
   const mineIdx = entries.findIndex((e) => e.isMe);
   // siempre se ve mi fila, aunque esté fuera de las primeras
   const rows = entries.slice(0, MAX_ROWS).map((e, i) => ({ e, rank: i + 1 }));
   if (mineIdx >= MAX_ROWS) rows[rows.length - 1] = { e: entries[mineIdx], rank: mineIdx + 1 };
   return (
-    <View style={styles.list} accessibilityLabel="Resultados del reto">
+    <View style={styles.list} accessibilityLabel={tc.resultsA11y}>
       {rows.map(({ e, rank }) => (
         <View key={`${rank}-${e.createdAt}`} style={[styles.row, e.isMe && styles.rowMe]}>
           <Text style={styles.rank}>{rank}</Text>
           <TierBadge tier={e.tier} size="sm" />
           <Text style={[styles.name, e.isMe && styles.nameMe]} numberOfLines={1}>
-            {e.isMe ? 'Tú' : playerName(e.username)}
-            {e.isCreator ? <Text style={styles.creator}> · creó el reto</Text> : null}
+            {e.isMe ? tc.you : playerName(e.username)}
+            {e.isCreator ? <Text style={styles.creator}>{tc.createdIt}</Text> : null}
           </Text>
           <Text style={styles.score}>{scoreOf(e)}</Text>
         </View>
       ))}
       {entries.length > rows.length ? (
-        <Text style={styles.more}>
-          {entries.length} {entries.length === 1 ? 'jugador' : 'jugadores'} en total
-        </Text>
+        <Text style={styles.more}>{tc.totalPlayers(entries.length)}</Text>
       ) : null}
     </View>
   );
 }
 
 function notifyShare(r: ShareOutcome) {
-  if (r === 'copied') toast('Enlace copiado al portapapeles');
-  else if (r === 'failed') toast('No se pudo compartir');
+  if (r === 'copied') toast(tr().daily.challenge.linkCopiedClipboard);
+  else if (r === 'failed') toast(tr().daily.challenge.shareFailed);
 }
 
 /** Comparte un texto con el enlace del reto (si no se puede, lo copia). */
@@ -91,6 +91,7 @@ export function ChallengeResult({
   settled: boolean;
   onRematch: () => void;
 }) {
+  const tc = useT().daily.challenge;
   const [fetched, setFetched] = useState<ChallengeView | null>(null);
   // GET /challenges/:code falló (sin red, servidor caído): "No se pudo cargar el reto" + "Reintentar"
   const [fetchFailed, setFetchFailed] = useState(false);
@@ -121,53 +122,53 @@ export function ChallengeResult({
 
   const head = challengeHead({ settled, hasView: !!v, hasRival: !!rival, fetchFailed });
 
-  const copy = async () => toast((await share.copyText(challengeLink(code))) ? 'Enlace copiado' : 'No se pudo copiar');
+  const copy = async () => toast((await share.copyText(challengeLink(code))) ? tr().daily.challenge.linkCopied : tr().daily.challenge.copyFailed);
 
   if (created && !rival) {
     return (
-      <View style={styles.box} accessibilityLabel="Tu reto">
-        <Text style={styles.head}>Tu reto está listo</Text>
-        <Text style={styles.note}>Tu amigo jugará exactamente la misma partida. Abre el enlace después para ver quién ganó.</Text>
+      <View style={styles.box} accessibilityLabel={tc.mineA11y}>
+        <Text style={styles.head}>{tc.ready}</Text>
+        <Text style={styles.note}>{tc.readyNote}</Text>
         {/* en Android un Text seleccionable ignora numberOfLines (se corta a media línea); ahí
             se copia con "Copiar enlace" */}
         <Text style={styles.link} selectable={Platform.OS === 'web'} numberOfLines={1}>
           {challengeLink(code).replace(/^https?:\/\//, '')}
         </Text>
         <View style={styles.actions}>
-          <SmallButton title="Compartir reto" onPress={() => void shareLink(challengeShareText(me.killed), code)} />
-          <SmallButton title="Copiar enlace" kind="ghost" onPress={() => void copy()} />
+          <SmallButton title={tc.shareChallenge} onPress={() => void shareLink(challengeShareText(me.killed), code)} />
+          <SmallButton title={tc.copyLink} kind="ghost" onPress={() => void copy()} />
         </View>
-        <SmallButton title="Otro reto" kind="ghost" onPress={onRematch} />
+        <SmallButton title={tc.another} kind="ghost" onPress={onRematch} />
       </View>
     );
   }
 
   return (
-    <View style={styles.box} accessibilityLabel="Resultado del reto">
+    <View style={styles.box} accessibilityLabel={tc.resultA11y}>
       {head === 'compare' && rival ? (
         <Text style={styles.head} accessibilityRole="header">
           {compareText(me, rival)}
         </Text>
       ) : head === 'failed' ? (
         <>
-          <Text style={styles.bad}>No se pudo cargar el reto</Text>
-          <SmallButton title="Reintentar" kind="ghost" onPress={() => setAttempt((n) => n + 1)} />
+          <Text style={styles.bad}>{tc.loadFailed}</Text>
+          <SmallButton title={tc.retry} kind="ghost" onPress={() => setAttempt((n) => n + 1)} />
         </>
       ) : head === 'loading' ? (
         <View style={styles.inline}>
           <ActivityIndicator color={C.text} size="small" />
-          <Text style={styles.note}>Cargando el reto…</Text>
+          <Text style={styles.note}>{tc.loading}</Text>
         </View>
       ) : (
-        <Text style={styles.head}>Eres el primero en terminar este reto</Text>
+        <Text style={styles.head}>{tc.firstToFinish}</Text>
       )}
       {entries.length ? <Entries entries={entries} /> : null}
       {notCounted ? (
-        <Text style={styles.small}>En el reto queda tu primer intento: {counted.killed} bloques.</Text>
+        <Text style={styles.small}>{tc.firstAttemptCounts(counted.killed)}</Text>
       ) : null}
       <View style={styles.actions}>
-        <SmallButton title="Revancha" onPress={onRematch} accessibilityLabel="Revancha: un reto nuevo" />
-        <SmallButton title="Compartir resultado" kind="ghost" onPress={() => void shareLink(resultShareText(me, rival), code)} />
+        <SmallButton title={tc.rematch} onPress={onRematch} accessibilityLabel={tc.rematchA11y} />
+        <SmallButton title={tc.shareResult} kind="ghost" onPress={() => void shareLink(resultShareText(me, rival), code)} />
       </View>
     </View>
   );
@@ -193,6 +194,7 @@ export interface InviteState {
  * partida". El botón principal ("Jugar el reto") lo pone el inicio.
  */
 export function ChallengeInvite({ invite, onRetry }: { invite: InviteState; onRetry: () => void }) {
+  const tc = useT().daily.challenge;
   const v = invite.view;
   const creator = v?.entries.find((e) => e.isCreator) ?? null;
   const others = v ? v.entries.filter((e) => !e.isCreator && !e.isMe).length : 0;
@@ -202,24 +204,24 @@ export function ChallengeInvite({ invite, onRetry }: { invite: InviteState; onRe
 
   // quien va primero (si no es uno mismo): "… · va primero @ana con 52"
   const leader = v?.entries[0] && !v.entries[0].isMe ? v.entries[0] : null;
-  const fetchMsg = invite.off || offline ? 'El reto necesita conexión.' : !v && invite.error ? errorMessage(invite.error) : null;
+  const fetchMsg = invite.off || offline ? tc.needsConnection(false) : !v && invite.error ? errorMessage(invite.error) : null;
 
   let body: ReactNode;
-  if (invite.off) body = <Text style={styles.bad}>El reto necesita conexión.</Text>;
+  if (invite.off) body = <Text style={styles.bad}>{tc.needsConnection(false)}</Text>;
   else if (invite.loading)
     body = (
       <View style={styles.inline}>
         <ActivityIndicator color={C.text} size="small" />
-        <Text style={styles.note}>Cargando el reto…</Text>
+        <Text style={styles.note}>{tc.loading}</Text>
       </View>
     );
-  else if (notFound) body = <Text style={styles.bad}>Este reto no existe. Revisa el enlace.</Text>;
-  else if (v && !v.playable) body = <Text style={styles.bad}>Este reto venció.</Text>;
+  else if (notFound) body = <Text style={styles.bad}>{tc.notFound}</Text>;
+  else if (v && !v.playable) body = <Text style={styles.bad}>{tc.expired}</Text>;
   else if (!v)
     body = (
       <>
         <Text style={styles.bad}>{fetchMsg}</Text>
-        <SmallButton title="Reintentar" kind="ghost" onPress={onRetry} />
+        <SmallButton title={tc.retry} kind="ghost" onPress={onRetry} />
       </>
     );
   else
@@ -229,19 +231,19 @@ export function ChallengeInvite({ invite, onRetry }: { invite: InviteState; onRe
           {creator?.tier ? <TierBadge tier={creator.tier} size="sm" /> : null}
           <Text style={styles.head}>{inviteTitle(creator)}</Text>
         </View>
-        <Text style={styles.note}>Juega la misma partida: los mismos bloques, en el mismo orden.</Text>
-        {mine ? <Text style={styles.small}>Ya lo jugaste: {mine.killed} bloques.</Text> : null}
+        <Text style={styles.note}>{tc.samePlay}</Text>
+        {mine ? <Text style={styles.small}>{tc.alreadyPlayed(mine.killed)}</Text> : null}
         {others > 0 ? (
           <Text style={styles.small}>
-            {others === 1 ? 'Ya lo jugó 1 persona más' : `Ya lo jugaron ${others} personas más`}
-            {leader && leader !== creator ? ` · va primero ${playerName(leader.username)} con ${leader.killed}` : ''}
+            {tc.others(others)}
+            {leader && leader !== creator ? tc.leader(playerName(leader.username), leader.killed) : ''}
           </Text>
         ) : null}
       </>
     );
 
   return (
-    <View style={[styles.box, styles.invite]} accessibilityLabel="Reto de un amigo">
+    <View style={[styles.box, styles.invite]} accessibilityLabel={tc.inviteA11y}>
       {body}
       {invite.startError && invite.startError !== fetchMsg ? <Text style={styles.bad}>{invite.startError}</Text> : null}
     </View>

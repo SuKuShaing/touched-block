@@ -7,6 +7,7 @@ import type { CatalogStats } from '@/cosmetics/catalog';
 import { type PrizeOwner, SITE_URL, prizeDetail, prizeShareText } from '@/lib/shareText';
 import { share } from '@/platform/share';
 import type { PrizeShareCard, PrizeShareItem } from '@/platform/share.types';
+import { tr, useT } from '@/i18n';
 import { C } from '@/theme';
 import { AchievementIcon } from './AchievementIcon';
 import { TierBadge } from './TierBadge';
@@ -65,10 +66,10 @@ export function usePrizeShare(item: PrizeShareItem | null) {
     busy.current = key;
     try {
       const r = await share.sharePrize(card, prizeShareText(card), SITE_URL);
-      if (r === 'copied') setNotice({ key, text: 'Copiado al portapapeles' });
-      else if (r === 'failed') setNotice({ key, text: 'No se pudo compartir' });
+      if (r === 'copied') setNotice({ key, text: tr().cosmetics.modal.copied });
+      else if (r === 'failed') setNotice({ key, text: tr().cosmetics.modal.shareFailed });
     } catch {
-      setNotice({ key, text: 'No se pudo compartir' });
+      setNotice({ key, text: tr().cosmetics.modal.shareFailed });
     } finally {
       if (busy.current === key) busy.current = null;
     }
@@ -95,12 +96,13 @@ function Art({ prize }: { prize: PrizeRef }) {
 }
 
 function Window({ prize, stats, owner, onClose }: { prize: PrizeRef; stats: CatalogStats; owner?: PrizeOwner | null; onClose(): void }) {
+  const t = useT();
   const d = prizeDetail(prize, stats, owner);
   const { share: onShare, notice } = usePrizeShare(d.share);
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Cerrar" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t.cosmetics.modal.close} />
         <View style={[styles.card, { borderColor: d.color ? rgba(d.color, 0.45) : C.panelBorder }]} accessibilityViewIsModal>
           <Text style={[styles.kicker, { color: d.color ?? C.text }, !d.color && styles.dim]}>{d.kicker}</Text>
           <View style={styles.art}>
@@ -124,12 +126,12 @@ function Window({ prize, stats, owner, onClose }: { prize: PrizeRef; stats: Cata
           {d.share ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Compartir"
+              accessibilityLabel={t.cosmetics.modal.share}
               onPress={onShare}
               style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
             >
               <ShareIcon color={C.bg} size={20} />
-              <Text style={styles.primaryT}>Compartir</Text>
+              <Text style={styles.primaryT}>{t.cosmetics.modal.share}</Text>
             </Pressable>
           ) : null}
           {notice ? (
@@ -139,11 +141,11 @@ function Window({ prize, stats, owner, onClose }: { prize: PrizeRef; stats: Cata
           ) : null}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Cerrar"
+            accessibilityLabel={t.cosmetics.modal.close}
             onPress={onClose}
             style={({ pressed }) => [styles.ghost, !d.share && styles.ghostAlone, pressed && styles.pressed]}
           >
-            <Text style={styles.ghostT}>Cerrar</Text>
+            <Text style={styles.ghostT}>{t.cosmetics.modal.close}</Text>
           </Pressable>
         </View>
       </View>

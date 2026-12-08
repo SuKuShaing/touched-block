@@ -4,13 +4,14 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BASE_LIVES, MAX_LIVES_CAP, tierRefForTicks } from '@tb/engine';
-import { errorMessage, isApiError } from '@/api/client';
+import { errorMessage, isApiError, localizeServerText } from '@/api/client';
 import { checkUsername, deleteAccount, fetchMe, follow, logout, searchUsers, setInviter, unblockUser, unfollow, updateMe } from '@/api/endpoints';
 import { useApiFeatures, useBlocks, useFollowing, useInvalidate, useMeRefresh, useViewer } from '@/api/hooks';
 import type { CheckUsername, Me, SearchUser } from '@/api/types';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { notifyShare } from '@/components/EndPanel';
 import { Hint, SmallButton, TextField } from '@/components/form';
+import { Segmented } from '@/components/Segmented';
 import { showsSilentTip, silentTip } from '@/components/silentTip';
 import { Hearts } from '@/components/Hud';
 import { InstallRow } from '@/components/InstallCard';
@@ -21,11 +22,12 @@ import { BADGE_PX, TierBadge } from '@/components/TierBadge';
 import { toast } from '@/components/Toast';
 import { GhostButton, RecordPill } from '@/components/ui';
 import { features } from '@/config';
+import { type Lang, LANGS, intlLocale, setLang, useLang, useT } from '@/i18n';
 import { useActiveCosmetics } from '@/cosmetics/active';
-import { tierStepOf } from '@/cosmetics/tiers';
+import { tierName, tierStepOf } from '@/cosmetics/tiers';
 import { countryName, flag, sortedCountries } from '@/lib/countries';
 import { loadBest, loadHist } from '@/lib/history';
-import { MODERATION_SOON, REPORT_REVIEW_HOURS, moderationUnavailable } from '@/lib/moderation';
+import { REPORT_REVIEW_HOURS, moderationSoon, moderationUnavailable } from '@/lib/moderation';
 import { levelFor, xpOf } from '@/lib/level';
 import { useLocalStats } from '@/lib/stats';
 import { replayView } from '@/lib/onboarding';
@@ -50,7 +52,7 @@ export function ProfileSection({ title, children }: { title: string; children: R
 const normUsername = (v: string) => v.trim().replace(/^@/, '').toLowerCase();
 const fmtDay = (iso: string) => {
   try {
-    return new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
+    return new Date(iso).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
   } catch {
     return iso.slice(0, 10);
   }
@@ -69,6 +71,8 @@ function useDebounced<T>(value: T, ms: number): T {
 // ---------------------------------------------------------------- usuario
 
 function UsernameEditor({ me }: { me: Me }) {
+  const t = useT();
+  const p = t.account.profile;
   const [value, setValue] = useState(me.username);
   const [check, setCheck] = useState<{ for: string; res: CheckUsername | null; err?: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -101,7 +105,7 @@ function UsernameEditor({ me }: { me: Me }) {
     setErr(null);
     try {
       await updateMe({ username: norm });
-      toast('Nombre de usuario actualizado');
+      toast(p.usernameSaved);
     } catch (e) {
       setErr(errorMessage(e));
     } finally {
@@ -111,10 +115,10 @@ function UsernameEditor({ me }: { me: Me }) {
 
   let status: ReactNode = null;
   if (changed && norm) {
-    if (!current) status = <Hint>Verificando…</Hint>;
+    if (!current) status = <Hint>{p.checking}</Hint>;
     else if (current.err) status = <Hint tone="bad">{current.err}</Hint>;
-    else if (ok) status = <Hint tone="ok">@{current.res!.username} está disponible.</Hint>;
-    else status = <Hint tone="bad">{current.res?.message ?? 'Ese nombre no está disponible.'}</Hint>;
+    else if (ok) status = <Hint tone="ok">{p.available(current.res!.username)}</Hint>;
+    else status = <Hint tone="bad">{localizeServerText(current.res?.message) ?? p.unavailable}</Hint>;
   }
 
   return (
@@ -128,14 +132,14 @@ function UsernameEditor({ me }: { me: Me }) {
             setErr(null);
           }}
           maxLength={21}
-          accessibilityLabel="Nombre de usuario"
+          accessibilityLabel={p.usernameA11y}
           onSubmitEditing={() => ok && void save()}
         />
-        <SmallButton title="Guardar" onPress={save} disabled={!changed || !ok} busy={saving} />
+        <SmallButton title={p.save} onPress={save} disabled={!changed || !ok} busy={saving} />
       </View>
       {status}
       {err ? <Hint tone="bad">{err}</Hint> : null}
-      <Hint>Entre 3 y 20 caracteres: minúsculas, números, punto y guion bajo. No puede empezar ni terminar con punto, ni tener groserías o imitar al equipo del juego. Es lo que aparece en los rankings.</Hint>
+      <Hint>{p.usernameRules}</Hint>
     </View>
   );
 }
@@ -143,11 +147,14 @@ function UsernameEditor({ me }: { me: Me }) {
 // ---------------------------------------------------------------- país
 
 function CountryPicker({ me }: { me: Me }) {
+  const t = useT();
+  const p = t.account.profile;
+  const lang = useLang();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('');
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const all = useMemo(sortedCountries, []);
+  const all = useMemo(() => sortedCountries(lang), [lang]);
   const f = filter
     .trim()
     .toLowerCase()
@@ -173,10 +180,10 @@ function CountryPicker({ me }: { me: Me }) {
     setErr(null);
     try {
       await updateMe({ country: code });
-      toast(`País: ${countryName(code)}`);
+      toast(p.countryToast(countryName(code)));
     } catch (e) {
       const next = isApiError(e) && typeof e.body.nextCountryChangeAt === 'string' ? e.body.nextCountryChangeAt : null;
-      setErr(errorMessage(e) + (next ? ` Podrás cambiarlo el ${fmtDay(next)}.` : ''));
+      setErr(errorMessage(e) + (next ? p.countryNextErr(fmtDay(next)) : ''));
     } finally {
       setSaving(false);
     }
@@ -185,22 +192,22 @@ function CountryPicker({ me }: { me: Me }) {
   return (
     <View style={styles.stack}>
       <View style={styles.inline}>
-        <Text style={[styles.value, styles.flex1]}>{me.country ? `${flag(me.country)} ${countryName(me.country)}` : 'Sin país'}</Text>
-        <SmallButton title="Cambiar" kind="ghost" onPress={() => setOpen(true)} disabled={!!lockedUntil} busy={saving} />
+        <Text style={[styles.value, styles.flex1]}>{me.country ? `${flag(me.country)} ${countryName(me.country)}` : p.noCountry}</Text>
+        <SmallButton title={p.change} kind="ghost" onPress={() => setOpen(true)} disabled={!!lockedUntil} busy={saving} />
       </View>
       {err ? <Hint tone="bad">{err}</Hint> : null}
       <Hint>
         {lockedUntil
-          ? `Podrás cambiarlo de nuevo el ${fmtDay(lockedUntil)}.`
-          : 'Define en qué ranking de país apareces. Puedes cambiarlo una vez cada 30 días.'}
+          ? p.countryLocked(fmtDay(lockedUntil))
+          : p.countryHint}
       </Hint>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <View style={styles.backdrop}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} accessibilityLabel="Cerrar" />
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} accessibilityLabel={t.account.ui.close} />
           <View style={styles.sheet}>
-            <Text style={styles.sheetTitle}>Elige tu país</Text>
+            <Text style={styles.sheetTitle}>{p.pickCountry}</Text>
             <View style={styles.inline}>
-              <TextField value={filter} onChangeText={setFilter} placeholder="Buscar país" accessibilityLabel="Buscar país" autoFocus />
+              <TextField value={filter} onChangeText={setFilter} placeholder={p.searchCountry} accessibilityLabel={p.searchCountry} autoFocus />
             </View>
             <FlatList
               data={list}
@@ -218,9 +225,9 @@ function CountryPicker({ me }: { me: Me }) {
                   </Text>
                 </Pressable>
               )}
-              ListEmptyComponent={<Text style={styles.muted}>No hay países con ese nombre.</Text>}
+              ListEmptyComponent={<Text style={styles.muted}>{p.noCountries}</Text>}
             />
-            <SmallButton title="Cancelar" kind="ghost" onPress={() => setOpen(false)} />
+            <SmallButton title={t.account.ui.cancel} kind="ghost" onPress={() => setOpen(false)} />
           </View>
         </View>
       </Modal>
@@ -279,6 +286,8 @@ function useUserSearch(text: string, excludeId: string) {
 }
 
 function InviterEditor({ me }: { me: Me }) {
+  const t = useT();
+  const p = t.account.profile;
   const router = useRouter();
   const [value, setValue] = useState('');
   const [picked, setPicked] = useState<SearchUser | null>(null);
@@ -294,7 +303,7 @@ function InviterEditor({ me }: { me: Me }) {
     setErr(null);
     try {
       const r = await setInviter(picked.username);
-      setDone(`¡Listo! +1 corazón para @${r.inviter.username}`);
+      setDone(p.inviterDone(r.inviter.username));
       setPicked(null);
       await fetchMe().catch(() => {});
       invalidate('following', 'lb', 'profile');
@@ -310,7 +319,7 @@ function InviterEditor({ me }: { me: Me }) {
       <View style={styles.stack}>
         {done ? <Hint tone="ok">{done}</Hint> : null}
         <Text style={styles.value}>
-          Te invitó{' '}
+          {p.invitedBy}{' '}
           <Text
             style={styles.link}
             accessibilityRole="link"
@@ -324,22 +333,19 @@ function InviterEditor({ me }: { me: Me }) {
   }
   return (
     <View style={styles.stack}>
-      <Hint>
-        Si alguien te invitó, empieza a escribir su nombre y elígelo de la lista: gana +1 corazón y quedan siguiéndose. Solo se
-        puede indicar una vez.
-      </Hint>
+      <Hint>{p.inviterHint}</Hint>
       <View style={styles.inline}>
         <TextField
           prefix="🔍"
           value={value}
           onChangeText={setValue}
-          placeholder="Busca a quien te invitó"
+          placeholder={p.inviterPlaceholder}
           maxLength={40}
-          accessibilityLabel="Buscar a quien te invitó"
+          accessibilityLabel={p.inviterSearchA11y}
         />
       </View>
       {search.err ? <Hint tone="bad">{search.err}</Hint> : null}
-      {search.pending && !search.results ? <Hint>Buscando…</Hint> : null}
+      {search.pending && !search.results ? <Hint>{t.account.ui.searching}</Hint> : null}
       {search.results ? (
         search.results.length ? (
           <>
@@ -348,7 +354,7 @@ function InviterEditor({ me }: { me: Me }) {
                 <Pressable
                   key={u.id}
                   accessibilityRole="button"
-                  accessibilityLabel={`Elegir a ${u.username} como quien te invitó`}
+                  accessibilityLabel={p.pickInviterA11y(u.username)}
                   onPress={() => {
                     setErr(null);
                     setPicked(u);
@@ -358,23 +364,23 @@ function InviterEditor({ me }: { me: Me }) {
                   <Text style={[styles.userT, styles.flex1]} numberOfLines={1}>
                     {flag(u.country)} <MatchedName username={u.username} query={search.key} />
                   </Text>
-                  <Text style={styles.pickT}>Elegir</Text>
+                  <Text style={styles.pickT}>{p.pick}</Text>
                 </Pressable>
               ))}
             </View>
-            {search.more ? <Hint>Hay más usuarios: escribe más letras para encontrarlo.</Hint> : null}
+            {search.more ? <Hint>{p.moreUsers}</Hint> : null}
           </>
         ) : search.pending ? (
-          <Hint>Buscando…</Hint>
+          <Hint>{t.account.ui.searching}</Hint>
         ) : (
-          <Hint>No hemos encontrado usuarios con "{value.trim()}".</Hint>
+          <Hint>{p.noUsers(value.trim())}</Hint>
         )
       ) : null}
       <ConfirmModal
         visible={!!picked}
-        title={picked ? `¿Te invitó @${picked.username}?` : ''}
-        message="Ganará +1 corazón y quedarán siguiéndose. Solo se puede indicar una vez y no se puede cambiar."
-        confirmText="Sí, me invitó"
+        title={picked ? p.inviterConfirmTitle(picked.username) : ''}
+        message={p.inviterConfirmMsg}
+        confirmText={p.inviterConfirmOk}
         busy={saving}
         error={err}
         onConfirm={() => void save()}
@@ -387,9 +393,10 @@ function InviterEditor({ me }: { me: Me }) {
 // ---------------------------------------------------------------- invitar
 
 function InviteBox({ me }: { me: Me }) {
+  const p = useT().account.profile;
   const copy = async () => {
     const ok = await share.copyText('@' + me.username);
-    toast(ok ? 'Usuario copiado' : 'No se pudo copiar');
+    toast(ok ? p.copied : p.copyFail);
   };
   const invite = async () => notifyShare(await share.shareText(inviteText(me.username), SITE_URL));
   return (
@@ -398,19 +405,18 @@ function InviteBox({ me }: { me: Me }) {
         <Hearts lives={me.maxLives} max={MAX_LIVES_CAP} size={24} />
       </View>
       <Text style={[styles.value, styles.centerT]}>
-        Juegas con {me.maxLives} corazones · {me.invitedCount === 1 ? '1 invitado' : `${me.invitedCount} invitados`}
+        {p.heartsLine(me.maxLives, me.invitedCount)}
       </Text>
-      <Hint>
-        Empiezas con {BASE_LIVES} corazones y ganas +1 por cada amigo que te ponga en "¿Quién te invitó?", hasta {MAX_LIVES_CAP}.
-      </Hint>
+      <Hint>{p.heartsHint(BASE_LIVES, MAX_LIVES_CAP)}</Hint>
       <View style={styles.inviteUser}>
         <Text style={styles.value}>
-          Tu usuario para invitar: <Text style={styles.strong}>@{me.username}</Text>
+          {p.inviteUser}
+          <Text style={styles.strong}>@{me.username}</Text>
         </Text>
       </View>
       <View style={styles.inlineCenter}>
-        <SmallButton title="Copiar usuario" kind="ghost" onPress={copy} />
-        <SmallButton title="Invitar amigos" onPress={invite} />
+        <SmallButton title={p.copyUser} kind="ghost" onPress={copy} />
+        <SmallButton title={p.inviteFriends} onPress={invite} />
       </View>
     </View>
   );
@@ -431,12 +437,13 @@ function UserRow({
   onToggle: () => void;
   busy: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   return (
     <View style={styles.userRow}>
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel={`Ver perfil de ${user.username}`}
+        accessibilityLabel={t.account.ui.viewProfileOf(user.username)}
         style={styles.flex1}
         onPress={() => router.push({ pathname: '/u/[username]', params: { username: user.username } })}
       >
@@ -445,9 +452,9 @@ function UserRow({
         </Text>
       </Pressable>
       <SmallButton
-        title={following ? 'Siguiendo ✓' : 'Seguir'}
+        title={following ? t.account.ui.following : t.account.ui.follow}
         kind={following ? 'ghost' : 'primary'}
-        accessibilityLabel={following ? `Dejar de seguir a ${user.username}` : `Seguir a ${user.username}`}
+        accessibilityLabel={following ? t.account.ui.unfollowA11y(user.username) : t.account.ui.followA11y(user.username)}
         onPress={onToggle}
         busy={busy}
       />
@@ -456,6 +463,8 @@ function UserRow({
 }
 
 function Follows({ me }: { me: Me }) {
+  const t = useT();
+  const p = t.account.profile;
   const [q, setQ] = useState('');
   const search = useUserSearch(q, me.id);
   const results = search.results;
@@ -481,10 +490,10 @@ function Follows({ me }: { me: Me }) {
   return (
     <View style={styles.stack}>
       <View style={styles.inline}>
-        <TextField prefix="🔍" value={q} onChangeText={setQ} placeholder="Buscar usuario" accessibilityLabel="Buscar usuario" maxLength={40} />
+        <TextField prefix="🔍" value={q} onChangeText={setQ} placeholder={p.searchUser} accessibilityLabel={p.searchUser} maxLength={40} />
       </View>
       {search.err ? <Hint tone="bad">{search.err}</Hint> : null}
-      {search.pending && !results ? <Hint>Buscando…</Hint> : null}
+      {search.pending && !results ? <Hint>{t.account.ui.searching}</Hint> : null}
       {results ? (
         results.length ? (
           <View style={[styles.userList, search.pending && styles.stale]}>
@@ -504,20 +513,20 @@ function Follows({ me }: { me: Me }) {
           </View>
         ) : (
           search.pending ? (
-            <Hint>Buscando…</Hint>
+            <Hint>{t.account.ui.searching}</Hint>
           ) : (
-            <Hint>No hemos encontrado usuarios con "{q.trim()}".</Hint>
+            <Hint>{p.noUsers(q.trim())}</Hint>
           )
         )
       ) : null}
 
-      <Text style={styles.subTitle}>Siguiendo{following.data ? ` (${following.data.users.length})` : ''}</Text>
+      <Text style={styles.subTitle}>{p.followingTitle}{following.data ? ` (${following.data.users.length})` : ''}</Text>
       {following.isPending ? (
         <ActivityIndicator color={C.text} />
       ) : following.isError ? (
         <Hint tone="bad">{errorMessage(following.error)}</Hint>
       ) : following.data.users.length === 0 ? (
-        <Hint>Todavía no sigues a nadie. Busca a tus amigos para verlos en el ranking de Amigos.</Hint>
+        <Hint>{p.noFollowing}</Hint>
       ) : (
         <View style={styles.userList}>
           {following.data.users.map((u) => (
@@ -533,6 +542,7 @@ function Follows({ me }: { me: Me }) {
 
 /** Jugadores que bloqueé, con "Desbloquear", y cómo reportar o bloquear (guía 1.2 de Apple). */
 function Blocked() {
+  const t = useT();
   const router = useRouter();
   const blocks = useBlocks();
   const invalidate = useInvalidate();
@@ -545,9 +555,9 @@ function Blocked() {
     try {
       await unblockUser(u.username);
       invalidate('blocks', 'lb', 'dailyLb', 'following', 'profile', 'search', 'me');
-      toast(`Desbloqueaste a @${u.username}`);
+      toast(t.account.ui.unblocked(u.username));
     } catch (e) {
-      toast(moderationUnavailable(e) ? MODERATION_SOON : errorMessage(e));
+      toast(moderationUnavailable(e) ? moderationSoon() : errorMessage(e));
     } finally {
       setBusyIds((prev) => {
         const next = new Set(prev);
@@ -562,16 +572,16 @@ function Blocked() {
       {blocks.isPending ? (
         <ActivityIndicator color={C.text} />
       ) : blocks.isError ? (
-        <Hint tone="bad">{moderationUnavailable(blocks.error) ? MODERATION_SOON : errorMessage(blocks.error)}</Hint>
+        <Hint tone="bad">{moderationUnavailable(blocks.error) ? moderationSoon() : errorMessage(blocks.error)}</Hint>
       ) : blocks.data.users.length === 0 ? (
-        <Hint>No has bloqueado a nadie.</Hint>
+        <Hint>{t.account.profile.noBlocked}</Hint>
       ) : (
         <View style={styles.userList}>
           {blocks.data.users.map((u) => (
             <View key={u.id} style={styles.userRow}>
               <Pressable
                 accessibilityRole="link"
-                accessibilityLabel={`Ver perfil de ${u.username}`}
+                accessibilityLabel={t.account.ui.viewProfileOf(u.username)}
                 style={styles.flex1}
                 onPress={() => router.push({ pathname: '/u/[username]', params: { username: u.username } })}
               >
@@ -580,9 +590,9 @@ function Blocked() {
                 </Text>
               </Pressable>
               <SmallButton
-                title="Desbloquear"
+                title={t.account.ui.unblock}
                 kind="ghost"
-                accessibilityLabel={`Desbloquear a ${u.username}`}
+                accessibilityLabel={t.account.ui.unblockA11y(u.username)}
                 busy={busyIds.has(u.id)}
                 onPress={() => void unblock(u)}
               />
@@ -590,10 +600,7 @@ function Blocked() {
           ))}
         </View>
       )}
-      <Hint>
-        Para reportar o bloquear a un jugador, mantén presionado su nombre en un ranking o en su perfil (con el mouse, pasa por encima y
-        toca ⋯). Revisamos cada reporte dentro de {REPORT_REVIEW_HOURS} horas.
-      </Hint>
+      <Hint>{t.account.profile.blockedHint(REPORT_REVIEW_HOURS)}</Hint>
     </View>
   );
 }
@@ -623,23 +630,24 @@ function SettingSwitch({ label, value, onChange }: { label: string; value: boole
  * dispositivo (el máximo entre lo local y la cuenta).
  */
 function CollectionRow({ onPress }: { onPress: () => void }) {
+  const p = useT().account.profile;
   const viewer = useViewer();
   const local = useLocalStats();
   const { stats } = useActiveCosmetics();
   const tier = features.accounts && viewer.user ? (viewer.user.tier ?? null) : local.runs > 0 ? tierRefForTicks(local.bestTicks) : null;
   const step = tierStepOf(tier);
   const lv = levelFor(xpOf(stats));
-  const what = `${step ? step.name : 'Sin insignia'} · Nivel ${lv.level}`;
+  const what = `${step ? tierName(step) : p.noBadge} · ${p.level(lv.level)}`;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Colección. ${what}`}
+      accessibilityLabel={p.collectionA11y(what)}
       onPress={onPress}
       style={({ pressed }) => [styles.setRow, styles.linkRow, pressed && styles.pressed]}
     >
       {step ? <TierBadge tier={step} size="md" /> : <View style={styles.noBadge} />}
       <View style={styles.flex1}>
-        <Text style={styles.value}>Colección</Text>
+        <Text style={styles.value}>{p.collection}</Text>
         <Text style={styles.collSub}>{what}</Text>
         <View style={styles.lvBar}>
           <View style={[styles.lvFill, { width: `${Math.max(0, Math.min(1, lv.progress)) * 100}%` }]} />
@@ -651,13 +659,31 @@ function CollectionRow({ onPress }: { onPress: () => void }) {
 }
 
 /** Sonido, vibración, Colección e instalar: ajustes que valen solo en este dispositivo. */
+/** Idioma del juego: cada opción con su nombre en su propio idioma; cambia toda la interfaz al instante. */
+function LanguageSetting() {
+  const t = useT();
+  const lang = useLang();
+  const options = LANGS.map((value) => ({ value, label: t.common.langName[value] }));
+  return (
+    <View style={styles.setRow}>
+      <Text style={styles.value}>{t.common.langLabel}</Text>
+      <View style={styles.flex1}>
+        <Segmented<Lang> label={t.common.langLabel} options={options} value={lang} onChange={setLang} />
+      </View>
+    </View>
+  );
+}
+
+/** Idioma, sonido, vibración, Colección e instalar: ajustes que valen solo en este dispositivo. */
 function DeviceSettings() {
+  const p = useT().account.profile;
   const router = useRouter();
   const { sound, haptics } = useSettings();
   return (
     <View style={styles.stack}>
+      <LanguageSetting />
       <SettingSwitch
-        label="Sonido"
+        label={p.sound}
         value={sound}
         onChange={(v) => {
           updateSettings({ sound: v });
@@ -667,9 +693,9 @@ function DeviceSettings() {
           }
         }}
       />
-      {sound && showsSilentTip() ? <Hint>Si no escuchas nada, revisa que tu iPhone o iPad no esté en modo silencio.</Hint> : null}
+      {sound && showsSilentTip() ? <Hint>{p.silentTip}</Hint> : null}
       <SettingSwitch
-        label="Vibración"
+        label={p.vibration}
         value={haptics}
         onChange={(v) => {
           updateSettings({ haptics: v });
@@ -691,6 +717,8 @@ function DeviceSettings() {
  * nuevo" está siempre.
  */
 export function ProfileScreen() {
+  const t = useT();
+  const p = t.account.profile;
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabSpace = useTabBarSpace();
@@ -710,7 +738,7 @@ export function ProfileScreen() {
   const doLogout = async () => {
     await logout();
     qc.clear();
-    toast('Sesión cerrada');
+    toast(p.loggedOut);
   };
   const doDelete = async () => {
     setDeleting(true);
@@ -719,7 +747,7 @@ export function ProfileScreen() {
       await deleteAccount();
       qc.clear();
       setConfirmDelete(false);
-      toast('Tu cuenta fue eliminada');
+      toast(p.deleted);
     } catch (e) {
       setDeleteErr(errorMessage(e));
     } finally {
@@ -731,8 +759,8 @@ export function ProfileScreen() {
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {features.accounts ? null : (
         <View style={styles.top}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Volver" hitSlop={10} onPress={back} style={styles.backBtn}>
-            <Text style={styles.backT}>‹ Volver</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={t.account.ui.back} hitSlop={10} onPress={back} style={styles.backBtn}>
+            <Text style={styles.backT}>{t.account.ui.backArrow}</Text>
           </Pressable>
         </View>
       )}
@@ -747,7 +775,7 @@ export function ProfileScreen() {
               <ProfileName username={me.username} tier={me.tier} fontSize={28} isMe />
             ) : (
               <Text style={styles.title} accessibilityRole="header">
-                Perfil
+                {p.title}
               </Text>
             )}
             {me?.country ? (
@@ -758,67 +786,64 @@ export function ProfileScreen() {
           </>
         ) : (
           <Text style={styles.title} accessibilityRole="header">
-            Perfil
+            {p.title}
           </Text>
         )}
 
         {!features.accounts ? (
-          <Text style={styles.muted}>Estás jugando como invitado.</Text>
+          <Text style={styles.muted}>{p.guest}</Text>
         ) : !viewer.loggedIn ? (
-          <ProfileSection title="Cuenta">
-            <Text style={styles.muted}>
-              Estás jugando como invitado. Inicia sesión para dejar tus puntajes en el ranking, elegir tu nombre de usuario, seguir
-              a tus amigos y ganar corazones invitándolos.
-            </Text>
+          <ProfileSection title={p.sections.account}>
+            <Text style={styles.muted}>{p.guestLogin}</Text>
             <LoginOptions />
           </ProfileSection>
         ) : !me ? (
           <ActivityIndicator color={C.text} />
         ) : (
           <>
-            <ProfileSection title="Nombre de usuario">
+            <ProfileSection title={p.sections.username}>
               <UsernameEditor me={me} />
             </ProfileSection>
-            <ProfileSection title="País">
+            <ProfileSection title={p.sections.country}>
               <CountryPicker me={me} />
             </ProfileSection>
-            <ProfileSection title="¿Quién te invitó?">
+            <ProfileSection title={p.sections.inviter}>
               <InviterEditor me={me} />
             </ProfileSection>
-            <ProfileSection title="Invita amigos">
+            <ProfileSection title={p.sections.invite}>
               <InviteBox me={me} />
             </ProfileSection>
-            <ProfileSection title="Seguir">
+            <ProfileSection title={p.sections.follow}>
               <Follows me={me} />
             </ProfileSection>
             {moderation ? (
-              <ProfileSection title="Jugadores bloqueados">
+              <ProfileSection title={p.sections.blocked}>
                 <Blocked />
               </ProfileSection>
             ) : null}
           </>
         )}
 
-        <ProfileSection title="En este dispositivo">
+        <ProfileSection title={p.sections.device}>
           <View style={styles.stats}>
             <RecordPill best={best} />
             <Text style={styles.muted}>
-              {games === 0 ? 'Todavía no hay partidas.' : games === 1 ? '1 partida guardada' : `${games} partidas guardadas`}
+              {p.games(games)}
             </Text>
           </View>
           <DeviceSettings />
         </ProfileSection>
 
-        <ProfileSection title="Ayuda">
+        <ProfileSection title={p.sections.help}>
           {/* si ya vio los dos tutoriales, repasa el completo (básico y luego avanzado); si no, el básico */}
-          <GhostButton title="Ver tutorial de nuevo" onPress={() => router.push({ pathname: '/como-jugar', params: { nivel: replayView() } })} />
+          <GhostButton title={p.replayTutorial} onPress={() => router.push({ pathname: '/como-jugar', params: { nivel: replayView() } })} />
         </ProfileSection>
 
         {features.accounts && viewer.loggedIn ? (
-          <ProfileSection title="Sesión">
+          <ProfileSection title={p.sections.session}>
             <View style={styles.inlineCenter}>
-              <SmallButton title="Cerrar sesión" kind="ghost" onPress={() => void doLogout()} />
-              <SmallButton title="Eliminar cuenta" kind="danger" onPress={() => setConfirmDelete(true)} />
+              <SmallButton title={p.logout} kind="ghost" onPress={() => void doLogout()} />
+              <SmallButton title={p.deleteAccount} kind="danger" onPress={() => setConfirmDelete(true)} />
             </View>
           </ProfileSection>
         ) : null}
@@ -828,9 +853,9 @@ export function ProfileScreen() {
 
       <ConfirmModal
         visible={confirmDelete}
-        title="¿Eliminar tu cuenta?"
-        message="Se borran tu usuario, tus partidas, tus puntajes en los rankings y a quién sigues. No se puede deshacer. Tu historial en este dispositivo se mantiene."
-        confirmText="Eliminar"
+        title={p.deleteTitle}
+        message={p.deleteMsg}
+        confirmText={p.deleteOk}
         danger
         busy={deleting}
         error={deleteErr}

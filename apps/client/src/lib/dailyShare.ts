@@ -1,6 +1,7 @@
 import { TICKS_PER_SECOND, TIERS, type GameMods, type TierId, tierIndexForTicks } from '@tb/engine';
 import { config } from '@/config';
-import { PCT_MIN_PLAYERS, ordinal } from './daily';
+import { tr } from '@/i18n';
+import { PCT_MIN_PLAYERS } from './daily';
 
 /**
  * Texto para compartir el reto diario sin spoilers (plan 4.3): no dice qué bloques salieron,
@@ -46,8 +47,9 @@ export interface DailyShareInput {
 /** Línea de posición: "Mejor que el 72 %" con 10 jugadores o más; si no, "2.º de 4". */
 export function sharePositionLine(p: { rank: number; total: number; betterThanPct: number }): string | null {
   if (!(p.total > 0) || !(p.rank > 0)) return null;
-  if (p.total >= PCT_MIN_PLAYERS) return `Mejor que el ${p.betterThanPct} %`;
-  return `${ordinal(p.rank)} de ${p.total}`;
+  const d = tr().share.daily;
+  if (p.total >= PCT_MIN_PLAYERS) return d.betterThan(p.betterThanPct);
+  return d.rankOf(p.rank, p.total);
 }
 
 /**
@@ -55,9 +57,10 @@ export function sharePositionLine(p: { rank: number; total: number; betterThanPc
  * agrega); `full` es todo junto, con el enlace en su propia línea (para copiarlo).
  */
 export function dailyShareText(o: DailyShareInput): { text: string; url: string; full: string } {
+  const d = tr().share.daily;
   const lines = [
-    `Touched Block · Reto #${o.number}`,
-    `${o.killed} ${o.killed === 1 ? 'bloque' : 'bloques'} · racha ${o.bestStreak}`,
+    d.title(o.number),
+    d.stats(o.killed, o.bestStreak),
     tierCells(o.durationTicks, o.mods),
   ];
   const pos = o.position ? sharePositionLine(o.position) : null;

@@ -19,6 +19,7 @@ import {
   previewStep,
   previewText,
 } from '@/lib/previewStep';
+import { useT } from '@/i18n';
 import { C } from '@/theme';
 
 /** Vida que muestra la barra de los bloques de muestra (no corre). */
@@ -33,6 +34,7 @@ const BORDER = 1;
  * lógica de los bloques está en `lib/previewStep.ts`.
  */
 export function PreviewPanel() {
+  const t = useT();
   const { soundPack } = useActiveCosmetics();
   const focused = useIsFocused();
   const [width, setWidth] = useState(0);
@@ -103,7 +105,7 @@ export function PreviewPanel() {
   return (
     <View style={styles.section}>
       <Text style={styles.title} accessibilityRole="header">
-        Vista previa
+        {t.cosmetics.preview.title}
       </Text>
       <View style={[styles.field, { height: layout.height + 2 * BORDER }]} onLayout={onLayout}>
         <FieldBackground paused={!focused} />
@@ -142,12 +144,11 @@ export function PreviewPanel() {
         ) : null}
         {/* región viva: el espacio que alterna hace que dos avisos seguidos se anuncien los dos */}
         <Text style={styles.live} accessibilityLiveRegion="polite">
-          {destroyed ? `Bloque destruido${destroyed % 2 ? '' : ' '}` : ''}
+          {destroyed ? `${t.cosmetics.preview.destroyed}${destroyed % 2 ? '' : ' '}` : ''}
         </Text>
       </View>
       <Text style={styles.help}>
-        Toca un bloque. Un número muestra los toques que faltan; en una operación, toca tantas veces como su resultado. Así se ve y
-        suena lo que llevas puesto.
+        {t.cosmetics.preview.help}
       </Text>
     </View>
   );

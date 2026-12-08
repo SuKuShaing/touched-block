@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { ADD_START, LIFE_STAGE_START, MUL_START, TICKS_PER_SECOND, TIERS } from '@tb/engine';
 import { config } from '@/config';
+import { resetLangForTests } from '@/i18n/lang';
 import { CELL_MISSING, DAILY_URL, dailyShareText, sharePositionLine, tierCells } from './dailyShare';
 
 const secs = (s: number) => s * TICKS_PER_SECOND;
@@ -55,5 +56,29 @@ describe('dailyShareText', () => {
       dailyShareText({ number: 3, killed: 1, bestStreak: 1, durationTicks: secs(5), position: { rank: 2, total: 4, betterThanPct: 66 } }).text,
     ).toBe('Touched Block · Reto #3\n1 bloque · racha 1\n⬛⬛⬛⬛⬛⬛⬛\n2.º de 4');
     expect(dailyShareText({ number: 3, killed: 9, bestStreak: 4, durationTicks: secs(5) }).text.split('\n')).toHaveLength(3);
+  });
+});
+
+describe('en inglés', () => {
+  beforeEach(() => resetLangForTests('en'));
+
+  it('texto del reto diario', () => {
+    const r = dailyShareText({
+      number: 42,
+      killed: 58,
+      bestStreak: 31,
+      durationTicks: secs(300),
+      position: { rank: 23, total: 80, betterThanPct: 72 },
+    });
+    expect(r.text).toBe('Touched Block · Daily #42\n58 blocks · streak 31\n🟫🟫🟫🟧⬜⬛⬛\nBetter than 72%');
+    expect(r.url).toBe(DAILY_URL);
+    expect(dailyShareText({ number: 3, killed: 1, bestStreak: 1, durationTicks: secs(5) }).text.split('\n')[1]).toBe('1 block · streak 1');
+  });
+
+  it('posición con ordinal en inglés', () => {
+    expect(sharePositionLine({ rank: 1, total: 4, betterThanPct: 0 })).toBe('1st of 4');
+    expect(sharePositionLine({ rank: 2, total: 4, betterThanPct: 66 })).toBe('2nd of 4');
+    expect(sharePositionLine({ rank: 3, total: 9, betterThanPct: 0 })).toBe('3rd of 9');
+    expect(sharePositionLine({ rank: 4, total: 9, betterThanPct: 0 })).toBe('4th of 9');
   });
 });

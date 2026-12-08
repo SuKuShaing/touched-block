@@ -4,8 +4,6 @@ import {
   type AchievementMaterial,
   TIERS,
   type TierStep,
-  achievementById,
-  achievementGoal,
   achievementLevel,
   achievementMaterial,
 } from '@tb/engine';
@@ -13,7 +11,6 @@ import {
   CATALOG,
   type CatalogItem,
   type CatalogStats,
-  type CosmeticType,
   EMPTY_CATALOG_STATS,
   type Requirement,
   TYPE_ORDER,
@@ -21,6 +18,8 @@ import {
   meets,
   tierIndexOfStats,
 } from '@/cosmetics/catalog';
+import { achievementGoalText, achievementName, materialName, tierName, tierReached } from '@/cosmetics/tiers';
+import { tr } from '@/i18n';
 import { achievementValues } from '@/lib/achievementValues';
 import type { EndPrize, PrizeContext } from './endPrize';
 
@@ -255,42 +254,29 @@ export function ownedKeys(s: CatalogStats): string[] {
 }
 
 // ---------------------------------------------------------------- textos
-
-const NEW_LABEL: Record<CosmeticType, string> = {
-  palette: 'Paleta nueva',
-  sound: 'Sonido nuevo',
-  effect: 'Efecto nuevo',
-  background: 'Fondo nuevo',
-};
-
-/** Qué cambia cada tipo de premio. */
-const TYPE_HINT: Record<CosmeticType, string> = {
-  palette: 'Cambia los colores de los bloques.',
-  sound: 'Cambia los sonidos del juego.',
-  effect: 'Cambia cómo estallan los bloques al destruirlos.',
-  background: 'Cambia el fondo del campo de juego.',
-};
+//
+// Los textos se arman al mostrar cada celebración (`celebrationTexts` en el render), con el idioma
+// de ese momento: una celebración puede quedar en la cola (`tb_cele2p`) y verse después de cambiar
+// el idioma. La cola guarda solo claves.
 
 /** Por qué se ganó un premio: "Por subir a Bronce", "Por llegar al nivel 5"… */
 export function reasonText(req: Requirement): string | null {
+  const r = tr().cosmetics.reason;
   switch (req.kind) {
     case 'always':
       return null;
     case 'runs':
-      return req.n === 1 ? 'Por terminar tu primera partida' : `Por terminar ${req.n} partidas`;
+      return req.n === 1 ? r.firstRun : r.runs(req.n);
     case 'tier':
-      return `Por subir a ${TIERS[req.index].name}`;
+      return r.tier(tierName(TIERS[req.index]));
     case 'level':
-      return `Por llegar al nivel ${req.n}`;
+      return r.level(req.n);
     case 'invited':
-      return req.n === 1 ? 'Porque un amigo se unió con tu invitación' : `Porque ${req.n} amigos se unieron con tu invitación`;
+      return req.n === 1 ? r.invitedOne : r.invited(req.n);
     case 'achievement':
-      return `Por el logro ${achievementById(req.id).name} · ${achievementMaterial(req.level)}`;
+      return r.achievement(achievementName(req.id), materialName(req.level) ?? '');
   }
 }
-
-/** "Llegar a las sumas y restas" (motor) → "Llegaste a las sumas y restas". */
-const reachedText = (t: TierStep) => `${t.goal.replace(/^Llegar\b/, 'Llegaste')}.`;
 
 export interface CelebrationTexts {
   /** Rótulo chico sobre el título ("Insignia nueva"). */
@@ -305,43 +291,46 @@ export interface CelebrationTexts {
 }
 
 export function celebrationTexts(c: Celebration): CelebrationTexts {
+  const t = tr().cosmetics;
+  const cel = t.celebration;
   switch (c.kind) {
     case 'tier':
       return {
-        kicker: 'Insignia nueva',
-        title: c.first ? '¡Tu primera insignia!' : '¡Subiste de insignia!',
-        name: c.tier.name,
-        sub: reachedText(c.tier),
-        hint: 'Tus insignias y premios están en la Colección.',
+        kicker: cel.tierKicker,
+        title: c.first ? cel.tierFirst : cel.tierUp,
+        name: tierName(c.tier),
+        sub: `${tierReached(c.tier)}.`,
+        hint: cel.tierHint,
       };
-    case 'item':
+    case 'item': {
+      const hint = t.typeHint[c.item.type];
+      const note = c.item.note;
       return {
-        kicker: NEW_LABEL[c.item.type],
-        title: '¡Desbloqueaste!',
+        kicker: t.newLabel[c.item.type],
+        title: cel.itemTitle,
         name: c.item.name,
-        sub: reasonText(c.item.req) ?? TYPE_HINT[c.item.type],
-        hint: c.item.note ? `${TYPE_HINT[c.item.type]} ${c.item.note}.` : TYPE_HINT[c.item.type],
-      };
-    case 'achievement': {
-      const a = achievementById(c.id);
-      return {
-        kicker: 'Logro nuevo',
-        title: `¡${a.name} · ${c.material}!`,
-        name: null,
-        sub: `${achievementGoal(c.id, c.level)}.`,
-        hint: 'Tus logros están en la Colección.',
+        sub: reasonText(c.item.req) ?? hint,
+        hint: note ? `${hint} ${note}.` : hint,
       };
     }
+    case 'achievement':
+      return {
+        kicker: cel.achKicker,
+        title: cel.achTitle(achievementName(c.id), materialName(c.level) ?? c.material),
+        name: null,
+        sub: `${achievementGoalText(c.id, c.level)}.`,
+        hint: cel.achHint,
+      };
     case 'feature':
       return {
-        kicker: 'Desbloqueado',
-        title: '¡Desbloqueaste!',
-        name: 'Reto del día y misiones',
-        sub: 'Un reto nuevo cada día, el mismo para todos, y misiones que suman bloques a tu nivel.',
-        hint: 'Los encuentras en el inicio.',
+        kicker: cel.featureKicker,
+        title: cel.featureTitle,
+        name: cel.featureName,
+        sub: cel.featureSub,
+        hint: cel.featureHint,
       };
   }
 }
 
 /** "1 de 3" (nada si es una sola). */
-export const stepText = (index: number, total: number) => (total > 1 ? `${index + 1} de ${total}` : '');
+export const stepText = (index: number, total: number) => (total > 1 ? tr().cosmetics.celebration.step(index + 1, total) : '');

@@ -2,6 +2,7 @@ import type { TapInput } from '@tb/engine';
 import { ApiError } from '@/api/client';
 import { finishRun } from '@/api/endpoints';
 import { type SessionState, session } from '@/api/session';
+import { tr } from '@/i18n';
 import type { RunModeName, RunResult } from '@/api/types';
 import { storage } from '@/platform/storage';
 
@@ -319,7 +320,7 @@ export function sendPending(rec: PendingRun, opts: SendOptions = {}): Promise<Ru
   if (cur) return cur;
   const p = (async () => {
     if (!canSendWith(rec, session.get())) {
-      throw new ApiError(401, SESSION_MISMATCH, 'Inicia sesión con la cuenta con que jugaste para guardar esta partida.');
+      throw new ApiError(401, SESSION_MISMATCH, tr().game.sessionMismatch);
     }
     try {
       const res = await finishRun(

@@ -1,4 +1,5 @@
 import { OP_SYMBOL, OP_WIDTH_RATIO } from '@tb/engine';
+import { tr } from '@/i18n';
 
 /**
  * Lógica de la vista previa de la Colección (`components/PreviewPanel.tsx`): nueve bloques de
@@ -23,8 +24,8 @@ export interface PreviewBlock {
   kind: PreviewKind;
   /** La operación ("2+3"); en los números y la trampa, su valor. */
   label: string;
-  /** La operación leída en voz alta ("2 más 3"). */
-  spoken: string;
+  /** La operación por partes, para leerla en voz alta en el idioma actual ("2 más 3"); null en números y trampa. */
+  spoken: readonly [number, Op, number] | null;
   /** Toques que pide (su resultado). */
   total: number;
   left: number;
@@ -37,13 +38,11 @@ export type PreviewState = readonly PreviewBlock[];
 
 type Shape = Pick<PreviewBlock, 'label' | 'spoken' | 'total'>;
 
-const number = (n: number): Shape => ({ label: String(n), spoken: String(n), total: n });
-
-const WORD: Record<Op, string> = { add: 'más', sub: 'menos', mul: 'por', div: 'dividido en' };
+const number = (n: number): Shape => ({ label: String(n), spoken: null, total: n });
 
 const operation = (a: number, op: Op, b: number, total: number): Shape => ({
   label: `${a}${OP_SYMBOL[op]}${b}`,
-  spoken: `${a} ${WORD[op]} ${b}`,
+  spoken: [a, op, b],
   total,
 });
 
@@ -116,10 +115,15 @@ export function previewText(b: PreviewBlock): string {
 
 /** Etiqueta de accesibilidad de la casilla. */
 export function previewA11yLabel(b: PreviewBlock): string {
-  if (!b.alive) return 'Bloque destruido';
-  if (b.kind === 'trap') return 'Bloque trampa; aquí no hace daño';
-  const left = b.left === 1 ? 'falta 1 toque' : `faltan ${b.left} toques`;
-  return b.kind === 'op' ? `Operación ${b.spoken}, resultado ${b.total}, ${left}` : `Bloque, ${left}`;
+  const p = tr().cosmetics.preview;
+  if (!b.alive) return p.destroyed;
+  if (b.kind === 'trap') return p.trap;
+  const left = p.left(b.left);
+  if (b.kind === 'op' && b.spoken) {
+    const [x, op, y] = b.spoken;
+    return p.op(`${x} ${p.ops[op]} ${y}`, b.total, left);
+  }
+  return p.num(left);
 }
 
 // ---------------------------------------------------------------- disposición
