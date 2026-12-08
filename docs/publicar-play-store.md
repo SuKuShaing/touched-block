@@ -1,9 +1,9 @@
 # Publicar en Google Play: pasos y pendientes
 
-**Última actualización**: 7 dic 2026.
-**Estado** (7 dic 2026): la cuenta de Play Console está creada y espera la verificación de identidad. La **0.5.4** (`versionCode` 11) está lista en el código: token de sesión en el almacenamiento seguro, reglas de respaldo de Android y sin permisos de almacenamiento; el **AAB** y el APK se compilaron y comprobaron el 7 dic 2026 y se recompilaron ese mismo día, sin subirlos a ninguna parte, para bloquear también `USE_BIOMETRIC` y `USE_FINGERPRINT` (`entregas/touched-block-0.5.4.aab` y `.apk`; `despliegue.md`, sección 5). La ficha (`play-store/ficha.md`, con ícono, gráfico y 6 capturas más la 03b, el inicio alargado) y las respuestas de los formularios (`play-store/formularios.md`) están preparadas para revisar. Decididas la clave (la genera Google; 6 dic 2026), la edad, el tipo de cuenta, salir sin anuncios y, el 7 dic 2026, el nombre de la ficha (`Touched Block: toca y cuenta`), publicar la captura 04 con nombres inventados, el correo de soporte (`soporte@touchedblock.app`) y el IARC "Interacción en línea": Sí. La clave de firma ya está respaldada fuera del PC (7 dic 2026).
+**Última actualización**: 8 dic 2026.
+**Estado** (7 dic 2026): la cuenta de Play Console está creada y espera la verificación de identidad. La **0.5.4** (`versionCode` 11) está lista en el código: token de sesión en el almacenamiento seguro, reglas de respaldo de Android y sin permisos de almacenamiento; el **AAB** y el APK se compilaron y comprobaron el 7 dic 2026 y se recompilaron ese mismo día, sin subirlos a ninguna parte, para bloquear también `USE_BIOMETRIC` y `USE_FINGERPRINT` (`entregas/touched-block-0.5.4.aab` y `.apk`; `despliegue.md`, sección 5). La ficha (`play-store/ficha.md`, con ícono, gráfico y 6 capturas más la 03b, el inicio alargado) y las respuestas de los formularios (`play-store/formularios.md`) están preparadas para revisar. Decididas la clave (la genera Google; 6 dic 2026), la edad, el tipo de cuenta, salir sin anuncios y, el 7 dic 2026, el nombre de la ficha (`Touched Block: toca y cuenta`), publicar la captura 04 con nombres inventados, el IARC "Interacción en línea": Sí. El 8 dic 2026: el correo de soporte de la ficha y del IARC es `contacto@touchedblock.app` (el mismo de la landing), declarado **comerciante** en Play Console y producción en todos los países. La clave de firma ya está respaldada fuera del PC (7 dic 2026).
 
-**Decisiones tuyas pendientes**: la categoría (`play-store/ficha.md`); confirmar los países de producción (fase 0); crear la cuenta de prueba para la revisión de Google (fase 3; credenciales solo en Play Console); y las demás preguntas abiertas de `play-store/formularios.md`, sección 11.
+**Decisiones tuyas pendientes**: la categoría (`play-store/ficha.md`); crear la cuenta de prueba para la revisión de Google (fase 3; credenciales solo en Play Console); y las demás preguntas abiertas de `play-store/formularios.md`, sección 11.
 
 ## Lo que sigue para ti (7 dic 2026)
 
@@ -11,7 +11,7 @@
 2. ~~Crear la cuenta personal en Play Console~~ (hecho: 7 dic 2026). Falta la verificación de identidad, del teléfono y del dispositivo. → fase 1.
 3. **Ir juntando entre 15 y 20 testers** con Android y cuenta de Google. Avisarles que tendrán que desinstalar el APK actual (pierden los datos locales; lo que está en su cuenta se conserva) e instalar desde Play. → fase 7.
 4. **Conectar el Motorola One Fusion** (Android 11) para instalarle la 0.5.3 (`entregas/touched-block-0.5.3.apk`) y ver la pantalla de arranque. → fase 3.
-5. **Revisar la ficha y los formularios** (`play-store/ficha.md`, `play-store/formularios.md`) y decidir lo pendiente: categoría, países de producción y las preguntas de la sección 11 (ya decididos: nombre, captura 04, correo de soporte e IARC "Interacción en línea"). → fases 0, 5 y 6.
+5. **Revisar la ficha y los formularios** (`play-store/ficha.md`, `play-store/formularios.md`) y decidir lo pendiente: categoría y las preguntas de la sección 11 (ya decididos: nombre, captura 04, correo de soporte y del IARC, IARC "Interacción en línea", países y declaración de comerciante). → fases 0, 5 y 6.
 6. **Crear la cuenta de Google de prueba** para quien revise la app (sin verificación en 2 pasos, con algunas partidas) y escribir sus credenciales **solo en Play Console**, nunca en el repo. → fase 3 y `play-store/formularios.md`, sección 3.
 
 **Cómo usarlo**: al terminar un paso, cambia `[ ]` por `[x]` y agrega la fecha al final, por ejemplo "(hecho: 5 dic 2026)". Cada paso dice quién lo hace: **Tú** (el dueño del proyecto) o **Claude**. Las fases van en orden, pero las de Claude (3, 4 y 5) pueden avanzar mientras se verifica la cuenta. Lo marcado sin fecha de "hecho" se comprobó en la revisión del 3 dic 2026 sobre el APK 0.5.1.
@@ -24,15 +24,15 @@ Los requisitos de Google cambian: antes de cada fase, revisar el enlace oficial.
 - [x] **Tú** · **Público objetivo: 13 años o más** (decidido: 3 dic 2026), como dice la política de privacidad. Incluir menores de 13 activaría la [política de Familias](https://support.google.com/googleplay/android-developer/answer/9893335).
 - [x] **Tú** · **Cuenta personal** (decidido: 3 dic 2026). Todavía no existe, así que le toca la prueba cerrada de la fase 7. Más adelante se puede convertir en cuenta de organización; ver "Pasar a cuenta de organización".
 - [x] **Tú** · **Salir sin anuncios** (decidido: 3 dic 2026). Se evaluarán si el juego supera los 10 000 usuarios; ver "Si más adelante hay anuncios".
-- [ ] **Tú** · **Países** donde se publica (avance: 7 dic 2026). **Prueba cerrada**: los países donde viven los testers (los agregas tú al crearla). **Producción**: probablemente todos los países; falta que lo confirmes (la app está solo en español, pero eso no impide publicarla en otros países). Distribuir en el Espacio Económico Europeo o el Reino Unido obliga a hacer la declaración de comerciante: declararse **no comerciante** (fase 1).
+- [x] **Tú** · **Países** donde se publica (decidido: 8 dic 2026). **Prueba cerrada**: los países donde viven los testers (los agregas tú al crearla). **Producción**: **todos los países**; la versión en inglés está en curso. Distribuir en el Espacio Económico Europeo o el Reino Unido exige la declaración de comerciante, que ya está hecha (**comerciante**, fase 1), así que no hay que excluirlos.
 
 ## 1. Cuenta de Play Console
 
 - [x] **Tú** · Crear la cuenta **personal** (hecho: 7 dic 2026; documentos enviados, esperando el correo de Google con la verificación de identidad antes de poder verificar el teléfono): USD 25, una sola vez, 18 años o más, sin tarjetas prepago ([registro](https://support.google.com/googleplay/android-developer/answer/6112435)). El pago de la Chrome Web Store es otro registro, con su propia cuota ([registro de Chrome](https://developer.chrome.com/docs/webstore/register)).
 - [ ] **Tú** · Verificar la identidad con un documento oficial, y el correo y el teléfono con código ([verificación](https://support.google.com/googleplay/android-developer/answer/10841920)).
 - [ ] **Tú** · Verificar el dispositivo con la app de Play Console en un celular Android 10 o superior, sin root (cuentas personales nuevas; [detalle](https://support.google.com/googleplay/android-developer/answer/14316361)).
-- [ ] **Tú** · Declarar si eres comerciante o no; las cuentas nuevas lo hacen al crearse y se puede cambiar cuando cambie la situación ([trader status](https://support.google.com/googleplay/android-developer/answer/17594752)).
-- [ ] **Tú** · Revisar qué queda público: en una cuenta personal, el nombre legal, el país y el correo de desarrollador; la dirección completa también si se monetiza o se declara comerciante ([información pública](https://support.google.com/googleplay/android-developer/answer/13628312)).
+- [x] **Tú** · Declarar si eres comerciante o no: declarado **comerciante** (hecho: 7 dic 2026), porque vas a publicar otra app de pago y quizá agregues anuncios más adelante. Se puede cambiar cuando cambie la situación ([trader status](https://support.google.com/googleplay/android-developer/answer/17594752)). Con esa declaración se puede distribuir en el EEE y el Reino Unido.
+- [ ] **Tú** · Revisar qué queda público: como **comerciante** con cuenta personal, Google muestra en la ficha el nombre legal, la dirección, el teléfono y el correo de desarrollador ([información pública](https://support.google.com/googleplay/android-developer/answer/13628312)). Esos datos van solo en Play Console, nunca en este repo.
 - [ ] **Tú** · Crear la app en la consola como **juego**, gratis, en español. El paquete `app.touchedblock` queda fijo al subir el primer AAB.
 
 ## 2. Clave de firma
@@ -83,7 +83,7 @@ Medidas oficiales: [recursos gráficos](https://support.google.com/googleplay/an
 - [x] **Claude** · Ícono: 512×512, PNG de 32 bits con alfa, hasta 1024 KB, cuadrado completo, sin esquinas redondeadas ni sombra. Sacarlo de `apps/client/assets/icono/icon-movil.png`, el diseño del ícono de la app. (hecho: 7 dic 2026; en `play-store/ficha.md`)
 - [x] **Claude** · Gráfico de funciones (obligatorio): 1024×500, JPEG o PNG de 24 bits sin alfa. (hecho: 7 dic 2026; en `play-store/ficha.md`)
 - [x] **Claude** · Capturas de teléfono: de 2 a 8, PNG o JPEG, hasta 8 MB, lados de 320 a 3840 px. Meta: al menos 3 verticales de 1080×1920 con el juego en marcha, para poder salir en recomendaciones. (hecho: 7 dic 2026; en `play-store/ficha.md`; el mismo día se agregó la 03b, el inicio entero en 1080×2160)
-- [x] **Tú** · Correo de soporte público: `soporte@touchedblock.app` (hecho: 7 dic 2026; reenvío con Cloudflare; `contacto@` sigue en la landing).
+- [x] **Tú** · Correo de soporte público: `contacto@touchedblock.app` (hecho: 8 dic 2026; el mismo de la landing, ya reenviado con Cloudflare y desde el que se puede responder).
 - [x] **Tú** · Nombre de la ficha: `Touched Block: toca y cuenta` (hecho: 7 dic 2026) y publicar la captura 04 con nombres inventados (hecho: 7 dic 2026).
 - [ ] **Tú** · Elegir la categoría.
 - [ ] **Tú** · Aprobar textos e imágenes.
@@ -120,7 +120,7 @@ Nos toca, porque la cuenta será personal y nueva (obligatoria para las creadas 
 - [ ] **Claude** · Redactar las respuestas: cómo fue la prueba, a quién va el juego y por qué está listo.
 - [ ] **Tú** · Panel → Solicitar producción. La revisión suele tardar 7 días o menos.
 - [ ] **Claude** · Preparar la versión final: subir `version` y `versionCode`, generar el AAB y escribir las notas.
-- [ ] **Tú** · Enviar a producción en los países elegidos.
+- [ ] **Tú** · Enviar a producción en todos los países.
 
 ## 9. Después de publicar
 
@@ -143,7 +143,7 @@ Nos toca, porque la cuenta será personal y nueva (obligatoria para las creadas 
 ### Si más adelante hay anuncios
 
 - **Dirección pública**: Google muestra la dirección completa de una cuenta personal "si monetizas en Google Play", sin definir si los anuncios solos cuentan ([información pública](https://support.google.com/googleplay/android-developer/answer/13628312)). Contar con que puede pasar.
-- **Comerciante**: ganar dinero de forma regular, también con anuncios, es una señal de comerciante. Una cuenta personal que se declara así muestra teléfono y dirección. Se actualiza la declaración cuando cambie la situación; quien no distribuye en el EEE ni el Reino Unido puede declararse no comerciante ([trader status](https://support.google.com/googleplay/android-developer/answer/17594752)).
+- **Comerciante**: ya declarado (7 dic 2026; fase 1), así que los anuncios no cambian la declaración. Como comerciante con cuenta personal, Google ya muestra el nombre legal, la dirección, el teléfono y el correo, y se puede distribuir en el EEE y el Reino Unido ([trader status](https://support.google.com/googleplay/android-developer/answer/17594752)).
 - **Consola**: declarar que hay anuncios (la ficha mostrará "Contiene anuncios", [declaración](https://support.google.com/googleplay/android-developer/answer/9859455)), el ID de publicidad, porque el SDK de anuncios de Google puede agregar el permiso `AD_ID` ([detalle](https://support.google.com/googleplay/android-developer/answer/6048248)), y en Seguridad de los datos lo que recoja ese SDK ([detalle](https://support.google.com/googleplay/android-developer/answer/10787469)). También habría que cambiar la política de privacidad.
 - **Consentimiento**: para anuncios en el EEE, el Reino Unido y Suiza, AdMob exige una plataforma de consentimiento certificada ([requisito](https://support.google.com/admob/answer/13554020)).
 - **13 a 17 años**: AdMob permite marcar las solicitudes como de adolescentes, sin anuncios personalizados ([etiqueta de edad](https://support.google.com/admob/answer/6219315)).

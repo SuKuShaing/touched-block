@@ -647,6 +647,12 @@ Detalle (p50, país, en frío, SQL de cada consulta) en `mejoras-escalabilidad.m
 - **Sin permisos de almacenamiento.** `READ_EXTERNAL_STORAGE` y `WRITE_EXTERNAL_STORAGE` los agregaba una dependencia; la app no los usa (la tarjeta para compartir se guarda en la caché propia y se comparte con expo-sharing). Van en `android.blockedPermissions`, así Play no pide declararlos.
 - **Sin permisos de biometría** (7 dic 2026, antes de subir nada a Play). expo-secure-store depende de `androidx.biometric`, cuyo manifiesto agrega `USE_BIOMETRIC` y `USE_FINGERPRINT`. Son permisos normales (sin diálogo), pero aparecen en la ficha de Play y la app no usa biometría. En el código de expo-secure-store 58.0.3 para Android, `AuthenticationHelper.authenticateCipher` devuelve el cifrador sin tocarlo si no se pidió `requireAuthentication`, y `BiometricManager`/`BiometricPrompt` solo se usan con esa opción o con `canUseBiometricAuthentication()`; la app solo llama a `getItem`, `setItem` y `deleteItemAsync` sin opciones. Por eso los dos van también en `android.blockedPermissions`, y la 0.5.4 (mismo `versionCode` 11, que no se había subido a ninguna parte) se recompiló. Si algún día se usa `requireAuthentication`, hay que quitarlos de esa lista.
 
+### Google Play: comerciante, correo de soporte y países (7 y 8 dic 2026)
+
+- **Declarado comerciante** en Play Console (7 dic 2026), no "no comerciante": el dueño va a publicar otra app de pago y quizá agregue anuncios a esta más adelante; ganar dinero de forma regular es una señal de comerciante, y declararlo desde el principio evita cambiarlo después. Costo aceptado: en una cuenta personal Google muestra en la ficha el nombre legal, la dirección, el teléfono y el correo (esos datos viven solo en Play Console, nunca en el repo). A cambio, se puede distribuir en el EEE y el Reino Unido.
+- **Producción en todos los países** (8 dic 2026); la prueba cerrada, en los países de los testers. La versión en inglés está en curso.
+- **Correo de soporte: `contacto@touchedblock.app`** (8 dic 2026), también para el IARC: ya existía, se reenvía al dueño y puede responder desde él. Reemplaza a `soporte@touchedblock.app`, decidido el 7 dic; su regla de enrutamiento en Cloudflare ("soporte -> Gmail") se creó el 7 dic y se borró el 8 dic 2026. La regla de `contacto@` sigue igual.
+
 ---
 
 ## Cómo se trabajó

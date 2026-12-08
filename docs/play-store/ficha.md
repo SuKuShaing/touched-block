@@ -78,7 +78,7 @@ Todo lo que dice se comprobó contra `docs/reglas-y-balance.md` (reglas v6) y la
 
 ## Correo de soporte (público en la ficha)
 
-`soporte@touchedblock.app` (decidido: 7 dic 2026). Play lo muestra en la ficha; el reenvío ya está configurado con el enrutamiento de correo de Cloudflare. `contacto@touchedblock.app` sigue siendo el de la landing (privacidad, términos, borrado de cuenta). El correo de la cuenta de desarrollador no se escribe en este repo.
+`contacto@touchedblock.app` (decidido: 8 dic 2026), el mismo de la landing (privacidad, términos, borrado de cuenta) y del IARC. Play lo muestra en la ficha; ya se reenvía con el enrutamiento de correo de Cloudflare y el dueño puede responder desde él. El correo de la cuenta de desarrollador no se escribe en este repo.
 
 ## Categoría
 

@@ -81,7 +81,7 @@ Alternativa (no recomendada): declarar "todas las funciones están disponibles s
 
 Pasos (Google): Contenido de la app → Clasificación de contenido → **Iniciar** → correo para el IARC → categoría → cuestionario → **Resumen** → **Enviar**.
 
-- **Correo** **[DUEÑO]**: el de contacto del desarrollador (por ejemplo `contacto@touchedblock.app` o `soporte@touchedblock.app`, el de soporte de la ficha). Ahí llega el certificado del IARC. No usar aquí ni escribir en el repo el correo de la cuenta de desarrollador.
+- **Correo**: `contacto@touchedblock.app` (decidido: 8 dic 2026), el mismo de soporte de la ficha. Ahí llega el certificado del IARC. No usar aquí ni escribir en el repo el correo de la cuenta de desarrollador.
 - **Categoría**: **Juego** (no "Social", "Entretenimiento" ni "Referencia, noticias o educación").
 
 Respuestas por tema. Las preguntas exactas solo se ven en la consola; esta lista sigue los temas oficiales del cuestionario (ayuda "Ratings questionnaire").
@@ -229,7 +229,7 @@ Se pide desde **Panel → Solicitar acceso a producción** cuando la prueba cerr
 
 **Resumen de los comentarios y cómo se reunieron**:
 
-> Los comentarios llegaron por un grupo de ____ (WhatsApp/Telegram), por mensajes directos y por el correo de soporte (soporte@touchedblock.app). También revisamos los reportes del juego y las estadísticas propias del servidor (partidas por plataforma, partidas rechazadas por la validación). Lo principal fue:
+> Los comentarios llegaron por un grupo de ____ (WhatsApp/Telegram), por mensajes directos y por el correo de soporte (contacto@touchedblock.app). También revisamos los reportes del juego y las estadísticas propias del servidor (partidas por plataforma, partidas rechazadas por la validación). Lo principal fue:
 > 1. ____
 > 2. ____
 > 3. ____
@@ -282,9 +282,9 @@ Recordatorios de `docs/publicar-play-store.md`, fase 4, todavía abiertos según
 2. ~~**IARC "Interacción en línea"**~~: **Sí** (decidido por el dueño: 7 dic 2026; sección 4).
 3. **País en Seguridad de los datos**: ¿"Ubicación aproximada" (recomendado) u "Otra información"? (sección 6.2, nota 1)
 4. **Borrado parcial sin eliminar la cuenta**: ¿lo ofreces por correo (Sí) o no? (sección 6.1)
-5. **Correo para el IARC** (abierto). El de soporte público de la ficha ya está decidido: `soporte@touchedblock.app` (7 dic 2026; `ficha.md`).
+5. ~~**Correo para el IARC**~~: `contacto@touchedblock.app`, el mismo de soporte de la ficha (decidido por el dueño: 8 dic 2026; `ficha.md`).
 6. **"Atractivo para niños"**: confirmar "No" al ver la ficha final (sección 5).
-7. **Países de distribución** (7 dic 2026): en la **prueba cerrada**, los países donde viven los testers (los agrega el dueño); en **producción**, probablemente todos los países (falta que el dueño lo confirme; la app está solo en español). Si se incluye el EEE o el Reino Unido, hay que declararse **no comerciante** (fase 1 de `publicar-play-store.md`). No cambia estos formularios.
+7. ~~**Países de distribución**~~ (decidido: 8 dic 2026): en la **prueba cerrada**, los países donde viven los testers (los agrega el dueño); en **producción**, todos los países (la versión en inglés está en curso). El dueño se declaró **comerciante** en Play Console (7 dic 2026; fase 1 de `publicar-play-store.md`), lo que permite el EEE y el Reino Unido y hace públicos en la ficha su nombre legal, dirección, teléfono y correo. No cambia estos formularios.
 8. **Registros de Traefik y Cloudflare**: ¿hay registros de acceso con IP y cuánto duran? (secciones 6.2 nota 2 y 10.4)
 
 ---
