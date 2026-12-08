@@ -26,7 +26,7 @@ Cumple lo que pide Google: es pública, está en una página web normal (no en u
 
 **¿Tu app contiene anuncios?** → **No, mi app no contiene anuncios.**
 
-No hay ningún SDK de anuncios. El APK 0.5.3 no pide `com.google.android.gms.permission.AD_ID` (permisos comprobados con `aapt2 dump permissions`).
+No hay ningún SDK de anuncios. Ni el APK 0.5.3 ni el APK y el AAB de la 0.5.4 piden `com.google.android.gms.permission.AD_ID` (permisos comprobados con `aapt2 dump permissions`).
 
 ---
 
@@ -81,7 +81,7 @@ Alternativa (no recomendada): declarar "todas las funciones están disponibles s
 
 Pasos (Google): Contenido de la app → Clasificación de contenido → **Iniciar** → correo para el IARC → categoría → cuestionario → **Resumen** → **Enviar**.
 
-- **Correo** **[DUEÑO]**: el de contacto del desarrollador (por ejemplo `contacto@touchedblock.app`). Ahí llega el certificado del IARC.
+- **Correo** **[DUEÑO]**: el de contacto del desarrollador (por ejemplo `contacto@touchedblock.app` o `soporte@touchedblock.app`, el de soporte de la ficha). Ahí llega el certificado del IARC. No usar aquí ni escribir en el repo el correo de la cuenta de desarrollador.
 - **Categoría**: **Juego** (no "Social", "Entretenimiento" ni "Referencia, noticias o educación").
 
 Respuestas por tema. Las preguntas exactas solo se ven en la consola; esta lista sigue los temas oficiales del cuestionario (ayuda "Ratings questionnaire").
@@ -96,7 +96,7 @@ Respuestas por tema. Las preguntas exactas solo se ven en la consola; esta lista
 | Humor grosero | **No** | |
 | Apuestas o juegos de azar (con dinero real o simulados; casinos) | **No** | No hay premios en dinero, cajas de botín ni nada que se compre. Los premios de la Colección se ganan jugando. |
 | Símbolos nazis, instrucciones criminales, situaciones sexuales de menores | **No** | |
-| **Interacción en línea o intercambio de contenido** ("¿los usuarios pueden interactuar o intercambiar contenido?") | **Sí** (recomendado) | El IARC dice "Sí" si los usuarios "intercambian libremente contenido que crearon". No hay chat, mensajes, comentarios ni fotos, pero el **nombre de usuario** lo escribe el jugador y lo ven todos (rankings, perfiles públicos, búsqueda), y se puede seguir a otros jugadores. Es la lectura prudente. Agrega en la ficha el elemento interactivo "Los usuarios interactúan"; no sube la edad de la clasificación. **[DUEÑO]**: si prefieres "No" (rankings sin comunicación), es defendible porque solo es multijugador asíncrono, pero arriesga una corrección después. |
+| **Interacción en línea o intercambio de contenido** ("¿los usuarios pueden interactuar o intercambiar contenido?") | **Sí** (decidido por el dueño: 7 dic 2026) | El IARC dice "Sí" si los usuarios "intercambian libremente contenido que crearon". No hay chat, mensajes, comentarios ni fotos, pero el **nombre de usuario** lo escribe el jugador y lo ven todos (rankings, perfiles públicos, búsqueda), y se puede seguir a otros jugadores. Es la lectura prudente. Agrega en la ficha el elemento interactivo "Los usuarios interactúan"; no sube la edad de la clasificación. |
 | Redes sociales, foros o contenido generado por usuarios como foco principal | **No** | No es el propósito principal: es un juego. El IARC excluye las apps que solo usan una red social para identificar al usuario o compartir. |
 | Muestra la ubicación del usuario a otros | **No** | Solo se muestra el **país** (bandera). El IARC dice que "Alemania" o una ciudad son ubicación amplia y no cuentan; solo cuenta la ubicación precisa y actual. |
 | Compras digitales (dentro de la app) | **No** | No hay compras. |
@@ -203,7 +203,7 @@ Va dentro de Seguridad de los datos (6.1), pero se anota aparte porque es lo pri
 | **Funciones financieras** | **Mi app no ofrece ninguna función financiera** |
 | **Apps de salud** (obligatoria desde el 28 ene 2026) | **Mi app no tiene funciones de salud** (o la opción equivalente: ninguna) |
 | **Noticias y revistas** | **No** es una app de noticias. Solo debería aparecer para la categoría Noticias. |
-| **Formulario de declaración de permisos** (SMS, registro de llamadas, ubicación en segundo plano, todos los archivos, etc.) | No aplica: la app pide `INTERNET` y `VIBRATE`. La 0.5.3 también pide `READ/WRITE_EXTERNAL_STORAGE` hasta Android 12, que no son permisos sensibles de esa lista (ver la discrepancia 1 de la sección 10). Sin servicios en primer plano. |
+| **Formulario de declaración de permisos** (SMS, registro de llamadas, ubicación en segundo plano, todos los archivos, etc.) | No aplica: la 0.5.4 pide solo `INTERNET` y `VIBRATE` (bloquea `READ/WRITE_EXTERNAL_STORAGE`, que traía la 0.5.3, y `USE_BIOMETRIC`/`USE_FINGERPRINT`, que agrega `androidx.biometric`; comprobado con `aapt2` en el APK y el AAB del 7 dic 2026). Sin servicios en primer plano. |
 | **Estándares de seguridad infantil (CSAE)** | Google la pide a las apps de las categorías **Social** y **Citas**. Esta es un **Juego** y no tiene mensajes entre usuarios, así que no debería aparecer. Si la consola la pide, avisar a Claude: hay que publicar una página de estándares contra el abuso y la explotación sexual infantil y nombrar un contacto. |
 | **COVID-19** (rastreo de contactos o estado de salud) | Si aparece: **No** es una app de COVID-19. |
 | **Restricción de acceso a menores** | No aplica (solo con 18+ como único grupo). |
@@ -229,7 +229,7 @@ Se pide desde **Panel → Solicitar acceso a producción** cuando la prueba cerr
 
 **Resumen de los comentarios y cómo se reunieron**:
 
-> Los comentarios llegaron por un grupo de ____ (WhatsApp/Telegram), por mensajes directos y por el correo de soporte (contacto@touchedblock.app). También revisamos los reportes del juego y las estadísticas propias del servidor (partidas por plataforma, partidas rechazadas por la validación). Lo principal fue:
+> Los comentarios llegaron por un grupo de ____ (WhatsApp/Telegram), por mensajes directos y por el correo de soporte (soporte@touchedblock.app). También revisamos los reportes del juego y las estadísticas propias del servidor (partidas por plataforma, partidas rechazadas por la validación). Lo principal fue:
 > 1. ____
 > 2. ____
 > 3. ____
@@ -262,7 +262,7 @@ Se pide desde **Panel → Solicitar acceso a producción** cuando la prueba cerr
 
 ## 10. Discrepancias encontradas con la política de privacidad y la app
 
-> **Estado (7 dic 2026, revisión posterior)**: la 2 y la 3 ya están corregidas en la política sin commitear (Cloudflare delante de `api.touchedblock.app`; resultados de invitado en retos "no se borran"), y los dos recordatorios del final también (logros públicos en el punto 6; "últimos 7, 30 y 365 días" en la política, los términos y la landing). La 1 está corregida en `app.json` y en `apps/client/android/` (el manifiesto ya tiene `tools:node="remove"` para los dos permisos); falta comprobar con `aapt2 dump permissions` sobre el AAB final. Sigue abierta la 4.
+> **Estado (7 dic 2026, revisión posterior)**: la 2 y la 3 ya están corregidas en la política sin commitear (Cloudflare delante de `api.touchedblock.app`; resultados de invitado en retos "no se borran"), y los dos recordatorios del final también (logros públicos en el punto 6; "últimos 7, 30 y 365 días" en la política, los términos y la landing). La 1 está corregida y comprobada: el APK y el AAB de la 0.5.4 (recompilados el 7 dic 2026) piden solo `INTERNET` y `VIBRATE`. Sigue abierta la 4.
 
 Política leída el 7 dic 2026 en `apps/landing/public/privacidad/index.html` ("Vigente desde el 7 de diciembre de 2026"; el archivo tenía cambios sin commitear de otro trabajo).
 
@@ -278,13 +278,13 @@ Recordatorios de `docs/publicar-play-store.md`, fase 4, todavía abiertos según
 
 ## 11. Preguntas abiertas para el dueño
 
-1. **Cuenta de Google de prueba**: crearla, dejarla sin verificación en 2 pasos, cargarle datos y escribir las credenciales solo en la consola (sección 3).
-2. **IARC "Interacción en línea"**: ¿"Sí" (recomendado) o "No"? (sección 4)
+1. **Cuenta de Google de prueba** (abierto; la crea el dueño): crearla, dejarla sin verificación en 2 pasos, cargarle datos y escribir las credenciales solo en la consola (sección 3).
+2. ~~**IARC "Interacción en línea"**~~: **Sí** (decidido por el dueño: 7 dic 2026; sección 4).
 3. **País en Seguridad de los datos**: ¿"Ubicación aproximada" (recomendado) u "Otra información"? (sección 6.2, nota 1)
 4. **Borrado parcial sin eliminar la cuenta**: ¿lo ofreces por correo (Sí) o no? (sección 6.1)
-5. **Correo para el IARC** y correo de soporte público de la ficha.
+5. **Correo para el IARC** (abierto). El de soporte público de la ficha ya está decidido: `soporte@touchedblock.app` (7 dic 2026; `ficha.md`).
 6. **"Atractivo para niños"**: confirmar "No" al ver la ficha final (sección 5).
-7. **Países de distribución**: todavía sin decidir (fase 0). No cambia estos formularios, pero sí la declaración de comerciante.
+7. **Países de distribución** (7 dic 2026): en la **prueba cerrada**, los países donde viven los testers (los agrega el dueño); en **producción**, probablemente todos los países (falta que el dueño lo confirme; la app está solo en español). Si se incluye el EEE o el Reino Unido, hay que declararse **no comerciante** (fase 1 de `publicar-play-store.md`). No cambia estos formularios.
 8. **Registros de Traefik y Cloudflare**: ¿hay registros de acceso con IP y cuánto duran? (secciones 6.2 nota 2 y 10.4)
 
 ---
