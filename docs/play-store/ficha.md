@@ -105,12 +105,88 @@ Todas en `docs/play-store/`. Medidas y formato comprobados leyendo la cabecera d
 | `capturas/04-rankings.png` | Captura 4: ranking mundial de 30 días | 1080×1920 | PNG RGB | 210 KB |
 | `capturas/05-insignia-nueva.png` | Captura 5: "¡Nuevo récord!" e insignia Bronce | 1080×1920 | PNG RGB | 368 KB |
 | `capturas/06-logros.png` | Captura 6: logros de la Colección con sus premios | 1080×1920 | PNG RGB | 207 KB |
+| `capturas/07-fondo-galaxia-fuegos.png` | Captura 7 (8 dic 2026): partida con fondo Galaxia, paleta Neón y el efecto Fuegos artificiales estallando | 1080×1920 | PNG RGB | 499 KB |
+| `capturas/08-fondo-vitral-emojis.png` | Captura 8: fondo Vitral, paleta Contorno y el efecto Emojis | 1080×1920 | PNG RGB | 452 KB |
+| `capturas/09-fondo-atardecer-monedas.png` | Captura 9: fondo Atardecer, paleta Dorado y el efecto Monedas | 1080×1920 | PNG RGB | 124 KB |
+| `capturas/10-fondo-oceano-burbujas.png` | Captura 10: fondo Océano, paleta Cristal y el efecto Burbujas | 1080×1920 | PNG RGB | 646 KB |
 
-Orden sugerido en la consola: 01, 02, 03b (o 03), 04, 05, 06; Play acepta hasta 8, así que también pueden ir las dos (la 03b es la misma pantalla sin cortar). Las dos primeras muestran el juego en marcha, que es lo que Play pide para salir en recomendaciones.
+**Orden propuesto (8 dic 2026, Play acepta hasta 8)**: 01 partida, 07 galaxia + fuegos, 02 trampas, 08 vitral + emojis, 03b (o 03) inicio con el reto del día, 09 atardecer + monedas, 04 rankings, 05 insignia nueva. Así la mitad muestra partidas y tres enseñan premios distintos (fondo, paleta y efecto). Quedan de reserva la 10 (océano + burbujas) y la 06 (logros); si el dueño prefiere mostrar los logros, la 06 reemplaza a la 09. Las dos primeras muestran el juego en marcha, que es lo que Play pide para salir en recomendaciones. (Orden anterior, del 7 dic: 01, 02, 03b, 04, 05, 06.)
 
 Cómo se hicieron:
 - **Ícono**: `apps/client/assets/icono/icon-movil.svg` con `viewBox="14 14 80 80"` (el mismo recorte de `icon-movil.png`), exportado con Chrome (Playwright) a 512 px y pasado a RGBA (Chrome guarda en RGB cuando la imagen es opaca, y Play pide 32 bits). Cuadrado completo, sin esquinas redondeadas ni sombra: Play las agrega.
 - **Gráfico de funciones**: HTML con el estilo de `og-image.png` (fondo `#12121a`, título "Touched Block" con "Block" en `#77ccff`, bloques con los colores de `COLORS` del motor, radio y barra de vida como en `Block.tsx`, una trampa roja `#ff2a2a`), exportado con Chrome a 1024×500. El texto importante queda lejos de los bordes.
 - **Capturas**: cliente web en desarrollo (`expo start --web`), Chrome con 360×640 y `deviceScaleFactor` 3, táctil. Las partidas las jugó un bot automático como invitado en un perfil de navegador nuevo, así que la insignia, el nivel, la racha y los logros que se ven son estados reales de ese dispositivo (sin `EXPO_PUBLIC_UNLOCK_ALL`). La API de producción se usó solo para lecturas (salud, reto del día, rankings); todo pedido que no fuera GET se bloqueó, así que no se envió ninguna partida ni se creó ninguna cuenta.
 - **Marcador tenue detrás del inicio (03) y del resultado (05)**: es la app real. El inicio y el resultado son una capa al 95 % de opacidad encima de la pantalla de juego (`C.overlay` en `apps/client/src/theme.ts`, igual que en el juego original), así que a esta resolución se adivinan "DESTRUIDOS", "TIEMPO" y los corazones. En la 03, la línea "Récord: 210 bloques" queda bajo la barra de pestañas; se intentó repetirla (7 dic 2026, mismo estado del invitado y mismas reglas), pero a 360×640 el inicio mide 817 px y, al desplazarlo, el botón de sonido (fijo) tapa el titular, así que se dejó la original. Por eso se agregó la **03b** (7 dic 2026): mismo estado del invitado (guardado del perfil de navegador de la 03, con el récord de 210 de las partidas del bot), con 360×720 y `deviceScaleFactor` 3 (1080×2160; Play acepta hasta 2:1) y el inicio desplazado 20 px, lo justo para que la línea del récord quede entera sobre la barra de pestañas sin que el botón de sonido tape el titular. Sin `EXPO_PUBLIC_UNLOCK_ALL`, API de producción solo para lecturas (`/health` y `/daily`; todo lo que no fuera GET se bloqueaba) y sin nombres de jugadores. Pasada a RGB sin alfa; medidas comprobadas en la cabecera.
+- **Capturas 07 a 10, premios en uso (8 dic 2026)**: pedido del dueño para mostrar que el juego tiene mucho más. Cliente web en desarrollo con `EXPO_PUBLIC_UNLOCK_ALL=1` **solo en ese servidor de capturas** (nunca en un build ni en un commit; el rótulo "MODO PRUEBA" sale solo en el inicio y la Colección, no en la partida), 360×640, `deviceScaleFactor` 3, táctil; en cada partida se eligió en `tb_set1` un fondo, una paleta y un efecto distintos, y un bot jugó como invitado y sacó la captura entre 50 y 150 ms después de destruir un bloque, para que se vea el estallido. API de producción solo para lecturas (todo lo que no fuera GET se bloqueó), sin nombres de jugadores. Pasadas a RGB sin alfa.
 - **Ranking con nombres de ejemplo**: el ranking real de producción tiene hoy 5 jugadores, casi todos de Chile, con nombres que parecen nombres reales (uno es el del propio usuario). Para no publicar los nombres de jugadores reales en la tienda, en `04-rankings.png` se reemplazaron las filas por 9 jugadores inventados (`rayo_azul`, `sumamaestra`…, varios países). El resto de la pantalla es la app real. El dueño aprobó publicarla así (7 dic 2026); se puede repetir más adelante, cuando haya más jugadores y con su permiso.
+
+## Ficha en inglés (en-US)
+
+Traducción de la ficha española (8 dic 2026) para la versión 0.5.5, que ya trae la app en español e inglés. Es fiel al texto en español (no agrega funciones) y usa los mismos términos que la interfaz en inglés (`apps/client/src/i18n/strings/*.ts`): *Daily challenge*, *missions*, *Streak*, *Combo*, *badge* (de *Paper* a *Diamond*), *Collection*, *Challenge a friend*, *Invite friends*, *guest*, *High contrast*, *All-time*. Se deja "ranking" (no "leaderboard") porque así dice la app. Conteos medidos con Node igual que arriba.
+
+### Nombre (máx. 30)
+
+`Touched Block: tap and count` — 28 caracteres. Equivale a la opción A elegida. Alternativas que caben: `Touched Block: Tap & Count` (26), pero "tap and count" se lee más natural y busca mejor.
+
+### Descripción corta (máx. 80)
+
+```
+Tap each block as many times as its number or result, before it's gone.
+```
+
+71 caracteres.
+
+### Descripción completa (máx. 4000)
+
+2758 caracteres (el texto del bloque). Mismo formato que la española: texto plano, títulos en mayúsculas y viñetas "•".
+
+```
+Touched Block is a reflex and mental math game against the clock. Blocks appear with a number or an operation, and you have to tap each one as many times as its result before it disappears. A 4 takes 4 taps; a "2+3", 5 taps. Sounds easy… until there are six blocks at once.
+
+HOW TO PLAY
+• Destroying a block adds as many seconds as its result.
+• If a block escapes, you lose time, and more and more as the game goes on.
+• Tapping where there's no block costs you a life. You start with 5.
+• Watch out for traps: some blocks have their number in red, and subtractions that come out to zero or less aren't tapped either. Only tap positive numbers or results.
+• Break blocks in a row without mistakes to build combos and earn extra seconds. On long streaks a heart appears that gives you back a life, if you've lost any.
+• The difficulty keeps rising: first numbers, then additions and subtractions, then multiplications and divisions, and finally blocks last less and less. Every game ends; the question is how long you can last.
+
+DAILY CHALLENGE AND MISSIONS
+• Every day there's a new challenge with the same game for everyone: sometimes normal, sometimes with fewer lives, no red traps or straight to multiplications.
+• Three daily missions give you extra blocks to level up.
+• Keep your streak of days playing the challenge.
+
+RANKINGS
+• Compete for the most blocks destroyed in the last 7, 30 and 365 days, and all-time.
+• See where you stand in the world, in your country and among your friends.
+• The daily challenge has its own ranking.
+• Every ranked game is verified on the server, so everyone competes on equal terms.
+
+REWARDS AND ACHIEVEMENTS
+• Earn badges based on how far you get: from Paper to Diamond.
+• Level up with every block you destroy.
+• Unlock color palettes, sounds, destroy effects and field backgrounds, with four types of achievements and seven levels each.
+• Rewards change how the game looks and sounds, never the rules: nobody gets an advantage from having them.
+• Includes a high-contrast palette designed for people with color blindness.
+
+PLAY WITH YOUR FRIENDS
+• Challenge a friend with a link: you both play the same game.
+• Follow other players and compare your scores.
+• Invite friends and earn extra hearts for your games.
+• Share your best scores and badges.
+
+AS A GUEST OR WITH YOUR ACCOUNT
+You can play as a guest, without signing up: your best score and your history stay on the device. If you sign in with your Google account, your scores go on the ranking, you choose your username and your progress is saved to your account. You can delete your account anytime from the app.
+
+Includes an interactive tutorial to learn the rules by playing. No ads and no purchases.
+
+How many blocks can you break before time runs out?
+```
+
+### Correo, imágenes y cómo cargarla
+
+- **Correo de soporte**: el mismo, `contacto@touchedblock.app` (es uno solo para todas las fichas).
+- **Capturas en inglés** (8 dic 2026): `docs/play-store/capturas-en/`, las mismas escenas que las españolas, 1080×1920, PNG RGB sin alfa: `01-gameplay.png` (sumas, "+3s · Combo ×230!", "+2s"), `02-traps.png` ("3−2" en rojo y "1−1"), `03-home-daily-challenge.png`, `04-rankings.png` (los mismos 9 nombres inventados), `05-new-badge.png` ("New best!" e insignia Bronze), `06-achievements.png`, y las de premios `07-background-galaxy-fireworks.png`, `08-background-stained-glass-emojis.png`, `09-background-sunset-coins.png`, `10-background-ocean-bubbles.png`. Mismo orden propuesto que la española: 01, 07, 02, 08, 03, 09, 04, 05 (reserva: 10 y 06). Hechas igual que las españolas (cliente web en desarrollo, Chrome 360×640 con `deviceScaleFactor` 3 y `locale` `en-US`, partidas de un bot como invitado en un perfil nuevo, API de producción solo para lecturas, todo lo que no fuera GET bloqueado; las 01 a 06 sin `EXPO_PUBLIC_UNLOCK_ALL`, las 07 a 10 con él solo en ese servidor de capturas). Diferencias con las españolas: en la 01 y la 02 el bot jugaba sin errores, así que el reloj y la racha van altos (14:37 y racha 230 en la 01); la 05 dice "1 of 13" porque esa partida también completó misiones; en la 06 el combo máximo ya va en Plata; en la 03 la línea "Best: 205 blocks" queda bajo la barra de pestañas (no hay versión en inglés de la 03b).
+- **Ícono**: se reutiliza `icono-512.png` (no tiene texto).
+- **Gráfico de funciones**: `grafico-funciones-1024x500.png` **tiene texto en español** ("Toca cada bloque tantas veces como su resultado, antes de que desaparezca." y las etiquetas "CONTRA EL RELOJ", "CON TRAMPAS", "RANKINGS"). Para la ficha en inglés conviene una versión en inglés (p. ej. "Tap each block as many times as its result, before it disappears." y "AGAINST THE CLOCK", "WITH TRAPS", "RANKINGS"), hecha igual que la española; si no, Play usa la española para la ficha en inglés.
+- **En Play Console**: Presencia en Play Store (*Store presence*) › Ficha principal de Play Store (*Main store listing*) › Administrar traducciones (*Manage translations*) › Agregar tus propias traducciones › Inglés (Estados Unidos) – en-US. Pegar el nombre y las dos descripciones, subir las capturas de `capturas-en/` (y el gráfico de funciones en inglés, si se hace) y guardar. Lo que no se cargue en la traducción se toma de la ficha principal en español.

@@ -1,19 +1,20 @@
 # Pendientes, riesgos e ideas
 
-Estado al **7 dic 2026**.
+Estado al **8 dic 2026**.
 
 ## Versión en inglés (8 dic 2026)
 
-**Hecho en el código** (sin commit ni compilar): el cliente (web y app) en español e inglés (`src/i18n`; por qué en `historia-y-decisiones.md`, cómo en `arquitectura.md`, "Idiomas"); selector "Idioma" en el Perfil; `tb_lang1` en la mudanza; `app.json` en **0.5.5** (`versionCode` 12) con `expo-localization` (`supportedLocales: es, en`, `supportsRTL: false`). Probado en el navegador (Playwright 360×640, `en-US` y `es-CL`).
+**Hecho y desplegado** (web: 8 dic 2026, commit `d02034a`; revisado en producción con Playwright: `en-US` en inglés, `es-CL` en español, y el botón de Google de la web dice "Sign in with Google" en inglés e "Iniciar sesión con Google" en español): el cliente (web y app) en español e inglés (`src/i18n`; por qué en `historia-y-decisiones.md`, cómo en `arquitectura.md`, "Idiomas"); selector "Idioma" en el Perfil; `tb_lang1` en la mudanza; `app.json` en **0.5.5** (`versionCode` 12) con `expo-localization` (`supportedLocales: es, en`, `supportsRTL: false`). Probado en el navegador (Playwright 360×640, `en-US` y `es-CL`).
 
 **Falta**:
-1. Probar la 0.5.5 en el emulador y en un teléfono en inglés (Android 13+: idioma por app en Ajustes, gracias a `supportedLocales`) y compilar el APK/AAB.
+1. ~~Compilar y probar la 0.5.5 en el emulador~~ (hecho: 8 dic 2026; `entregas/touched-block-0.5.5.apk` y `.aab`, verificación en `despliegue.md`, sección 5). **Falta**: probarla en un teléfono en inglés. Comportamiento visto en el emulador: el idioma por app de Android 13+ se aplica al arrancar en frío y solo mientras el jugador no elija idioma en el Perfil (después manda `tb_lang1`; no hay opción "Automático" para volver a seguir al dispositivo; decidir si hace falta). En el mismo teléfono, las pruebas que quedaron abiertas de la 0.5.4 (sesión al actualizar desde la 0.5.3, compartir en Android ≤ 12, login con Google), ahora con la 0.5.5. También mirar en un teléfono si se repite la **pantalla negra** de los primeros arranques que se vio en el emulador recién encendido.
 2. Las páginas legales (privacidad, términos) existen **solo en español**: en inglés los enlaces llevan a las mismas URLs en español (`lib/legal.ts`). Traducirlas en la landing si hace falta.
 3. `<title>` y etiquetas `og:`/`twitter:` de `public/index.html` siguen en español (las leen los bots sin JS; una sola versión).
-4. El botón de Google de la web recibe `hl=en`, pero en la prueba local siguió diciendo "Acceder con Google" (lo dibuja Google, quizá por la cuenta/IP); revisar en producción.
+4. ~~Botón de Google de la web en inglés~~: en producción (8 dic 2026, con el client ID real) dice "Sign in with Google" con `en-US` e "Iniciar sesión con Google" con `es-CL`. En la app (Android) también cambia con el idioma.
 5. Textos que arma el servidor sin código conocido (y títulos de retos o misiones nuevos que el cliente no conozca) se muestran en español.
-6. Ficha de Google Play en inglés (no se tocó `docs/play-store/`).
+6. ~~Ficha de Google Play en inglés~~ (hecha: 8 dic 2026, `play-store/ficha.md`, capturas en `play-store/capturas-en/`). Falta que el dueño la revise y la cargue como traducción en-US; el gráfico de funciones sigue en español (opcional hacer uno en inglés). Se agregaron capturas 07 a 10 con fondos, paletas y efectos (en las dos fichas) y un orden propuesto de 8.
 7. **Investigar** (visto en la prueba de inglés, probablemente anterior al i18n): tras jugar solo el reto diario y un reto con un amigo, el Perfil dice que aún no hay partidas mientras la Colección cuenta 3.
+8. Detalle menor: en inglés se mantiene la abreviatura "esc." (escapados) en "Your games" y en la columna de los rankings; quizá "missed"/"esc." se entienda poco en inglés.
 
 ## Google Play: versión 0.5.4 y ficha (7 dic 2026)
 
