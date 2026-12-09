@@ -13,3 +13,4 @@ expo-env.d.ts
 .claude/
 # APK de prueba y otros entregables locales
 entregas/
+skills-lock.json

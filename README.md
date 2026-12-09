@@ -4,7 +4,7 @@
 
 Juego táctil para celular, en español: aparecen bloques con un número o una operación y hay que tocar cada uno tantas veces como su resultado antes de que desaparezca. Es de supervivencia contra el reloj, con vidas, combos, bloques trampa y rankings por país y mundiales.
 
-**Jugar:** https://web.touchedblock.app · **Sitio:** https://touchedblock.app
+**Jugar:** [https://web.touchedblock.app](https://web.touchedblock.app) · **Sitio:** [https://touchedblock.app](https://touchedblock.app)
 
 ## Cómo se juega
 
@@ -23,14 +23,16 @@ Las reglas detalladas, con sus valores exactos y el historial de decisiones, est
 
 ## Estructura
 
-| Carpeta | Contenido |
-|---|---|
+
+| Carpeta           | Contenido                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------- |
 | `packages/engine` | Motor del juego en TypeScript, determinista. Todas las reglas y constantes de balance |
-| `apps/client` | La web (Expo Router, lista para convertirse en app Android/iOS) |
-| `apps/api` | Backend NestJS + Prisma + PostgreSQL. Contrato en [`docs/api.md`](docs/api.md) |
-| `deploy` | `docker-compose.yml` de producción para Dokploy (API + Postgres) |
-| `docs` | Documentación: decisiones, arquitectura, reglas, despliegue, pendientes |
-| `legacy` | El juego original en HTML/CSS/JS (solo referencia) |
+| `apps/client`     | La web (Expo Router, lista para convertirse en app Android/iOS)                       |
+| `apps/api`        | Backend NestJS + Prisma + PostgreSQL. Contrato en [`docs/api.md`](docs/api.md)        |
+| `deploy`          | `docker-compose.yml` de producción para Dokploy (API + Postgres)                      |
+| `docs`            | Documentación: decisiones, arquitectura, reglas, despliegue, pendientes               |
+| `legacy`          | El juego original en HTML/CSS/JS (solo referencia)                                    |
+
 
 ## Ejecutar localmente
 
@@ -63,3 +65,5 @@ Las variables de entorno de producción viven en Dokploy y en los secretos/varia
 - José Pinilla
 - Sebastián Sanhueza
 - Claude (Anthropic)
+
+  
