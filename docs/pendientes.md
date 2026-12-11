@@ -4,7 +4,7 @@ Estado al **10 dic 2026**.
 
 ## Google Play: app creada y prueba interna (10 dic 2026)
 
-App creada en Play Console (`Touched Block: toca y cuenta`, `app.touchedblock`, claves generadas por Google) y la **0.5.5** (`versionCode` 12) publicada en la prueba interna. Huellas de la clave de firma de apps anotadas en `despliegue.md`, sección 5. **Falta**: registrar las tres SHA-1 como clientes Android en Google Cloud (en curso, lo hace el dueño) y después instalar desde Play y probar el login con Google (`publicar-play-store.md`, fases 2 y 7).
+App creada en Play Console (`Touched Block: toca y cuenta`, `app.touchedblock`, claves generadas por Google) y la **0.5.5** (`versionCode` 12) publicada en la prueba interna. Huellas de la clave de firma de apps anotadas en `despliegue.md`, sección 5, y sus tres SHA-1 registradas como clientes Android en Google Cloud (10 dic 2026, "Touched Block Android (Play 1/2/3)"). **Falta**: instalar desde el enlace de la prueba interna en un teléfono y probar el login con Google, la sesión y el idioma (`publicar-play-store.md`, fases 2 y 7).
 
 ## Versión en inglés (8 dic 2026)
 

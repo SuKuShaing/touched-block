@@ -362,7 +362,7 @@ La app usa el Client ID **web** (`EXPO_PUBLIC_GOOGLE_CLIENT_ID`) como `webClient
 
 El JSON de Digital Asset Links de esa página usa la SHA-256 `2E:84:…:55:A1` (la 3, la clave clásica en uso; por el orden, su SHA-1 es casi seguro `78:48:A6:…:6A:ED`). Esa SHA-256 es la que irá en `assetlinks.json` si se agregan App Links. La clave de **subida** sigue siendo la SHA-1 `B5:7F:…:58:0A` de arriba.
 
-Cada una de las tres SHA-1 necesita su propio cliente **Android** en Google Cloud con el paquete `app.touchedblock` (no hay que elegir una: así el login funciona con cualquiera de las firmas que entregue Play). Registro pendiente (10 dic 2026; lo hace el dueño).
+Cada una de las tres SHA-1 necesita su propio cliente **Android** en Google Cloud con el paquete `app.touchedblock` (no hay que elegir una: así el login funciona con cualquiera de las firmas que entregue Play). Registradas el 10 dic 2026 en el proyecto "touched-block": "Touched Block Android (Play 1)" (`78:48:A6:…:6A:ED`), "(Play 2)" (`0F:8F:33:…:9E:E8`) y "(Play 3)" (`AA:3F:51:…:03:20`). Los clientes "Android release APK", "Android debug", iOS y "Touched Block web" siguen igual.
 
 **Generar el APK** (apunta a la API de producción y no lleva `EXPO_PUBLIC_AUTH_DEV_FAKE`):
 
