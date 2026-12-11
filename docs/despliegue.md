@@ -352,6 +352,18 @@ y un cliente **iOS** (creado el 18 nov 2026) con el bundle ID `app.touchedblock`
 
 La app usa el Client ID **web** (`EXPO_PUBLIC_GOOGLE_CLIENT_ID`) como `webClientId` (también en iOS), así que el `idToken` trae la audiencia del cliente web y la API no cambia. Al publicar en Google Play hay que registrar un cliente Android por cada SHA-1 de **firma** que muestre Play Console (Play app signing → App signing key): como Google genera las claves (decidido el 6 dic 2026), son **tres** (firma híbrida). Los dos clientes de arriba se mantienen: siguen sirviendo para el APK repartido a mano y para desarrollo. Ver [`publicar-play-store.md`](publicar-play-store.md), fases 2 y 3.
 
+**Clave de firma de apps de Play** (copiadas el 10 dic 2026 en Play Console → Protegido con Play → Protección de Play Store → Administrar la firma de apps de Play; no son secretas). La página muestra una clave clásica "en uso", una poscuántica y una "clave anterior"; el orden de abajo es el que dio "Copiar todas las huellas digitales del certificado":
+
+| # | SHA-1 | SHA-256 |
+|---|---|---|
+| 1 | `AA:3F:51:EC:E5:04:A6:77:57:BC:64:2C:41:99:7D:9B:BB:77:03:20` | `D2:A2:0A:04:63:11:EF:32:24:60:E3:85:00:F5:7E:F1:C3:E1:C1:79:8D:98:72:24:33:45:99:C9:58:CB:84:14` |
+| 2 | `0F:8F:33:E6:E3:AC:EC:51:72:83:D2:DF:B6:A5:14:8C:C0:3C:9E:E8` | `6B:DE:FD:82:22:95:F7:2D:78:2D:99:6A:1A:47:02:A8:1C:A8:43:A8:B9:05:BA:93:6F:04:68:45:B7:32:3E:EC` |
+| 3 | `78:48:A6:23:EC:7A:71:94:52:CF:FC:BA:B3:4E:44:BA:85:C4:6A:ED` | `2E:84:12:B9:BD:B6:99:FA:37:9B:3D:BC:D1:A5:E2:9D:A6:54:65:04:29:32:C2:E4:12:9C:DB:4A:71:F9:55:A1` |
+
+El JSON de Digital Asset Links de esa página usa la SHA-256 `2E:84:…:55:A1` (la 3, la clave clásica en uso; por el orden, su SHA-1 es casi seguro `78:48:A6:…:6A:ED`). Esa SHA-256 es la que irá en `assetlinks.json` si se agregan App Links. La clave de **subida** sigue siendo la SHA-1 `B5:7F:…:58:0A` de arriba.
+
+Cada una de las tres SHA-1 necesita su propio cliente **Android** en Google Cloud con el paquete `app.touchedblock` (no hay que elegir una: así el login funciona con cualquiera de las firmas que entregue Play). Registro pendiente (10 dic 2026; lo hace el dueño).
+
 **Generar el APK** (apunta a la API de producción y no lleva `EXPO_PUBLIC_AUTH_DEV_FAKE`):
 
 ```bash
