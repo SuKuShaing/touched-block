@@ -1,10 +1,18 @@
 # Pendientes, riesgos e ideas
 
-Estado al **10 dic 2026**.
+Estado al **11 dic 2026**.
+
+## Google Play: formularios, fichas y prueba cerrada (11 dic 2026)
+
+**Hecho** (10 y 11 dic 2026): el dueño instaló la 0.5.5 **desde Play** (prueba interna, lista "Yo") en su teléfono y el login con Google funciona. En Play Console quedaron guardados los formularios de "Contenido de la app", la categoría (Juego › Arcade), el contacto y las fichas es-419 y en-US (detalle en `play-store/formularios.md`, "Estado en Play Console"). Creada la prueba cerrada "Prueba cerrada - Alpha" (0.5.5, todos los países, listas "Mis Beta Testers" con 17 y "Yo").
+
+**Falta (dueño)**:
+1. Escribir la contraseña de la cuenta de revisión (`revision@touchedblock.app`) en Acceso a la app, solo en Play Console, y pulsar "Enviar 18 cambios a revisión".
+2. Cuando Google apruebe, pasar el enlace de inscripción `https://play.google.com/apps/testing/app.touchedblock` y mantener 12 o más testers durante 14 días seguidos (`publicar-play-store.md`, fase 7).
 
 ## Google Play: app creada y prueba interna (10 dic 2026)
 
-App creada en Play Console (`Touched Block: toca y cuenta`, `app.touchedblock`, claves generadas por Google) y la **0.5.5** (`versionCode` 12) publicada en la prueba interna. Huellas de la clave de firma de apps anotadas en `despliegue.md`, sección 5, y sus tres SHA-1 registradas como clientes Android en Google Cloud (10 dic 2026, "Touched Block Android (Play 1/2/3)"). **Falta**: instalar desde el enlace de la prueba interna en un teléfono y probar el login con Google, la sesión y el idioma (`publicar-play-store.md`, fases 2 y 7).
+App creada en Play Console (`Touched Block: toca y cuenta`, `app.touchedblock`, claves generadas por Google) y la **0.5.5** (`versionCode` 12) publicada en la prueba interna. Huellas de la clave de firma de apps anotadas en `despliegue.md`, sección 5, y sus tres SHA-1 registradas como clientes Android en Google Cloud (10 dic 2026, "Touched Block Android (Play 1/2/3)"). ~~**Falta**: instalar desde el enlace de la prueba interna en un teléfono y probar el login con Google~~ (hecho: 11 dic 2026). Sigue pendiente revisar en el teléfono la sesión y el idioma (`publicar-play-store.md`, fases 2 y 7).
 
 ## Versión en inglés (8 dic 2026)
 
@@ -30,7 +38,7 @@ App creada en Play Console (`Touched Block: toca y cuenta`, `app.touchedblock`, 
 2. **Abierto de `play-store/formularios.md`, sección 10**: confirmar si Traefik (Dokploy) o Cloudflare guardan registros de acceso con IP y por cuánto tiempo (punto 4).
 3. **Preguntas para el dueño, `play-store/formularios.md`, sección 11**: **cuenta de Google de prueba para quien revise la app** (la crea el dueño; credenciales solo en Play Console, nunca en el repo); país como "Ubicación aproximada" u "Otra información"; borrado parcial por correo; "Atractivo para niños"; registros de Traefik y Cloudflare. Ya decidido: IARC "Interacción en línea": Sí (7 dic 2026); correo de soporte de la ficha y del IARC: `contacto@touchedblock.app` (8 dic 2026); declarado comerciante (7 dic 2026); producción en todos los países (8 dic 2026).
 4. **Ficha**: decidido el 7 dic 2026 el nombre (`Touched Block: toca y cuenta`), publicar la captura 04 con nombres inventados; el 8 dic 2026, el correo de soporte (`contacto@touchedblock.app`) y los países: prueba cerrada en los países de los testers (los agrega el dueño), producción en todos (la versión en inglés está en curso; como comerciante se puede distribuir en el EEE y el Reino Unido). Falta la categoría. La clave de firma ya está respaldada fuera del PC (7 dic 2026).
-5. **Capturas 03 y 05**: detrás del inicio y de la tarjeta de resultado se ve tenue el marcador de la partida ("DESTRUIDOS", "TIEMPO", corazones). No es un error de la captura: el menú es una capa al 95 % de opacidad sobre la pantalla de juego (`C.overlay`, `rgba(18,18,26,0.95)`, igual que `#12121af2` en el juego original de `legacy/`). En la 03 la línea "Récord: 210 bloques" queda bajo la barra de pestañas; no se repitió porque a 360×640 el inicio mide 817 px y al desplazarlo el botón de sonido, que queda fijo, tapa el titular. Si se quiere un inicio sin el marcador detrás, habría que subir la opacidad de la capa (decisión de diseño del dueño). Para el corte del récord se agregó la **03b** (7 dic 2026, `capturas/03b-inicio-alargada.png`, 1080×2160): el inicio entero con la línea del récord sin cortar; falta que el dueño elija si sube la 03, la 03b o las dos.
+5. **Capturas 03 y 05**: detrás del inicio y de la tarjeta de resultado se ve tenue el marcador de la partida ("DESTRUIDOS", "TIEMPO", corazones). No es un error de la captura: el menú es una capa al 95 % de opacidad sobre la pantalla de juego (`C.overlay`, `rgba(18,18,26,0.95)`, igual que `#12121af2` en el juego original de `legacy/`). En la 03 la línea "Récord: 210 bloques" queda bajo la barra de pestañas; no se repitió porque a 360×640 el inicio mide 817 px y al desplazarlo el botón de sonido, que queda fijo, tapa el titular. Si se quiere un inicio sin el marcador detrás, habría que subir la opacidad de la capa (decisión de diseño del dueño). Para el corte del récord se agregó la **03b** (7 dic 2026, `capturas/03b-inicio-alargada.png`, 1080×2160): el inicio entero con la línea del récord sin cortar. Resuelto el 11 dic 2026: Play solo acepta capturas de teléfono 16:9 o 9:16, así que se subió la 03 y la 03b (2:1) no se usa.
 
 ## Mejoras de escalabilidad (6 dic 2026; desplegadas el 7 dic 2026 UTC)
 

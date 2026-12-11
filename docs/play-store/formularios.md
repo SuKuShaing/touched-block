@@ -12,6 +12,19 @@ Cómo leerlo:
 
 Fuentes consultadas el 7 dic 2026: al final del documento.
 
+## Estado en Play Console (11 dic 2026)
+
+Guardado por el dueño el 10 y 11 dic 2026 (lo que difiere de lo preparado abajo va en negrita):
+
+- **Política de privacidad**: `https://touchedblock.app/privacidad/`. **Anuncios**: No. **ID de publicidad**: No. **Apps gubernamentales, financieras y de salud**: No.
+- **Estado de comerciante a nivel de app**: Sí, con la URL de términos `https://touchedblock.app/terminos/`.
+- **Clasificación de contenido (IARC)**: correo `contacto@touchedblock.app`; interacción en línea: Sí; bloquear usuarios: Sí; reportar usuarios: Sí; **moderación de chat: No** (no hay chat); **interacción limitada a amigos invitados: No**.
+- **Público objetivo**: 13–15, 16–17 y 18+.
+- **Seguridad de los datos**: guardada, sin datos compartidos (sección 6).
+- **Acceso a la app**: "Sí, hay partes restringidas", con la cuenta `revision@touchedblock.app` e instrucciones en inglés y español (inglés primero). **Falta**: que el dueño escriba la contraseña (solo en Play Console).
+- **Categoría** Juego › Arcade; **contacto** `contacto@touchedblock.app` y sitio `https://touchedblock.app` (publicados); fichas es-419 y en-US (ver `ficha.md`).
+- **Prueba cerrada "Prueba cerrada - Alpha"**: 0.5.5, los 177 países y el resto del mundo, listas "Mis Beta Testers" (17) y "Yo", contacto para comentarios `contacto@touchedblock.app`. Pendiente: "Enviar 18 cambios a revisión" (después de escribir la contraseña).
+
 ---
 
 ## 1. Política de privacidad
@@ -278,13 +291,13 @@ Recordatorios de `docs/publicar-play-store.md`, fase 4, todavía abiertos según
 
 ## 11. Preguntas abiertas para el dueño
 
-1. **Cuenta de Google de prueba** (abierto; la crea el dueño): crearla, dejarla sin verificación en 2 pasos, cargarle datos y escribir las credenciales solo en la consola (sección 3).
+1. **Cuenta de Google de prueba** (abierto; la crea el dueño): crearla, dejarla sin verificación en 2 pasos, cargarle datos y escribir las credenciales solo en la consola (sección 3). 11 dic 2026: cargada en Acceso a la app con `revision@touchedblock.app`; falta la contraseña.
 2. ~~**IARC "Interacción en línea"**~~: **Sí** (decidido por el dueño: 7 dic 2026; sección 4).
 3. **País en Seguridad de los datos**: ¿"Ubicación aproximada" (recomendado) u "Otra información"? (sección 6.2, nota 1)
 4. **Borrado parcial sin eliminar la cuenta**: ¿lo ofreces por correo (Sí) o no? (sección 6.1)
 5. ~~**Correo para el IARC**~~: `contacto@touchedblock.app`, el mismo de soporte de la ficha (decidido por el dueño: 8 dic 2026; `ficha.md`).
 6. **"Atractivo para niños"**: confirmar "No" al ver la ficha final (sección 5).
-7. ~~**Países de distribución**~~ (decidido: 8 dic 2026): en la **prueba cerrada**, los países donde viven los testers (los agrega el dueño); en **producción**, todos los países (la versión en inglés está en curso). El dueño se declaró **comerciante** en Play Console (7 dic 2026; fase 1 de `publicar-play-store.md`), lo que permite el EEE y el Reino Unido y hace públicos en la ficha su nombre legal, dirección, teléfono y correo. No cambia estos formularios.
+7. ~~**Países de distribución**~~ (decidido: 8 dic 2026): en la **prueba cerrada**, los países donde viven los testers (los agrega el dueño; el 11 dic 2026 se dejaron todos, porque solo instalan los testers de las listas); en **producción**, todos los países (la versión en inglés está en curso). El dueño se declaró **comerciante** en Play Console (7 dic 2026; fase 1 de `publicar-play-store.md`), lo que permite el EEE y el Reino Unido y hace públicos en la ficha su nombre legal, dirección, teléfono y correo. No cambia estos formularios.
 8. **Registros de Traefik y Cloudflare**: ¿hay registros de acceso con IP y cuánto duran? (secciones 6.2 nota 2 y 10.4)
 
 ---

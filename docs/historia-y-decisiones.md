@@ -653,6 +653,13 @@ Detalle (p50, país, en frío, SQL de cada consulta) en `mejoras-escalabilidad.m
 - **Producción en todos los países** (8 dic 2026); la prueba cerrada, en los países de los testers. La versión en inglés está en curso.
 - **Correo de soporte: `contacto@touchedblock.app`** (8 dic 2026), también para el IARC: ya existía, se reenvía al dueño y puede responder desde él. Reemplaza a `soporte@touchedblock.app`, decidido el 7 dic; su regla de enrutamiento en Cloudflare ("soporte -> Gmail") se creó el 7 dic y se borró el 8 dic 2026. La regla de `contacto@` sigue igual.
 
+### Google Play: formularios, fichas y prueba cerrada (11 dic 2026)
+
+- **Prueba cerrada en todos los países** (177 y el resto del mundo), no solo en los de los testers: igual solo pueden instalarla quienes están en las listas ("Mis Beta Testers" y "Yo"), y así no hay que adivinar dónde vive cada uno.
+- **Captura 03 en vez de la 03b**: Play solo acepta capturas de teléfono 16:9 o 9:16 y la 03b es 2:1. Las dos fichas usan 01, 07, 02, 08, 03, 09, 04, 05; la 03b se conserva en el repo.
+- **IARC, moderación de chat: No**: la app no tiene chat; la interacción es por nombres de usuario y perfiles, con bloquear y reportar (ambos Sí).
+- **Recursos de IA sin etiquetar** ("No etiquetar recursos"): las capturas son de la app real y el gráfico de funciones se hizo con HTML exportado desde Chrome.
+
 ### El juego también en inglés (8 dic 2026)
 
 - **Qué**: el cliente (web y app) muestra todo en español o en inglés. El español sigue siendo el original y no se reescribió; el nombre "Touched Block" queda igual en los dos.
