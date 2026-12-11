@@ -1,16 +1,18 @@
+import { useEffect } from 'react';
 import { usePathname } from 'expo-router';
 import { Platform } from 'react-native';
 import { Tabs } from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useViewer } from '@/api/hooks';
 import { BlurScreen, TabBarBackground } from '@/components/TabBarBlur';
-import { PersonIcon, PlayIcon, PodiumIcon, TrophyIcon } from '@/components/TabIcons';
+import { PersonIcon, PlayIcon, PodiumIcon, TAB_ICON_PX, TAB_ICON_PX_BIG, TrophyIcon } from '@/components/TabIcons';
 import { features } from '@/config';
 import { useT } from '@/i18n';
 import { useActiveCosmetics } from '@/cosmetics/active';
 import { tierRefForTicks } from '@tb/engine';
 import { fx } from '@/platform/fx';
 import { useCollectionNews } from '@/lib/collectionNews';
+import { navTracker, tabForPath } from '@/lib/navLabels';
 import { usePlaying } from '@/lib/playing';
 import { TAB_BAR_GAP, TAB_BAR_H, TAB_BAR_RADIUS } from '@/lib/tabBar';
 import { APP_FONT } from '@/components/appFont';
@@ -35,6 +37,16 @@ export default function TabsLayout() {
   const path = usePathname();
   const on = (name: string) => (name === 'index' ? path === '/' : path === '/' + name);
   const tap = { tabPress: () => fx.buzz(10) };
+  // Sin textos (solo íconos, más grandes) cuando ya entró a cada pestaña lo suficiente
+  // (lib/navLabels.ts). Se decide al abrir el juego y no cambia durante la sesión.
+  const iconsOnly = navTracker.labelsHidden();
+  const size = iconsOnly ? TAB_ICON_PX_BIG : TAB_ICON_PX;
+  useEffect(() => {
+    const tab = tabForPath(path);
+    if (tab) navTracker.visit(tab);
+  }, [path]);
+  // sin texto visible, el nombre de la pestaña queda para el lector de pantalla
+  const a11y = (label: string) => (iconsOnly ? label : undefined);
   return (
     <Tabs
       backBehavior="history"
@@ -75,6 +87,11 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: 'rgba(255,255,255,0.55)',
         tabBarLabelStyle: { ...APP_FONT, fontSize: 12, lineHeight: 16, fontWeight: '700' },
         tabBarLabelPosition: 'below-icon',
+        tabBarShowLabel: !iconsOnly,
+        // La caja del ícono mide 31×28 y va arriba en la pestaña: sin texto se agranda al alto útil
+        // (barra menos relleno y bordes, menos los 5 px de cada lado de la pestaña) para que el
+        // ícono grande quede centrado.
+        tabBarIconStyle: iconsOnly ? { width: TAB_ICON_PX_BIG + 8, height: TAB_BAR_H - 6 - 6 - 2 - 10 } : undefined,
       }}
     >
       <Tabs.Screen
@@ -83,7 +100,8 @@ export default function TabsLayout() {
         options={{
           title: nav.titleHome,
           tabBarLabel: nav.play,
-          tabBarIcon: ({ color }) => <PlayIcon color={String(color)} focused={on('index')} />,
+          tabBarAccessibilityLabel: a11y(nav.play),
+          tabBarIcon: ({ color }) => <PlayIcon color={String(color)} focused={on('index')} size={size} />,
         }}
       />
       <Tabs.Screen
@@ -93,7 +111,8 @@ export default function TabsLayout() {
           title: nav.titleRankings,
           tabBarLabel: nav.rankings,
           href: features.accounts ? undefined : null,
-          tabBarIcon: ({ color }) => <PodiumIcon color={String(color)} focused={on('rankings')} />,
+          tabBarAccessibilityLabel: a11y(nav.rankings),
+          tabBarIcon: ({ color }) => <PodiumIcon color={String(color)} focused={on('rankings')} size={size} />,
         }}
       />
       <Tabs.Screen
@@ -103,7 +122,7 @@ export default function TabsLayout() {
           title: nav.titleCollection,
           tabBarLabel: nav.collection,
           tabBarAccessibilityLabel: news ? nav.collectionNews : nav.collection,
-          tabBarIcon: ({ color }) => <TrophyIcon color={String(color)} focused={on('coleccion')} dot={news && !on('coleccion')} />,
+          tabBarIcon: ({ color }) => <TrophyIcon color={String(color)} focused={on('coleccion')} dot={news && !on('coleccion')} size={size} />,
         }}
       />
       <Tabs.Screen
@@ -112,7 +131,8 @@ export default function TabsLayout() {
         options={{
           title: nav.titleProfile,
           tabBarLabel: nav.profile,
-          tabBarIcon: ({ color }) => <PersonIcon color={String(color)} focused={on('perfil')} tier={tier} />,
+          tabBarAccessibilityLabel: a11y(nav.profile),
+          tabBarIcon: ({ color }) => <PersonIcon color={String(color)} focused={on('perfil')} tier={tier} size={size} />,
         }}
       />
     </Tabs>

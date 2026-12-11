@@ -92,6 +92,7 @@ function oldStorage() {
   ls.setItem('tb_unlock1', '1');
   ls.setItem('tb_resexp1', '1');
   ls.setItem('tb_lang1', 'en');
+  ls.setItem('tb_nav1', JSON.stringify({ play: 3, rankings: 1, coleccion: 2, perfil: 0, done: false }));
   ls.setItem('tb_miss2', JSON.stringify({ '2026-11-10': ['a', 'b'] }));
   ls.setItem('tb_cele2', JSON.stringify(['tier:0', 'tier:1']));
   ls.setItem(
@@ -123,7 +124,7 @@ describe('página vieja (GitHub Pages)', () => {
     const json = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))));
     expect(json.v).toBe(1);
     expect(json.d.otro_proyecto).toBeUndefined();
-    expect(Object.keys(json.d)).toHaveLength(16); // todas las sembradas (no hay tb_reto1)
+    expect(Object.keys(json.d)).toHaveLength(17); // todas las sembradas (no hay tb_reto1)
   });
 
   it('sin datos no agrega fragmento; las páginas legales van a la landing', () => {
@@ -178,6 +179,7 @@ describe('sitio nuevo: importar #tbmigrar', () => {
     ls.setItem('tb_set1', JSON.stringify({ sound: false }));
     ls.setItem('tb_visits1', '2');
     ls.setItem('tb_lang1', 'es');
+    ls.setItem('tb_nav1', JSON.stringify({ play: 1, rankings: 3, perfil: 2 }));
     ls.setItem('tb_cele2', JSON.stringify(['tier:0', 'tier:2']));
     ls.setItem('tb_miss2', JSON.stringify({ '2026-11-10': ['b', 'c'] }));
     ls.setItem(
@@ -202,6 +204,7 @@ describe('sitio nuevo: importar #tbmigrar', () => {
     // el idioma elegido aquí no se cambia por el de la web vieja
     expect(ls.getItem('tb_lang1')).toBe('es');
     expect(ls.getItem('tb_onb1')).toBe('1');
+    expect(JSON.parse(ls.getItem('tb_nav1')!)).toEqual({ play: 3, rankings: 3, coleccion: 2, perfil: 2, done: false });
     expect(JSON.parse(ls.getItem('tb_cele2')!)).toEqual(['tier:0', 'tier:2', 'tier:1']);
     expect(JSON.parse(ls.getItem('tb_miss2')!)).toEqual({ '2026-11-10': ['b', 'c', 'a'] });
     const daily = JSON.parse(ls.getItem('tb_daily2')!);
@@ -231,6 +234,23 @@ describe('idioma (tb_lang1)', () => {
     const ls2 = new Mem();
     run(NEW_JS, `${NUEVA}/#tbmigrar=${pack({ tb_lang1: 'fr' })}`, ls2, { referrer: VIEJA + '/' });
     expect(ls2.getItem('tb_lang1')).toBeNull();
+  });
+});
+
+describe('barra sin textos (tb_nav1)', () => {
+  const pack = (d: Record<string, string>) => {
+    const bytes = new TextEncoder().encode(JSON.stringify({ v: 1, d }));
+    return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+
+  it('done se conserva si cualquiera lo tiene; valores raros se ignoran', () => {
+    const ls = new Mem();
+    ls.setItem('tb_nav1', JSON.stringify({ play: 1, rankings: 0, coleccion: 0, perfil: 0, done: false }));
+    run(NEW_JS, `${NUEVA}/#tbmigrar=${pack({ tb_nav1: JSON.stringify({ play: 3, rankings: 3, coleccion: 3, perfil: 99, done: true }) })}`, ls, { referrer: VIEJA + '/' });
+    expect(JSON.parse(ls.getItem('tb_nav1')!)).toEqual({ play: 3, rankings: 3, coleccion: 3, perfil: 3, done: true });
+    const ls2 = new Mem();
+    run(NEW_JS, `${NUEVA}/#tbmigrar=${pack({ tb_nav1: '[1,2]' })}`, ls2, { referrer: VIEJA + '/' });
+    expect(ls2.getItem('tb_nav1')).toBeNull();
   });
 });
 

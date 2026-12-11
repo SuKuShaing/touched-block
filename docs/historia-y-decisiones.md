@@ -660,6 +660,16 @@ Detalle (p50, país, en frío, SQL de cada consulta) en `mejoras-escalabilidad.m
 - **IARC, moderación de chat: No**: la app no tiene chat; la interacción es por nombres de usuario y perfiles, con bloquear y reportar (ambos Sí).
 - **Recursos de IA sin etiquetar** ("No etiquetar recursos"): las capturas son de la app real y el gráfico de funciones se hizo con HTML exportado desde Chrome.
 
+### Barra de pestañas solo con íconos para quien ya la conoce (11 dic 2026)
+
+- **Qué**: cuando el jugador ya entró al menos 3 veces a cada una de las cuatro pestañas (Jugar, Rankings, Colección, Perfil), la barra quita los textos y deja solo los íconos, más grandes (34 px en vez de 26), en el mismo alto de barra.
+- **Por qué**: pedido del usuario. Quien ya usó cada pestaña varias veces reconoce los íconos; los textos solo ocupan lugar, y los íconos más grandes se tocan y se ven mejor.
+- **Los cuatro a la vez**: nunca unos con texto y otros sin; una barra mezclada se ve rota.
+- **No en la misma sesión**: la decisión se lee una sola vez al abrir el juego (web: al cargar la página; app: al abrirla). Si la tercera visita llega durante la sesión, solo se marca `done` en `tb_nav1` para la próxima vez; la barra no cambia de golpe mientras se usa. Una vez escondidos, no vuelven.
+- **Qué es una visita**: entrar a la pestaña desde otra, o la que se ve al abrir; volver a dibujarla, quedarse en ella o pasar por una pantalla fuera de las pestañas y regresar no cuenta. Se sigue con `usePathname` en el layout de las pestañas (`lib/navLabels.ts`, con tests).
+- **Accesibilidad**: sin texto visible, cada pestaña lleva su nombre (es/en) como etiqueta accesible.
+- **Mudanza**: `tb_nav1` se sumó a `CLAVES`/`REGLAS` como pide la regla de claves nuevas, aunque la web vieja ya no corre el juego y nunca la tendrá.
+
 ### El juego también en inglés (8 dic 2026)
 
 - **Qué**: el cliente (web y app) muestra todo en español o en inglés. El español sigue siendo el original y no se reescribió; el nombre "Touched Block" queda igual en los dos.

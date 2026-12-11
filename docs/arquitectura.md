@@ -57,6 +57,7 @@ docs/                           esta documentación
 - Los retos se abren por **parámetro**, no por ruta: `/?reto=CÓDIGO` (reto a un amigo) y `/?diario=1` (reto diario). En GitHub Pages una ruta como `/reto/CODIGO` respondía 404 (aunque cargara la app) y rompía la vista previa del enlace en WhatsApp. En Cloudflare (modo SPA) una ruta ya respondería 200, pero el formato se mantiene para no romper los enlaces ya compartidos.
 
 - Las pestañas (Jugar · Rankings · Colección · Perfil, barra flotante con íconos SVG animados en `components/TabIcons.tsx`) solo aparecen con cuentas activadas.
+- Cuando el jugador ya entró al menos 3 veces a **cada** pestaña, la barra pierde los textos y deja solo los íconos, más grandes (`TAB_ICON_PX_BIG`, 34 px en vez de 26; mismo alto de barra). Los cuatro a la vez. Lógica en `lib/navLabels.ts` (`navTracker`): una visita es entrar a la pestaña desde otra (la que se ve al abrir cuenta; quedarse o pasar por `/como-jugar` y volver, no); la decisión se lee una vez al abrir el juego y no cambia en la sesión, así que el cambio se ve la próxima vez que se abre; una vez escondidos no vuelven. Sin texto, cada pestaña lleva `tabBarAccessibilityLabel` con su nombre.
 - `_layout.tsx` monta `GestureHandlerRootView`, `QueryClientProvider` (staleTime 30 s, sin refetch al enfocar) y los *toasts*.
 
 **Carpetas de `src/`:**
@@ -114,6 +115,7 @@ docs/                           esta documentación
 | `tb_mig1` | Ya se hizo la mudanza desde la web vieja |
 | `tb_resexp1` | Ya se mostró sola la tarjeta "¿Qué es esta barra?" de la pantalla final (cuenta como vista al aparecer) |
 | `tb_lang1` | Idioma elegido en el Perfil (`es` o `en`); sin la clave se sigue al dispositivo. Desde el 8 dic 2026; va en la mudanza (solo si aquí no se eligió) |
+| `tb_nav1` | Visitas a cada pestaña `{play, rankings, coleccion, perfil, done}` (tope 3 cada una; `done` = la barra va sin textos desde la próxima apertura). Desde el 11 dic 2026; va en la mudanza (el mayor por pestaña, `done` si alguno lo tiene) |
 | `tb_pend1` | Cola de partidas por enviar al servidor (`{"v":1,"w":"<marca>","runs":[…]}`, con sus toques; `w` cambia en cada escritura; máx. 3 partidas, se descartan a las 2 h). Desde el 6 dic 2026. **No se lleva en la mudanza** de la web vieja (`despliegue.md`) |
 
 Con el reset de la v6 las claves de progreso cambiaron (`tb_best5`, `tb_hist5`, `tb_stats1`, `tb_daily1`, `tb_miss1`, `tb_cele1`, `tb_cele1p`, `tb_me1` y las anteriores): **no se borran ni se leen**, y nunca se copia una vieja a una nueva.

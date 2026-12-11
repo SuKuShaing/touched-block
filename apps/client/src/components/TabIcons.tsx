@@ -15,6 +15,8 @@ import { C } from '@/theme';
  */
 
 export const TAB_ICON_PX = 26;
+/** Lado de los íconos cuando la barra ya no lleva textos (ocupan el lugar del texto; lib/navLabels.ts). */
+export const TAB_ICON_PX_BIG = 34;
 const STROKE = 2;
 
 type Layer = (paint: { fill: string; stroke: string }) => ReactNode;
@@ -81,11 +83,12 @@ const line = { strokeWidth: STROKE, strokeLinejoin: 'round' as const, strokeLine
 
 const PLAY = 'M7.5 4.8 L19 12 L7.5 19.2 Z';
 
-export function PlayIcon({ color, focused }: { color: string; focused: boolean }) {
+export function PlayIcon({ color, focused, size }: { color: string; focused: boolean; size?: number }) {
   return (
     <AnimatedIcon
       focused={focused}
       color={color}
+      size={size}
       outline={(p) => <Path d={PLAY} fill={p.fill} stroke={p.stroke} {...line} />}
       filled={(p) => <Path d={PLAY} fill={p.fill} stroke={p.stroke} {...line} />}
     />
@@ -96,11 +99,12 @@ export function PlayIcon({ color, focused }: { color: string; focused: boolean }
 
 const PODIUM = 'M3 20 V12 H9 V5 H15 V14.5 H21 V20 Z';
 
-export function PodiumIcon({ color, focused }: { color: string; focused: boolean }) {
+export function PodiumIcon({ color, focused, size }: { color: string; focused: boolean; size?: number }) {
   return (
     <AnimatedIcon
       focused={focused}
       color={color}
+      size={size}
       outline={(p) => (
         <>
           <Path d={PODIUM} fill={p.fill} stroke={p.stroke} {...line} />
@@ -122,11 +126,12 @@ export function PodiumIcon({ color, focused }: { color: string; focused: boolean
 const CUP = 'M7 4 H17 V9 A5 5 0 0 1 7 9 Z';
 const HANDLES = 'M7 6 H4.5 A2.5 2.5 0 0 0 7 11.2 M17 6 H19.5 A2.5 2.5 0 0 1 17 11.2';
 
-export function TrophyIcon({ color, focused, dot }: { color: string; focused: boolean; dot?: boolean }) {
+export function TrophyIcon({ color, focused, dot, size }: { color: string; focused: boolean; dot?: boolean; size?: number }) {
   return (
     <AnimatedIcon
       focused={focused}
       color={color}
+      size={size}
       dot={dot}
       outline={(p) => (
         <>
@@ -149,15 +154,17 @@ export function TrophyIcon({ color, focused, dot }: { color: string; focused: bo
 // ---------------------------------------------------------------- Perfil
 
 const BODY = 'M4.5 21 A7.5 7.5 0 0 1 19.5 21 Z';
-/** Lado de la insignia en el pecho, en px (sobre un ícono de TAB_ICON_PX). */
+/** Lado de la insignia en el pecho, en px (sobre un ícono de TAB_ICON_PX; crece con el ícono). */
 const CHEST_BADGE = 11;
 
-export function PersonIcon({ color, focused, tier }: { color: string; focused: boolean; tier?: TierRef | null }) {
-  const s = TAB_ICON_PX / 24;
+export function PersonIcon({ color, focused, tier, size = TAB_ICON_PX }: { color: string; focused: boolean; tier?: TierRef | null; size?: number }) {
+  const s = size / 24;
+  const badge = Math.round((CHEST_BADGE * size) / TAB_ICON_PX);
   return (
     <AnimatedIcon
       focused={focused}
       color={color}
+      size={size}
       outline={(p) => (
         <>
           <Circle cx={12} cy={7.2} r={3.6} fill={p.fill} stroke={p.stroke} {...line} />
@@ -172,8 +179,8 @@ export function PersonIcon({ color, focused, tier }: { color: string; focused: b
       )}
       over={
         tier ? (
-          <View pointerEvents="none" style={[styles.chest, { left: 12 * s - CHEST_BADGE / 2, top: 17.2 * s - CHEST_BADGE / 2 }]}>
-            <TierBadge tier={tier} size={CHEST_BADGE} />
+          <View pointerEvents="none" style={[styles.chest, { width: badge, height: badge, left: 12 * s - badge / 2, top: 17.2 * s - badge / 2 }]}>
+            <TierBadge tier={tier} size={badge} />
           </View>
         ) : null
       }
@@ -193,5 +200,5 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: C.panel,
   },
-  chest: { position: 'absolute', width: CHEST_BADGE, height: CHEST_BADGE },
+  chest: { position: 'absolute' },
 });

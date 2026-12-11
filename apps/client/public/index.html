@@ -153,6 +153,17 @@
             for (var i = 0; i < f.length; i++) out[f[i]] = Math.max(nat(a[f[i]]), nat(c[f[i]]));
             return JSON.stringify(out);
           },
+          // visitas a cada pestaña (lib/navLabels.ts): el mayor por pestaña (tope 3); done si alguno lo tiene
+          tb_nav1: function (v, cur) {
+            var a = obj(v);
+            if (!a) return null;
+            var c = obj(cur) || {};
+            var f = ['play', 'rankings', 'coleccion', 'perfil'];
+            var out = {};
+            for (var i = 0; i < f.length; i++) out[f[i]] = Math.min(3, Math.max(nat(a[f[i]]), nat(c[f[i]])));
+            out.done = a.done === true || c.done === true;
+            return JSON.stringify(out);
+          },
           // historial: unión sin repetir, la más reciente primero, máx. HIST_MAX (30)
           tb_hist6: function (v, cur) {
             var a = js(v);
