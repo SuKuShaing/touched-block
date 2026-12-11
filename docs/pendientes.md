@@ -4,11 +4,14 @@ Estado al **11 dic 2026**.
 
 ## Google Play: formularios, fichas y prueba cerrada (11 dic 2026)
 
-**Hecho** (10 y 11 dic 2026): el dueño instaló la 0.5.5 **desde Play** (prueba interna, lista "Yo") en su teléfono y el login con Google funciona. En Play Console quedaron guardados los formularios de "Contenido de la app", la categoría (Juego › Arcade), el contacto y las fichas es-419 y en-US (detalle en `play-store/formularios.md`, "Estado en Play Console"). Creada la prueba cerrada "Prueba cerrada - Alpha" (0.5.5, todos los países, listas "Mis Beta Testers" con 17 y "Yo").
+**Hecho** (10 y 11 dic 2026): el dueño instaló la 0.5.5 **desde Play** (prueba interna, lista "Yo") en su teléfono y el login con Google funciona. En Play Console quedaron guardados los formularios de "Contenido de la app", la categoría (Juego › Arcade), el contacto y las fichas es-419 y en-US (detalle en `play-store/formularios.md`, "Estado en Play Console"). Creada la prueba cerrada "Prueba cerrada - Alpha" (0.5.5, todos los países, listas "Mis Beta Testers" con 17 y "Yo"). El 11 dic 2026 el dueño escribió la contraseña de la cuenta de revisión en Acceso a la app y envió los 18 cambios a revisión.
 
 **Falta (dueño)**:
-1. Escribir la contraseña de la cuenta de revisión (`revision@touchedblock.app`) en Acceso a la app, solo en Play Console, y pulsar "Enviar 18 cambios a revisión".
-2. Cuando Google apruebe, pasar el enlace de inscripción `https://play.google.com/apps/testing/app.touchedblock` y mantener 12 o más testers durante 14 días seguidos (`publicar-play-store.md`, fase 7).
+1. Esperar la aprobación de Google.
+2. Pasar el enlace de inscripción `https://play.google.com/apps/testing/app.touchedblock` a los testers y mantener 12 o más inscritos durante 14 días seguidos (`publicar-play-store.md`, fase 7).
+3. Pedir el acceso a producción (fase 8).
+
+**Cuenta de revisión** (`revision@touchedblock.app`): no cambiarle la contraseña al terminar la revisión, porque Google puede volver a revisar la app en cualquier momento y debe poder entrar. Mantenerla (y, si alguna vez cambia, actualizarla en Acceso a la app) y no reutilizarla en ningún otro sitio.
 
 ## Google Play: app creada y prueba interna (10 dic 2026)
 
