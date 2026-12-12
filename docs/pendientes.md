@@ -11,7 +11,7 @@ Estado al **11 dic 2026**.
 2. Pasar el enlace de inscripción `https://play.google.com/apps/testing/app.touchedblock` a los testers y mantener 12 o más inscritos durante 14 días seguidos (`publicar-play-store.md`, fase 7).
 3. Pedir el acceso a producción (fase 8).
 
-**Versión 0.5.6** (`versionCode` 13, 11 dic 2026; barra de pestañas solo con íconos tras 5 visitas a cada una): APK compilado y comprobado (`entregas/touched-block-0.5.6.apk`, clave de subida, `despliegue.md`, sección 5). **Falta**: (Claude) repetir el `bundleRelease` del AAB, que se cortó porque el equipo se quedó sin memoria, comprobarlo y probar el APK en el emulador (`adb install -r` encima de la 0.5.5); (dueño) subir el AAB a "Prueba cerrada - Alpha" con las notas de `play-store/notas-de-version.md`.
+**Versión 0.5.6** (`versionCode` 13, 11 dic 2026; barra de pestañas solo con íconos tras 5 visitas a cada una): APK y AAB compilados y comprobados (`entregas/touched-block-0.5.6.apk` y `.aab`; el AAB el 12 dic 2026, 63,5 MB; clave de subida, `versionCode` 13, API de producción; `despliegue.md`, sección 5). **Falta**: (Claude) probar el APK en el emulador (`adb install -r` encima de la 0.5.5); (dueño) subir el AAB a "Prueba cerrada - Alpha" con las notas de `play-store/notas-de-version.md`.
 
 **Cuenta de revisión** (`revision@touchedblock.app`): no cambiarle la contraseña al terminar la revisión, porque Google puede volver a revisar la app en cualquier momento y debe poder entrar. Mantenerla (y, si alguna vez cambia, actualizarla en Acceso a la app) y no reutilizarla en ningún otro sitio.
 
