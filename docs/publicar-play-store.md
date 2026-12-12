@@ -125,11 +125,11 @@ Nos toca, porque la cuenta será personal y nueva (obligatoria para las creadas 
 - [ ] **Tú** · Para quien no pueda entrar a la prueba de Play: el APK universal firmado por Google se descarga en Probar y publicar → Últimas versiones y paquetes → el paquete → pestaña **Descargas** ([Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)). Mejor instalar desde la prueba cerrada: solo esa instalación cuenta para los 12 testers.
 - [ ] **Tú** · Publicar la prueba cerrada y pasar el enlace. Fecha de inicio: ____ (enviada a revisión el 11 dic 2026; cuando Google la apruebe, pasar `https://play.google.com/apps/testing/app.touchedblock`)
 - [ ] **Tú** · Mantener 12 o más inscritos por 14 días y pedirles que jueguen; Google mira la participación.
-- [ ] **Tú** + **Claude** · Anotar los comentarios y qué se corrigió: se preguntan al pedir producción.
+- [ ] **Tú** + **Claude** · Anotar los comentarios y qué se corrigió en [`../CAMBIOS-PRUEBA-CERRADA.md`](../CAMBIOS-PRUEBA-CERRADA.md) (cambios por versión y tabla de comentarios): se preguntan al pedir producción.
 
 ## 8. Solicitud de producción
 
-- [ ] **Claude** · Redactar las respuestas: cómo fue la prueba, a quién va el juego y por qué está listo.
+- [ ] **Claude** · Redactar las respuestas: cómo fue la prueba, a quién va el juego y por qué está listo. Las preguntas exactas (comprobadas el 12 dic 2026) y los borradores están en [`../CAMBIOS-PRUEBA-CERRADA.md`](../CAMBIOS-PRUEBA-CERRADA.md); ese archivo se borra cuando Google apruebe el acceso a producción.
 - [ ] **Tú** · Panel → Solicitar producción. La revisión suele tardar 7 días o menos.
 - [ ] **Claude** · Preparar la versión final: subir `version` y `versionCode`, generar el AAB y escribir las notas.
 - [ ] **Tú** · Enviar a producción en todos los países.

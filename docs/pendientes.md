@@ -9,7 +9,7 @@ Estado al **11 dic 2026**.
 **Falta (dueño)**:
 1. Esperar la aprobación de Google.
 2. Pasar el enlace de inscripción `https://play.google.com/apps/testing/app.touchedblock` a los testers y mantener 12 o más inscritos durante 14 días seguidos (`publicar-play-store.md`, fase 7).
-3. Pedir el acceso a producción (fase 8).
+3. Pedir el acceso a producción (fase 8). Mientras tanto, anotar cada versión y cada comentario de los testers en [`../CAMBIOS-PRUEBA-CERRADA.md`](../CAMBIOS-PRUEBA-CERRADA.md) (también tiene las preguntas del cuestionario); se borra cuando Google apruebe producción.
 
 **Versión 0.5.6** (`versionCode` 13, 11 dic 2026; barra de pestañas solo con íconos tras 5 visitas a cada una): APK y AAB compilados y comprobados (`entregas/touched-block-0.5.6.apk` y `.aab`; el AAB el 12 dic 2026, 63,5 MB; clave de subida, `versionCode` 13, API de producción; `despliegue.md`, sección 5). **Falta**: (Claude) probar el APK en el emulador (`adb install -r` encima de la 0.5.5); (dueño) subir el AAB a "Prueba cerrada - Alpha" con las notas de `play-store/notas-de-version.md`.
 
