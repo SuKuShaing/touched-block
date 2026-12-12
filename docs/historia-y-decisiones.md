@@ -662,13 +662,14 @@ Detalle (p50, país, en frío, SQL de cada consulta) en `mejoras-escalabilidad.m
 
 ### Barra de pestañas solo con íconos para quien ya la conoce (11 dic 2026)
 
-- **Qué**: cuando el jugador ya entró al menos 3 veces a cada una de las cuatro pestañas (Jugar, Rankings, Colección, Perfil), la barra quita los textos y deja solo los íconos, más grandes (34 px en vez de 26), en el mismo alto de barra.
+- **Qué**: cuando el jugador ya entró al menos 5 veces (`LABELS_HIDE_AFTER`) a cada una de las cuatro pestañas (Jugar, Rankings, Colección, Perfil), la barra quita los textos y deja solo los íconos, más grandes (34 px en vez de 26), en el mismo alto de barra.
 - **Por qué**: pedido del usuario. Quien ya usó cada pestaña varias veces reconoce los íconos; los textos solo ocupan lugar, y los íconos más grandes se tocan y se ven mejor.
 - **Los cuatro a la vez**: nunca unos con texto y otros sin; una barra mezclada se ve rota.
-- **No en la misma sesión**: la decisión se lee una sola vez al abrir el juego (web: al cargar la página; app: al abrirla). Si la tercera visita llega durante la sesión, solo se marca `done` en `tb_nav1` para la próxima vez; la barra no cambia de golpe mientras se usa. Una vez escondidos, no vuelven.
+- **No en la misma sesión**: la decisión se lee una sola vez al abrir el juego (web: al cargar la página; app: al abrirla). Si la quinta visita llega durante la sesión, solo se marca `done` en `tb_nav1` para la próxima vez; la barra no cambia de golpe mientras se usa. Una vez escondidos, no vuelven.
 - **Qué es una visita**: entrar a la pestaña desde otra, o la que se ve al abrir; volver a dibujarla, quedarse en ella o pasar por una pantalla fuera de las pestañas y regresar no cuenta. Se sigue con `usePathname` en el layout de las pestañas (`lib/navLabels.ts`, con tests).
 - **Accesibilidad**: sin texto visible, cada pestaña lleva su nombre (es/en) como etiqueta accesible.
 - **Mudanza**: `tb_nav1` se sumó a `CLAVES`/`REGLAS` como pide la regla de claves nuevas, aunque la web vieja ya no corre el juego y nunca la tendrá.
+- **De 3 a 5 visitas** (mismo día): la primera versión pedía 3 por pestaña; el usuario lo subió a 5 porque 3 eran muy pocas. Como la de 3 alcanzó a estar unas horas en la web, puede haber quien tenga `done: true` con cuentas de 3: `done` ya no se cree a ciegas, se recalcula al leer (solo vale si las cuatro llegan a 5), así nadie se queda sin textos por el umbral viejo y sus cuentas siguen sumando hasta 5. Se prefirió a dejar esos `done` como estaban porque el costo es nulo y la regla queda una sola. El número vive en `LABELS_HIDE_AFTER`; el script de la mudanza (`public/index.html`) lo repite y un test (`mudanza.test.ts`) comprueba que coincidan.
 
 ### El juego también en inglés (8 dic 2026)
 

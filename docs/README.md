@@ -16,7 +16,7 @@ Esta carpeta es la memoria del proyecto: qué se hizo, cómo funciona y, sobre t
 | [`desarrollo.md`](desarrollo.md) | Entorno de la máquina del usuario, comandos, cómo probar, problemas conocidos y cómo trabaja el usuario. |
 | [`pendientes.md`](pendientes.md) | Estado actual, tareas pendientes, riesgos e ideas. |
 | [`publicar-play-store.md`](publicar-play-store.md) | Lista de pasos para publicar en Google Play, con casillas: qué está hecho, qué falta y quién lo hace. |
-| [`play-store/`](play-store/) | Material para Google Play: `ficha.md` (nombre, descripciones, categoría, ícono, gráfico de funciones y capturas en `capturas/`, con cómo se hicieron) y `formularios.md` (respuestas preparadas para los formularios de Play Console y preguntas abiertas). |
+| [`play-store/`](play-store/) | Material para Google Play: `ficha.md` (nombre, descripciones, categoría, ícono, gráfico de funciones y capturas en `capturas/`, con cómo se hicieron), `formularios.md` (respuestas preparadas para los formularios de Play Console y preguntas abiertas) y `notas-de-version.md` ("Novedades de esta versión" de cada versión, en es-419 y en-US). |
 | [`plan-jugabilidad.md`](plan-jugabilidad.md) | Plan por fases para que la gente vuelva y comparta: camino de etapas, insignias y premios, reto a un amigo, reto diario, misiones y logros. Incluye las decisiones del usuario y el estado de cada fase. |
 | [`mejoras-escalabilidad.md`](mejoras-escalabilidad.md) | Plan de las mejoras de escalabilidad A–J (retención de toques, `BestScore`, finish idempotente, cola de partidas, caché y foto de los rankings, páginas, pool, respaldos a 7), con su prompt, el orden de ejecución, la verificación y la medición antes y después. Desplegado el 7 dic 2026 (API `v0.9.0`). |
 

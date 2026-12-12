@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LABELS_HIDE_AFTER } from './navLabels';
 
 /**
  * Mudanza de la web vieja (GitHub Pages) a https://web.touchedblock.app: se ejecutan los scripts
@@ -243,11 +244,16 @@ describe('barra sin textos (tb_nav1)', () => {
     return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   };
 
-  it('done se conserva si cualquiera lo tiene; valores raros se ignoran', () => {
+  it('el mayor por pestaña con tope LABELS_HIDE_AFTER; done solo si las cuatro llegan; valores raros se ignoran', () => {
     const ls = new Mem();
     ls.setItem('tb_nav1', JSON.stringify({ play: 1, rankings: 0, coleccion: 0, perfil: 0, done: false }));
-    run(NEW_JS, `${NUEVA}/#tbmigrar=${pack({ tb_nav1: JSON.stringify({ play: 3, rankings: 3, coleccion: 3, perfil: 99, done: true }) })}`, ls, { referrer: VIEJA + '/' });
-    expect(JSON.parse(ls.getItem('tb_nav1')!)).toEqual({ play: 3, rankings: 3, coleccion: 3, perfil: 3, done: true });
+    run(NEW_JS, `${NUEVA}/#tbmigrar=${pack({ tb_nav1: JSON.stringify({ play: 5, rankings: 5, coleccion: 7, perfil: 99, done: true }) })}`, ls, { referrer: VIEJA + '/' });
+    const H = LABELS_HIDE_AFTER; // el script de public/index.html repite el número: deben coincidir
+    expect(JSON.parse(ls.getItem('tb_nav1')!)).toEqual({ play: H, rankings: H, coleccion: H, perfil: H, done: true });
+    // un done del umbral viejo (3) no se arrastra
+    const ls3 = new Mem();
+    run(NEW_JS, `${NUEVA}/#tbmigrar=${pack({ tb_nav1: JSON.stringify({ play: 3, rankings: 3, coleccion: 3, perfil: 3, done: true }) })}`, ls3, { referrer: VIEJA + '/' });
+    expect(JSON.parse(ls3.getItem('tb_nav1')!)).toEqual({ play: 3, rankings: 3, coleccion: 3, perfil: 3, done: false });
     const ls2 = new Mem();
     run(NEW_JS, `${NUEVA}/#tbmigrar=${pack({ tb_nav1: '[1,2]' })}`, ls2, { referrer: VIEJA + '/' });
     expect(ls2.getItem('tb_nav1')).toBeNull();

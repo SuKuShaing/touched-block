@@ -32,7 +32,7 @@ describe('addVisit / shouldHideLabels', () => {
     for (let i = 0; i < 10; i++) s = addVisit(s, 'play');
     expect(s.play).toBe(LABELS_HIDE_AFTER); // no cuenta más allá del tope
     expect(s.done).toBe(false);
-    s = addVisit(addVisit(s, 'perfil'), 'perfil');
+    for (let i = 0; i < LABELS_HIDE_AFTER - 1; i++) s = addVisit(s, 'perfil');
     expect(s.done).toBe(false);
     s = addVisit(s, 'perfil');
     expect(s.done).toBe(true);
@@ -74,7 +74,23 @@ describe('createNavTracker', () => {
   });
 
   it('si ya estaba completo al abrir, se esconden desde el principio', () => {
-    const st = mem({ [NAV_KEY]: JSON.stringify({ play: 3, rankings: 3, coleccion: 3, perfil: 3 }) });
+    const st = mem({ [NAV_KEY]: JSON.stringify({ play: 5, rankings: 5, coleccion: 5, perfil: 5 }) });
+    expect(createNavTracker(st).labelsHidden()).toBe(true);
+  });
+
+  it('el umbral es 5 visitas por pestaña', () => {
+    expect(LABELS_HIDE_AFTER).toBe(5);
+    const four = { play: 4, rankings: 4, coleccion: 4, perfil: 4 };
+    expect(createNavTracker(mem({ [NAV_KEY]: JSON.stringify(four) })).labelsHidden()).toBe(false);
+  });
+
+  it('un done que quedó del umbral anterior (3) no vale: siguen los textos y se sigue contando', () => {
+    const st = mem({ [NAV_KEY]: JSON.stringify({ play: 3, rankings: 3, coleccion: 3, perfil: 3, done: true }) });
+    expect(parseNav(st.get(NAV_KEY)).done).toBe(false);
+    const s1 = createNavTracker(st);
+    expect(s1.labelsHidden()).toBe(false);
+    for (let i = 0; i < 2; i++) for (const p of ALL) s1.visit(tabForPath(p)!);
+    expect(parseNav(st.get(NAV_KEY))).toEqual({ play: 5, rankings: 5, coleccion: 5, perfil: 5, done: true });
     expect(createNavTracker(st).labelsHidden()).toBe(true);
   });
 

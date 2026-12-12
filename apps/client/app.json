@@ -3,14 +3,14 @@
     "name": "Touched Block",
     "slug": "touched-block",
     "scheme": "touchedblock",
-    "version": "0.5.5",
+    "version": "0.5.6",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#12121a",
     "icon": "./public/icon-512.png",
     "android": {
       "package": "app.touchedblock",
-      "versionCode": 12,
+      "versionCode": 13,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icono/android-foreground.png",
         "backgroundImage": "./assets/icono/android-background.png",
