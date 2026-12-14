@@ -90,7 +90,7 @@ Detalle en [`docs/play-store/ficha.md`](docs/play-store/ficha.md) y [`docs/histo
 
 ### 0.5.6 (`versionCode` 13): barra solo con íconos
 
-Cambio hecho el 11 dic 2026; AAB compilado el 12 dic 2026.
+Cambio hecho el 11 dic 2026; AAB compilado el 12 dic 2026; subido a "Prueba cerrada - Alpha" y enviado a revisión el 14 dic 2026 (lanzamiento completo).
 - **Qué**: cuando el jugador ya entró 5 veces a cada una de las 4 pestañas (Jugar, Rankings, Colección, Perfil), la barra de abajo deja solo los íconos, más grandes (34 px en vez de 26) y más fáciles de tocar. Se ve desde la próxima vez que abre el juego.
 - **Por qué**: quien ya usó cada pestaña varias veces reconoce los íconos; los textos solo ocupan lugar.
 - **Cómo se llegó a 5**: primero se probó con 3 visitas; en sus propias pruebas el dueño vio que 3 eran muy pocas y lo subió a 5.
