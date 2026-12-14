@@ -8,6 +8,62 @@
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#12121a" />
     <meta name="color-scheme" content="dark" />
+    <script>
+      // Idioma (docs/despliegue.md, "Idiomas de la landing"): el elegido con ES/EN (localStorage tb_lang1) o, si no hay,
+      // el del navegador (es-* → español; cualquier otro → inglés). Si no es el de esta página, va a su versión en ese
+      // idioma (link hreflang) antes de dibujarla. Sin JS, o para los buscadores, cada página queda en su idioma.
+      (function () {
+        var K = 'tb_lang1';
+        var p = null;
+        // ?lang=es|en (lo pone el juego al abrir la página en su idioma): elección explícita; se guarda y se quita de la URL.
+        var q = /[?&]lang=(es|en)(?=&|$)/.exec(location.search);
+        var s = location.search; // con ?lang= intacto: si hay que redirigir, la otra página lo vuelve a ver (aunque localStorage falle)
+        try {
+          if (q) {
+            p = q[1];
+            history.replaceState(history.state, '', location.pathname + location.search.replace(/[?&]lang=(?:es|en)(?=&|$)/, '').replace(/^&/, '?') + location.hash);
+            localStorage.setItem(K, p);
+          } else p = localStorage.getItem(K);
+        } catch (e) {}
+        if (p !== 'es' && p !== 'en') {
+          p = null;
+          var ua = navigator.userAgent || '';
+          if (!/bot|crawl|spider|slurp|inspectiontool|lighthouse|facebookexternalhit|preview/i.test(ua)) {
+            var t = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
+            for (var i = 0; i < t.length; i++) {
+              var c = String(t[i] || '').trim().toLowerCase().split(/[-_]/)[0];
+              if (c === 'es' || c === 'en') {
+                p = c;
+                break;
+              }
+              if (c) p = 'en';
+            }
+          }
+        }
+        if (p && p !== document.documentElement.lang) {
+          var l = document.querySelector('link[rel="alternate"][hreflang="' + p + '"]');
+          if (l) {
+            var u = new URL(l.href, location.href);
+            if (u.pathname !== location.pathname) {
+              location.replace(u.pathname + (q ? s : location.search) + location.hash);
+              return;
+            }
+          }
+        }
+        document.addEventListener('click', function (e) {
+          var a = e.target && e.target.closest ? e.target.closest('a[data-lang]') : null;
+          if (!a) return;
+          try {
+            localStorage.setItem(K, a.getAttribute('data-lang'));
+          } catch (e2) {}
+          var h = a.getAttribute('href');
+          if (location.hash && h.indexOf('#') < 0) {
+            e.preventDefault();
+            location.href = h + location.hash;
+          }
+        });
+      })();
+    </script>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Touched Block" />
     <meta property="og:locale" content="es_LA" />
@@ -38,6 +94,10 @@
           <a href="/#caracteristicas">Características</a>
           <a href="/#descargar">Descargar</a>
           <a href="/soporte/">Soporte</a>
+        </nav>
+        <nav class="lang-switch" aria-label="Idioma">
+          <a href="/" hreflang="es" lang="es" data-lang="es" aria-label="Español" title="Español">ES</a>
+          <a href="/en/" hreflang="en" lang="en" data-lang="en" aria-label="English" title="English">EN</a>
         </nav>
         <a class="btn btn-primary btn-sm" href="https://web.touchedblock.app/">Jugar</a>
       </div>

@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Terms and conditions · Touched Block</title>
+    <meta name="description" content="The rules for using Touched Block: accounts, usernames, fair play, rankings, app stores and liability." />
+    <meta name="robots" content="index,follow" />
+    <meta name="theme-color" content="#12121a" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="canonical" href="https://touchedblock.app/en/terms/" />
+    <link rel="alternate" hreflang="es" href="https://touchedblock.app/terminos/" />
+    <link rel="alternate" hreflang="en" href="https://touchedblock.app/en/terms/" />
+    <link rel="alternate" hreflang="x-default" href="https://touchedblock.app/en/terms/" />
+    <script>
+      // Idioma (docs/despliegue.md, "Idiomas de la landing"): el elegido con ES/EN (localStorage tb_lang1) o, si no hay,
+      // el del navegador (es-* → español; cualquier otro → inglés). Si no es el de esta página, va a su versión en ese
+      // idioma (link hreflang) antes de dibujarla. Sin JS, o para los buscadores, cada página queda en su idioma.
+      (function () {
+        var K = 'tb_lang1';
+        var p = null;
+        // ?lang=es|en (lo pone el juego al abrir la página en su idioma): elección explícita; se guarda y se quita de la URL.
+        var q = /[?&]lang=(es|en)(?=&|$)/.exec(location.search);
+        var s = location.search; // con ?lang= intacto: si hay que redirigir, la otra página lo vuelve a ver (aunque localStorage falle)
+        try {
+          if (q) {
+            p = q[1];
+            history.replaceState(history.state, '', location.pathname + location.search.replace(/[?&]lang=(?:es|en)(?=&|$)/, '').replace(/^&/, '?') + location.hash);
+            localStorage.setItem(K, p);
+          } else p = localStorage.getItem(K);
+        } catch (e) {}
+        if (p !== 'es' && p !== 'en') {
+          p = null;
+          var ua = navigator.userAgent || '';
+          if (!/bot|crawl|spider|slurp|inspectiontool|lighthouse|facebookexternalhit|preview/i.test(ua)) {
+            var t = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
+            for (var i = 0; i < t.length; i++) {
+              var c = String(t[i] || '').trim().toLowerCase().split(/[-_]/)[0];
+              if (c === 'es' || c === 'en') {
+                p = c;
+                break;
+              }
+              if (c) p = 'en';
+            }
+          }
+        }
+        if (p && p !== document.documentElement.lang) {
+          var l = document.querySelector('link[rel="alternate"][hreflang="' + p + '"]');
+          if (l) {
+            var u = new URL(l.href, location.href);
+            if (u.pathname !== location.pathname) {
+              location.replace(u.pathname + (q ? s : location.search) + location.hash);
+              return;
+            }
+          }
+        }
+        document.addEventListener('click', function (e) {
+          var a = e.target && e.target.closest ? e.target.closest('a[data-lang]') : null;
+          if (!a) return;
+          try {
+            localStorage.setItem(K, a.getAttribute('data-lang'));
+          } catch (e2) {}
+          var h = a.getAttribute('href');
+          if (location.hash && h.indexOf('#') < 0) {
+            e.preventDefault();
+            location.href = h + location.hash;
+          }
+        });
+      })();
+    </script>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Touched Block" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="es_LA" />
+    <meta property="og:url" content="https://touchedblock.app/en/terms/" />
+    <meta property="og:title" content="Terms and conditions · Touched Block" />
+    <meta property="og:description" content="The rules for using Touched Block: accounts, usernames, fair play, rankings, app stores and liability." />
+    <meta property="og:image" content="https://touchedblock.app/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://touchedblock.app/og-image.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/assets/site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#contenido">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="/en/" aria-label="Touched Block, home">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1c1c28"/><rect x="8" y="11" width="48" height="48" rx="11" fill="#000" opacity=".35"/><rect x="8" y="7" width="48" height="48" rx="11" fill="#0091ff"/><rect x="14" y="46" width="22" height="4" rx="2" fill="#fff" opacity=".85"/><text x="32" y="42" font-family="Roboto Variable,Roboto,system-ui,sans-serif" font-size="34" font-weight="800" fill="#fff" text-anchor="middle">3</text></svg>
+          <span>Touched Block</span>
+        </a>
+        <nav class="nav" aria-label="Sections">
+          <a href="/en/#como-se-juega">How to play</a>
+          <a href="/en/#caracteristicas">Features</a>
+          <a href="/en/#descargar">Download</a>
+          <a href="/en/support/">Support</a>
+        </nav>
+        <nav class="lang-switch" aria-label="Language">
+          <a href="/terminos/" hreflang="es" lang="es" data-lang="es" aria-label="Español" title="Español">ES</a>
+          <a href="/en/terms/" hreflang="en" lang="en" data-lang="en" aria-label="English" title="English" aria-current="page">EN</a>
+        </nav>
+        <a class="btn btn-primary btn-sm" href="https://web.touchedblock.app/">Play</a>
+      </div>
+    </header>
+
+    <main id="contenido" class="wrap doc">
+      <h1>Terms and conditions</h1>
+      <p class="updated">Effective as of December 7, 2026</p>
+      <p class="intro">
+        These are the rules for using Touched Block on the web (<a href="https://web.touchedblock.app/">web.touchedblock.app</a>)
+        and in its Android and iPhone apps. There are few of them and they're written in plain words. By playing or creating an
+        account, you accept them.
+      </p>
+
+      <nav class="toc" aria-label="Contents of the terms">
+        <h2>Contents</h2>
+        <ol>
+          <li><a href="#que-es">What Touched Block is</a></li>
+          <li><a href="#cuenta">Your account</a></li>
+          <li><a href="#usuario">Username, conduct and reports</a></li>
+          <li><a href="#limpio">Fair play</a></li>
+          <li><a href="#rankings">Rankings, challenges and rewards</a></li>
+          <li><a href="#tiendas">App stores</a></li>
+          <li><a href="#propiedad">Intellectual property</a></li>
+          <li><a href="#tal-cual">The game is offered "as is"</a></li>
+          <li><a href="#responsabilidad">Liability</a></li>
+          <li><a href="#fin">Changes, suspension and end of the service</a></li>
+          <li><a href="#ley">Governing law</a></li>
+          <li><a href="#contacto">Contact</a></li>
+        </ol>
+      </nav>
+
+      <section id="que-es">
+        <h2>1. What Touched Block is</h2>
+        <p>
+          Touched Block is a free casual game, made by an independent developer in Chile. It has no ads and no in-game purchases.
+          How we handle your data is explained in the <a href="/en/privacy/">Privacy policy</a>, which is part of these terms.
+        </p>
+      </section>
+
+      <section id="cuenta">
+        <h2>2. Your account</h2>
+        <ul>
+          <li>You can play without an account. The account is optional and is created by signing in with Google or Apple.</li>
+          <li>
+            Playing as a guest, without an account, is for all ages. To create an account you must be at least 13 years old. In
+            Chile, if you're under 14, you need the authorization of your mother, father or guardian; if the law of your country
+            requires an older age, that one applies. If a minor below that age created an account, their mother, father or guardian
+            can ask us to delete it by writing to <a href="mailto:contacto@touchedblock.app">contacto@touchedblock.app</a>. More
+            details in the <a href="/en/privacy/#menores">Privacy policy</a>.
+          </li>
+          <li>You're responsible for what's done with your account. If you play on a shared device, sign out when you're done.</li>
+          <li>
+            You can delete your account whenever you want from <span class="ui">Profile</span> →
+            <span class="ui danger-ui">Delete account</span>, or by asking us by email. See <a href="/en/delete-account/">Delete account and data</a>.
+          </li>
+        </ul>
+      </section>
+
+      <section id="usuario">
+        <h2>3. Username, conduct and reports</h2>
+        <p>
+          Your username is public: it appears in the rankings, on your profile and in search. Touched Block has zero tolerance for
+          offensive content and abusive players.
+        </p>
+        <ul>
+          <li>
+            Your name can't contain profanity, insults, hateful or discriminatory language, or sexual or violent content, and it
+            can't impersonate another person, Touched Block or its team, or a brand or organization. An automatic filter rejects the
+            most obvious names, but you're still responsible for the name you choose.
+          </li>
+          <li>
+            <strong>Reporting:</strong> if you see a name that breaks these rules, report it from the game. In a ranking or on that
+            player's profile, press and hold their name (or, with a mouse, hover over it and click the
+            <span class="ui">⋯</span> button) and choose <span class="ui">Report name</span>. You can also write to
+            <a href="mailto:contacto@touchedblock.app">contacto@touchedblock.app</a> with the username and the reason.
+          </li>
+          <li>
+            <strong>Blocking:</strong> in the same menu, <span class="ui">Block player</span>. You stop following each other, that
+            player, with their account, can't follow you or see your profile, and you won't see them in your Friends ranking or in
+            search. Profiles are public: anyone can see them without signing in. You can unblock them in
+            <span class="ui">Profile</span> → <span class="ui">Blocked players</span>.
+          </li>
+          <li>
+            <strong>Timeframe:</strong> we review each report within <strong>24 hours</strong>. If the name breaks these rules, we
+            replace it with an automatic one (for example, "jugador1234") or, in serious or repeated cases, we delete the account,
+            without prior notice.
+          </li>
+        </ul>
+      </section>
+
+      <section id="limpio">
+        <h2>4. Fair play</h2>
+        <ul>
+          <li>
+            Cheating isn't allowed: using bots, programs that tap for you or other automation, or manipulating the app, the
+            website, the requests or the server to get scores you didn't earn by playing.
+          </li>
+          <li>
+            The server plays each game again to verify the score. Games that don't pass that check are rejected and don't go on the
+            rankings.
+          </li>
+          <li>
+            Don't try to overload, attack or access without permission the server or other people's accounts. If we detect abuse,
+            we may remove scores, limit access or delete the accounts involved.
+          </li>
+        </ul>
+      </section>
+
+      <section id="rankings">
+        <h2>5. Rankings, challenges and rewards</h2>
+        <ul>
+          <li>
+            The rankings cover the last 7, 30 and 365 days and all-time. If a big change in the rules made it necessary, the rankings
+            could start over so that everyone competes under the same rules.
+          </li>
+          <li>
+            Challenge games (daily challenge and challenge a friend) don't count toward the overall ranking or your best score.
+          </li>
+          <li>
+            If someone says you invited them, you earn an extra heart for your games, up to a maximum. The number of hearts, the
+            badges, the experience level, the missions and the Collection rewards may change over time.
+          </li>
+          <li>Scores, positions, hearts, badges and rewards have no monetary value and can't be sold or exchanged.</li>
+        </ul>
+      </section>
+
+      <section id="tiendas">
+        <h2>6. App stores</h2>
+        <p>
+          If you download the app from Google Play or the App Store, that store's terms also apply. On iPhone, Apple's standard
+          license agreement for apps (EULA) also applies. Apple and Google aren't responsible for Touched Block or for providing
+          support for it: for that, write to us.
+        </p>
+      </section>
+
+      <section id="propiedad">
+        <h2>7. Intellectual property</h2>
+        <p>
+          The Touched Block name, the game, its design and its texts belong to their authors. We give you permission to use the
+          game for personal, non-commercial purposes. The source code is public on
+          <a href="https://github.com/sukushaing/touched-block">GitHub</a>; its being public doesn't authorize you to use it to cheat
+          or to publish copies of the game as if they were official.
+        </p>
+        <p>The Roboto typeface is used under the SIL Open Font License 1.1.</p>
+      </section>
+
+      <section id="tal-cual">
+        <h2>8. The game is offered "as is"</h2>
+        <p>
+          We do our best for the game to work well, but we offer it as it is, without warranties of any kind: it may have bugs, be
+          down for a while or lose data because of a technical problem.
+        </p>
+      </section>
+
+      <section id="responsabilidad">
+        <h2>9. Liability</h2>
+        <p>
+          Touched Block is a free pastime. To the extent permitted by law, we're not liable for damages or losses resulting from
+          using it or from not being able to use it, including the loss of scores, records or game history. None of this limits
+          the rights the law gives you as a consumer that can't be waived.
+        </p>
+        <p>Play carefully: don't play while driving, walking down the street or in situations where getting distracted is dangerous.</p>
+      </section>
+
+      <section id="fin">
+        <h2>10. Changes, suspension and end of the service</h2>
+        <p>
+          The game may change: rules, features, rankings or rewards. We may also pause it or stop offering it, for example if we
+          can no longer maintain the server; if that happens, we'll try to announce it in advance. If we change these terms, we'll
+          publish the new version here with its date. If you keep playing after a change, you're understood to accept it.
+        </p>
+      </section>
+
+      <section id="ley">
+        <h2>11. Governing law</h2>
+        <p>
+          These terms are governed by the laws of Chile, without prejudice to the rights that the consumer protection laws of the
+          country where you live give you.
+        </p>
+      </section>
+
+      <section id="contacto">
+        <h2>12. Contact</h2>
+        <p>For questions, reports or complaints, write to us at <a class="mail" href="mailto:contacto@touchedblock.app">contacto@touchedblock.app</a>. More help in <a href="/en/support/">Support</a>.</p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="foot">
+          <div>
+            <a class="brand" href="/en/">
+              <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1c1c28"/><rect x="8" y="11" width="48" height="48" rx="11" fill="#000" opacity=".35"/><rect x="8" y="7" width="48" height="48" rx="11" fill="#0091ff"/><rect x="14" y="46" width="22" height="4" rx="2" fill="#fff" opacity=".85"/><text x="32" y="42" font-family="Roboto Variable,Roboto,system-ui,sans-serif" font-size="34" font-weight="800" fill="#fff" text-anchor="middle">3</text></svg>
+              <span>Touched Block</span>
+            </a>
+            <p>Reflex and mental math game. Free and with no ads. Made by an independent developer in Chile.</p>
+            <p class="credits"><span>Game idea: José Pinilla</span><span class="sep" aria-hidden="true"> · </span><span>Game and website development: <a href="https://sanhueza.pro" target="_blank" rel="noopener">Sebastián Sanhueza</a></span></p>
+          </div>
+          <nav aria-label="Game">
+            <h2>Game</h2>
+            <ul>
+              <li><a href="https://web.touchedblock.app/">Play on the web</a></li>
+              <li><a href="/en/#como-se-juega">How to play</a></li>
+              <li><a href="/en/#caracteristicas">Features</a></li>
+              <li><a href="/en/support/">Support</a></li>
+            </ul>
+          </nav>
+          <nav aria-label="Legal">
+            <h2>Legal</h2>
+            <ul>
+              <li><a href="/en/privacy/">Privacy policy</a></li>
+              <li><a href="/en/terms/" aria-current="page">Terms and conditions</a></li>
+              <li><a href="/en/delete-account/">Delete account and data</a></li>
+              <li><a href="mailto:contacto@touchedblock.app">contacto@touchedblock.app</a></li>
+            </ul>
+          </nav>
+        </div>
+        <div class="copy">
+          <span>© 2026 Touched Block</span>
+          <span>App Store is a trademark of Apple Inc. Google Play is a trademark of Google LLC.</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

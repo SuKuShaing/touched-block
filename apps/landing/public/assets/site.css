@@ -208,6 +208,55 @@ code {
   }
 }
 
+/* Selector de idioma ES / EN: enlaces a la misma página en el otro idioma (la elección se guarda
+   en localStorage, tb_lang1, con el script del <head> de cada página). */
+.lang-switch {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.lang-switch a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 32px;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: var(--muted);
+  font: 700 13px/1 var(--font);
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+.lang-switch a:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+.lang-switch a[aria-current] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.site-header .lang-switch ~ .btn {
+  margin-left: 8px;
+}
+@media (min-width: 860px) {
+  .lang-switch {
+    margin-left: 8px;
+  }
+}
+@media (max-width: 379px) {
+  .site-header .wrap {
+    gap: 10px;
+  }
+  .brand {
+    gap: 8px;
+  }
+}
+
 /* ------------------------------------------------------------------ botones */
 
 .btn {

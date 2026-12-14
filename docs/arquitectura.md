@@ -82,7 +82,8 @@ docs/                           esta documentación
 - `lang.ts` + `detect.ts`: el idioma es el que el jugador eligió en el Perfil (`tb_lang1`) o, si no eligió, el del dispositivo (`deviceLocale.languages()`: `navigator.languages` en la web, `getLocales()` de expo-localization en la app): el primero que sea `es-*` o `en-*`; otro idioma, inglés; sin datos, español. Solo se guarda la elección explícita. En la web pone `<html lang>`.
 - Textos del motor (nombres de hitos, insignias, logros, misiones, retos del día): el cliente los traduce por id (`cosmetics/tiers.ts`, `lib/stagePath.ts`, `lib/missions.ts`, `lib/daily.ts`); tests comprueban que el español sale idéntico al del motor.
 - Errores de la API: `errorMessage(e)` (`api/client.ts`) muestra el mensaje del servidor en español y lo traduce por `code` en inglés.
-- Quedan en español: `<title>`/`og:` de `public/index.html` (los leen los bots sin JS), las páginas legales de la landing y los textos que arma el servidor sin código conocido.
+- Quedan en español: `<title>`/`og:` de `public/index.html` (los leen los bots sin JS), los textos que arma el servidor sin código conocido.
+- La landing (`apps/landing`) tiene su propia versión en inglés en `/en/` (páginas estáticas aparte; ver `despliegue.md`, "Idiomas de la landing").
 - **Agregar un texto**: ponerlo en el `es` del área que corresponda (texto o función), su traducción en `en` (tsc avisa si falta) y usarlo con `t.<área>.<clave>` / `tr().<área>.<clave>`. Los tests corren en español (`i18n/testSetup.ts`); para probar en inglés, `resetLangForTests('en')`.
 
 **Tests del cliente**: `vitest` solo para módulos puros (`lib/`, `cosmetics/`, `game/`, `components/**/*.test.ts`): `pnpm --filter @tb/client test`.

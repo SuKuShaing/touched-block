@@ -1,17 +1,13 @@
 import { Linking, Platform } from 'react-native';
-import { config } from '@/config';
+import { type LegalPage, legalUrl } from './legalUrl';
 
 /**
  * Páginas legales: viven en la landing (`config.landingUrl`, https://touchedblock.app/), en HTML
- * estático. Se abren con navegación completa, fuera de la app. Las direcciones viejas de la web
- * (`/politica-de-privacidad/`, `/condiciones-del-servicio/`) quedan en public/ como redirecciones.
+ * estático y en el idioma del juego (legalUrl.ts). Se abren con navegación completa, fuera de la
+ * app. Las direcciones viejas de la web (`/politica-de-privacidad/`, `/condiciones-del-servicio/`)
+ * quedan en public/ como redirecciones.
  */
-export type LegalPage = 'privacidad' | 'terminos';
-
-export function legalUrl(page: LegalPage): string {
-  // Con barra final: así el servidor no responde primero con una redirección.
-  return `${config.landingUrl}${page}/`;
-}
+export { type LegalPage, legalUrl };
 
 /** Enlace externo (p. ej. los créditos del Perfil): en la web, en otra pestaña. */
 export function openExternal(url: string) {

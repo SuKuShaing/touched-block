@@ -14,7 +14,7 @@ function LegalLink({ page, children, small }: { page: LegalPage; children: strin
 /** "Al entrar aceptas las Condiciones y la Política de privacidad" y la confirmación de edad para crear cuenta (13+; en Chile, bajo 14 con autorización), junto a las opciones de login. */
 export function LegalConsent() {
   const l = useT().account.legal;
-  // solo cambian los textos: las páginas legales siguen siendo las mismas (en español)
+  // las páginas legales se abren en el idioma del juego (lib/legalUrl.ts)
   return (
     <Text style={styles.consent}>
       {l.consentA}

@@ -1,17 +1,14 @@
 import { Linking } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
-import { config } from '@/config';
+import { type LegalPage, legalUrl } from './legalUrl';
 
 /**
  * Versión de la app de src/lib/legal.ts (Metro elige este archivo en Android/iOS; la web usa
- * legal.ts). Las páginas legales son las de la landing (`config.landingUrl`), abiertas en el
- * navegador integrado (Custom Tabs / SFSafariViewController) para no sacar al jugador de la app.
+ * legal.ts). Las páginas legales son las de la landing (`config.landingUrl`), en el idioma del
+ * juego (legalUrl.ts), abiertas en el navegador integrado (Custom Tabs / SFSafariViewController)
+ * para no sacar al jugador de la app.
  */
-export type LegalPage = 'privacidad' | 'terminos';
-
-export function legalUrl(page: LegalPage): string {
-  return `${config.landingUrl}${page}/`;
-}
+export { type LegalPage, legalUrl };
 
 export function openLegal(page: LegalPage) {
   openExternal(legalUrl(page));

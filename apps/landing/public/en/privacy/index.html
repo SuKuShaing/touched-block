@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Privacy policy · Touched Block</title>
+    <meta name="description" content="What data Touched Block uses on the web and in the app, what for, who it's shared with, how long it's kept and how to delete it." />
+    <meta name="robots" content="index,follow" />
+    <meta name="theme-color" content="#12121a" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="canonical" href="https://touchedblock.app/en/privacy/" />
+    <link rel="alternate" hreflang="es" href="https://touchedblock.app/privacidad/" />
+    <link rel="alternate" hreflang="en" href="https://touchedblock.app/en/privacy/" />
+    <link rel="alternate" hreflang="x-default" href="https://touchedblock.app/en/privacy/" />
+    <script>
+      // Idioma (docs/despliegue.md, "Idiomas de la landing"): el elegido con ES/EN (localStorage tb_lang1) o, si no hay,
+      // el del navegador (es-* → español; cualquier otro → inglés). Si no es el de esta página, va a su versión en ese
+      // idioma (link hreflang) antes de dibujarla. Sin JS, o para los buscadores, cada página queda en su idioma.
+      (function () {
+        var K = 'tb_lang1';
+        var p = null;
+        // ?lang=es|en (lo pone el juego al abrir la página en su idioma): elección explícita; se guarda y se quita de la URL.
+        var q = /[?&]lang=(es|en)(?=&|$)/.exec(location.search);
+        var s = location.search; // con ?lang= intacto: si hay que redirigir, la otra página lo vuelve a ver (aunque localStorage falle)
+        try {
+          if (q) {
+            p = q[1];
+            history.replaceState(history.state, '', location.pathname + location.search.replace(/[?&]lang=(?:es|en)(?=&|$)/, '').replace(/^&/, '?') + location.hash);
+            localStorage.setItem(K, p);
+          } else p = localStorage.getItem(K);
+        } catch (e) {}
+        if (p !== 'es' && p !== 'en') {
+          p = null;
+          var ua = navigator.userAgent || '';
+          if (!/bot|crawl|spider|slurp|inspectiontool|lighthouse|facebookexternalhit|preview/i.test(ua)) {
+            var t = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
+            for (var i = 0; i < t.length; i++) {
+              var c = String(t[i] || '').trim().toLowerCase().split(/[-_]/)[0];
+              if (c === 'es' || c === 'en') {
+                p = c;
+                break;
+              }
+              if (c) p = 'en';
+            }
+          }
+        }
+        if (p && p !== document.documentElement.lang) {
+          var l = document.querySelector('link[rel="alternate"][hreflang="' + p + '"]');
+          if (l) {
+            var u = new URL(l.href, location.href);
+            if (u.pathname !== location.pathname) {
+              location.replace(u.pathname + (q ? s : location.search) + location.hash);
+              return;
+            }
+          }
+        }
+        document.addEventListener('click', function (e) {
+          var a = e.target && e.target.closest ? e.target.closest('a[data-lang]') : null;
+          if (!a) return;
+          try {
+            localStorage.setItem(K, a.getAttribute('data-lang'));
+          } catch (e2) {}
+          var h = a.getAttribute('href');
+          if (location.hash && h.indexOf('#') < 0) {
+            e.preventDefault();
+            location.href = h + location.hash;
+          }
+        });
+      })();
+    </script>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Touched Block" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="es_LA" />
+    <meta property="og:url" content="https://touchedblock.app/en/privacy/" />
+    <meta property="og:title" content="Privacy policy · Touched Block" />
+    <meta property="og:description" content="What data Touched Block uses, what for, who it's shared with and how to delete it." />
+    <meta property="og:image" content="https://touchedblock.app/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://touchedblock.app/og-image.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/assets/site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#contenido">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="/en/" aria-label="Touched Block, home">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1c1c28"/><rect x="8" y="11" width="48" height="48" rx="11" fill="#000" opacity=".35"/><rect x="8" y="7" width="48" height="48" rx="11" fill="#0091ff"/><rect x="14" y="46" width="22" height="4" rx="2" fill="#fff" opacity=".85"/><text x="32" y="42" font-family="Roboto Variable,Roboto,system-ui,sans-serif" font-size="34" font-weight="800" fill="#fff" text-anchor="middle">3</text></svg>
+          <span>Touched Block</span>
+        </a>
+        <nav class="nav" aria-label="Sections">
+          <a href="/en/#como-se-juega">How to play</a>
+          <a href="/en/#caracteristicas">Features</a>
+          <a href="/en/#descargar">Download</a>
+          <a href="/en/support/">Support</a>
+        </nav>
+        <nav class="lang-switch" aria-label="Language">
+          <a href="/privacidad/" hreflang="es" lang="es" data-lang="es" aria-label="Español" title="Español">ES</a>
+          <a href="/en/privacy/" hreflang="en" lang="en" data-lang="en" aria-label="English" title="English" aria-current="page">EN</a>
+        </nav>
+        <a class="btn btn-primary btn-sm" href="https://web.touchedblock.app/">Play</a>
+      </div>
+    </header>
+
+    <main id="contenido" class="wrap doc">
+      <h1>Privacy policy</h1>
+      <p class="updated">Effective as of December 7, 2026 · Last updated: December 14, 2026</p>
+      <p class="intro">
+        This policy explains what data Touched Block uses, what for, who it's shared with, how long it's kept and how you can
+        delete it. It applies to the game on the web (<a href="https://web.touchedblock.app/">web.touchedblock.app</a>), to the
+        Android app and to the iPhone app, once it's available. We wrote it in plain words on purpose.
+      </p>
+
+      <div class="callout">
+        <p><strong>In short:</strong></p>
+        <ul>
+          <li>You can play without an account. As a guest, we don't ask you for any personal data.</li>
+          <li>The account is optional, is created with Google and is for people aged 13 and over. Your Google email and name are never shown.</li>
+          <li>What's public is your username, your country, your scores, your badge and your achievements.</li>
+          <li>We don't track you: there are no ads, we don't sell data and we don't use third-party analytics or trackers.</li>
+          <li>You can delete your account whenever you want from the game: <span class="ui">Profile</span> → <span class="ui danger-ui">Delete account</span>.</li>
+          <li>You can <a href="#retirar-consentimiento">withdraw your consent</a> whenever you want, including by removing Touched Block's access from Apple or Google.</li>
+        </ul>
+      </div>
+
+      <nav class="toc" aria-label="Contents of the policy">
+        <h2>Contents</h2>
+        <ol>
+          <li><a href="#responsable">Who is responsible</a></li>
+          <li><a href="#invitado">If you play without an account</a></li>
+          <li><a href="#cuenta">If you create an account</a></li>
+          <li><a href="#dispositivo">What is stored on your device</a></li>
+          <li><a href="#permisos">App permissions</a></li>
+          <li><a href="#publico">What is public</a></li>
+          <li><a href="#para-que">What we use the data for</a></li>
+          <li><a href="#terceros">Who it's shared with</a></li>
+          <li><a href="#retencion">How long it's kept</a></li>
+          <li><a href="#seguridad">Security</a></li>
+          <li><a href="#derechos">Your rights</a></li>
+          <li><a href="#menores">Minors</a></li>
+          <li><a href="#no-hacemos">What we don't do</a></li>
+          <li><a href="#cambios">Changes and contact</a></li>
+        </ol>
+      </nav>
+
+      <section id="responsable">
+        <h2>1. Who is responsible</h2>
+        <p>
+          Touched Block is a free casual game made by an independent developer in Chile, who is responsible for the data described
+          here.
+        </p>
+        <p>
+          For any question or request about your data, write to us at
+          <a class="mail" href="mailto:contacto@touchedblock.app">contacto@touchedblock.app</a>.
+        </p>
+      </section>
+
+      <section id="invitado">
+        <h2>2. If you play without an account (guest)</h2>
+        <ul>
+          <li>We don't ask you for your name, email or any other personal data.</li>
+          <li>
+            Each game is recorded on our server with nothing that identifies you: the game seed, the size of the play area, the
+            mode (normal, challenge a friend or daily challenge, with its date), the type of platform (Android or iPhone app, or
+            phone or computer browser), the taps with their time and position, and the result. This is used to verify the score
+            and so that, if you sign in within the next hour, you can save that game to your account.
+          </li>
+          <li>Guest games that nobody saves to an account are deleted automatically after 24 hours.</li>
+          <li>
+            If you play, as a guest, a challenge a friend sent you, your result in that challenge (blocks destroyed and escaped,
+            and duration) is stored with the challenge, with no data that identifies you, so the person who challenged you can
+            compare it. Anyone who has the challenge link can see it.
+          </li>
+          <li>Your best score, your history and your settings are stored only on your device (see section 4).</li>
+        </ul>
+      </section>
+
+      <section id="cuenta">
+        <h2>3. If you create an account</h2>
+        <h3>Sign-in</h3>
+        <p>
+          The account is created with Google or Apple sign-in. On the web you can choose either one (Google Identity Services or
+          Sign in with Apple); in the Android app, with the phone's Google sign-in; in the iPhone app, once it's available, with
+          either one. The service you choose gives us only:
+        </p>
+        <ul>
+          <li>your account identifier (a code that doesn't change),</li>
+          <li>your email address (with Apple, it may be a relay email that Apple generates),</li>
+          <li>your name (Apple provides it only the first time, and only if you share it).</li>
+        </ul>
+        <p>
+          We never see your password and we have no access to your emails, contacts, files or any other data in that account.
+        </p>
+
+        <h3>What we store from your account</h3>
+        <ul>
+          <li>
+            <strong>Username</strong> (public). It's suggested based on your name and you can change it whenever you want from
+            your Profile.
+          </li>
+          <li>
+            <strong>Country</strong> (public, shown in the rankings). It's taken from the region set in your browser or phone when
+            you create the account and you can change it from your Profile (once every 30 days).
+          </li>
+          <li><strong>Email and name</strong> provided by Google or Apple (private, never shown to anyone).</li>
+          <li>
+            <strong>Who invited you</strong> (if you enter it under "Who invited you?") and <strong>who you follow</strong>. We use
+            this to calculate how many people you invited, the extra hearts you earn and the day's missions.
+          </li>
+          <li>
+            <strong>Reports and blocks</strong>: if you report a player, we store who reported, whom, the username they had at that
+            moment, the reason, the optional comment and the date; if you block someone, we store who blocked whom and since when.
+            The reported player doesn't know who reported them, and nobody else sees whom you blocked. Reports are used only for
+            moderation; with each one we also store its status (pending or reviewed), what we did when reviewing it and when. If
+            one of the two accounts is deleted, the report stops being linked to it and remains as a moderation record: the
+            username the reported player had at that moment, the reason, the comment, the status, what we did and the dates.
+            <strong>Reports are deleted 1 year after they were created.</strong> Blocks are deleted along with the account.
+          </li>
+          <li>
+            <strong>Your games</strong>: seed, size of the play area, mode, type of platform, result (blocks destroyed and escaped,
+            best combo, reason the game ended), duration, dates and the game's taps (time and position). We store the taps because
+            the server plays each game again to verify that the score is real. After 20 days we delete the taps and the game is
+            kept with its result only.
+          </li>
+          <li>
+            <strong>Your records</strong>: your best score for each day and your all-time best, for the rankings of the last 7, 30
+            and 365 days and the all-time one.
+          </li>
+          <li>
+            <strong>Your stats</strong>: longest game, best combo, total blocks destroyed and games played, the extra blocks earned
+            with missions, your best streak of consecutive days playing the daily challenge and your best result in a daily
+            challenge. They're used to calculate your badge, your experience level, your achievements and the Collection rewards.
+          </li>
+          <li>
+            <strong>Challenges</strong>: your results in the daily challenge and in challenges with a friend, the attempts used and
+            the mission rewards you've already received.
+          </li>
+          <li>
+            <strong>Sessions</strong>: of our session tokens we store only an irreversible fingerprint (a <em>hash</em>), never the
+            token itself. Sessions expire after 60 days or when you sign out.
+          </li>
+          <li>
+            <strong>Apple token</strong> (only if you sign in with Apple): Apple gives us an access token for your Sign in with
+            Apple. We store it encrypted, one per account, with a key that only our server has, and we use it only to ask Apple to
+            remove Touched Block's access when you delete your account. It's deleted along with the account.
+          </li>
+        </ul>
+        <p>
+          The daily challenge and the missions use your local date: the challenge date is stored with the game, and your time
+          zone offset is used at that moment and not stored.
+        </p>
+      </section>
+
+      <section id="dispositivo">
+        <h2>4. What is stored on your device</h2>
+        <p>
+          On the web, the browser's local storage (<code>localStorage</code>) is used; in the app, the app's internal storage. We
+          don't use our own cookies. Stored there are:
+        </p>
+        <ul>
+          <li>your best score and your game history on that device,</li>
+          <li>your stats on that device (they decide your badge and your rewards if you play without an account),</li>
+          <li>your settings: sound, vibration, language and the rewards you chose in the Collection,</li>
+          <li>which tutorials you've seen, how many visits you have and which features you've already unlocked,</li>
+          <li>the daily challenge attempts and the progress of the day's missions,</li>
+          <li>if you signed in: your session token and a copy of your profile data, so you don't have to sign in again.</li>
+        </ul>
+        <p>
+          This data doesn't leave your device, except what is sent to the server as explained above. When you sign out, the token
+          and the profile copy are deleted. You can delete everything by clearing the site data in your browser or by uninstalling
+          the app.
+        </p>
+        <p>
+          On Android, if you have Google backup turned on on your phone, Android may save a copy of this data to your Google
+          account, so you can get it back when you change phones. That copy is handled by Google and we have no access to it. The
+          session token is stored separately, in the phone's secure storage, and is left out of that copy, so on a new phone you
+          have to sign in again. Only if your phone's secure storage fails is the token stored along with the rest of the data;
+          even then, the token in a copy stops working as soon as the app uses it again, because it changes with every use.
+        </p>
+        <p>
+          This website (touchedblock.app) only stores in your browser the number of blocks you broke here, whether you paused the
+          blocks, and the language you chose (ES or EN). It doesn't send anything.
+        </p>
+      </section>
+
+      <section id="permisos">
+        <h2>5. App permissions</h2>
+        <ul>
+          <li><strong>Internet</strong>: to request each game from the server, validate scores and show the rankings.</li>
+          <li><strong>Vibration</strong>: for the vibration when you tap blocks. It can be turned off in Profile → On this device.</li>
+        </ul>
+        <p>
+          The app doesn't ask for access to your location, camera, microphone, contacts, photos or files. When you share a result,
+          the image is drawn on your phone and you choose which app to share it with; on Android, the text with the link is copied
+          to the clipboard. We don't receive that image.
+        </p>
+      </section>
+
+      <section id="publico">
+        <h2>6. What is public</h2>
+        <ul>
+          <li>Your username and your country.</li>
+          <li>Your scores and your position in the rankings (world, country and friends), including the daily challenge ones.</li>
+          <li>Your badge (Paper, Cardboard, Wood, Bronze, Silver, Gold or Diamond), which comes from your longest game.</li>
+          <li>Your results in a challenge with a friend: anyone who has the challenge link can see them.</li>
+          <li>
+            Your public profile: all-time best, badge, account creation date, and how many followers you have, how many people you
+            follow and how many people you invited.
+          </li>
+          <li>
+            Your achievements, also on your public profile: your best streak (the best combo in a game), how many games you've
+            played, your best streak of consecutive days playing the daily challenge (challenge days) and your best result in a
+            daily challenge (best challenge, "better than N%"), with the level you reached in each. Your other stats aren't shown.
+          </li>
+          <li>Anyone can search for you by your username.</li>
+        </ul>
+        <p>Your Google or Apple email and name are never shown. The lists of who follows you or whom you follow aren't public either.</p>
+      </section>
+
+      <section id="para-que">
+        <h2>7. What we use the data for</h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th scope="col">Use</th><th scope="col">Data</th><th scope="col">Basis</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Creating your account and recognizing you when you come back</td><td>Provider's identifier, email and name; sessions; Apple token (only to revoke access when the account is deleted)</td><td>Your request (signing in is optional)</td></tr>
+              <tr><td>Rankings, challenges, badges, experience level and Collection</td><td>Username, country, games, records, stats</td><td>Providing the service you ask for</td></tr>
+              <tr><td>Verifying that scores are real</td><td>Seed, taps and result of each game</td><td>Legitimate interest in fair play</td></tr>
+              <tr><td>Knowing how much is played on each platform (overall figures, no third-party tools)</td><td>Type of platform of each game, sent by the game or inferred from the browser's or app's user agent</td><td>Legitimate interest in improving the game</td></tr>
+              <tr><td>Moderating offensive names or impersonation and respecting your blocks</td><td>Reports and blocks, username (notices of new reports arrive via Telegram)</td><td>Legitimate interest in a safe community and our Terms</td></tr>
+              <tr><td>Preventing abuse and protecting the server</td><td>IP address (only at that moment)</td><td>Legitimate interest in security</td></tr>
+              <tr><td>Answering your questions</td><td>What you write to us and your email</td><td>Your request</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>We don't use your data for advertising, to build marketing profiles or to make automated decisions about you.</p>
+      </section>
+
+      <section id="terceros">
+        <h2>8. Who it's shared with</h2>
+        <p>We don't sell or transfer your data. Only these services are involved, each with its own policy:</p>
+        <ul>
+          <li>
+            <strong>Google</strong>, for signing in (and on the web, to load its sign-in button):
+            <a href="https://policies.google.com/privacy?hl=en">Google's privacy policy</a>.
+          </li>
+          <li>
+            <strong>Apple</strong>, for signing in on the web (and to load its sign-in window) and in the iPhone app, once it's
+            available:
+            <a href="https://www.apple.com/legal/privacy/en-ww/">Apple's privacy policy</a>.
+          </li>
+          <li>
+            <strong>Our server</strong>: the API and its database (PostgreSQL) run on a virtual private server rented from a hosting
+            provider. The database isn't exposed to the internet.
+          </li>
+          <li>
+            <strong>Cloudflare</strong>, which serves the web pages (touchedblock.app and web.touchedblock.app) and through which
+            all of the game's connections with our server (api.touchedblock.app) pass, from the web and from the app. It may
+            process technical data about the visits and those connections, such as the IP address:
+            <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.
+          </li>
+          <li>
+            <strong>Telegram</strong>, to privately notify the person responsible for the game every time a new report arrives, so
+            it can be reviewed in time. Each notice includes the reported player's username, the reason, the comment (if any) and
+            how many reports are pending; it <strong>never</strong> says who made the report:
+            <a href="https://telegram.org/privacy">Telegram's privacy policy</a>.
+          </li>
+          <li>
+            <strong>Google Play and the App Store</strong>, if you download the app from them, handle the download data according to
+            their own policies.
+          </li>
+        </ul>
+        <p>
+          We require those who process data on our behalf (our server's hosting provider, Cloudflare, Telegram for report notices,
+          and Google and Apple as sign-in providers) to protect the data at least as well as this policy describes.
+        </p>
+        <p>
+          These services may operate outside Chile. We could also hand over data if a competent authority requires it under the
+          law.
+        </p>
+      </section>
+
+      <section id="retencion">
+        <h2>9. How long it's kept</h2>
+        <ul>
+          <li>Guest games that aren't saved to an account: deleted after 24 hours.</li>
+          <li>Games started and never finished: deleted after 24 hours (daily challenge ones, after 72 hours).</li>
+          <li>Sessions: up to 60 days, or until you sign out.</li>
+          <li>Taps of each game: deleted 20 days after it ends; the game and its result are kept.</li>
+          <li>Games the server rejects (because it couldn't verify the score): deleted after 20 days.</li>
+          <li>Your best score for each day: 366 days, what's needed for the ranking of the last 365 days.</li>
+          <li>Your account data, games and results: as long as you have the account. When you delete it, they're deleted immediately.</li>
+          <li>
+            Guest results in a challenge with a friend: they're stored as part of the challenge and aren't deleted, because
+            challenges aren't deleted (after 30 days they can no longer be played, but their results can still be seen). They don't
+            identify anyone.
+          </li>
+          <li>
+            Reports: deleted 1 year after they were created. If one of the accounts is deleted before then, the report stays
+            unlinked from it until that year is up, as a moderation record (see section 3).
+          </li>
+          <li>Server technical logs (may include the IP address): for a limited time, to fix errors and abuse.</li>
+          <li>
+            Backups: the database is backed up daily and backups are replaced over time. What you delete may remain in them until
+            they're replaced, usually in less than 30 days.
+          </li>
+        </ul>
+      </section>
+
+      <section id="seguridad">
+        <h2>10. Security</h2>
+        <ul>
+          <li>All connections with the server are encrypted (HTTPS).</li>
+          <li>
+            Session tokens are stored as irreversible fingerprints and the Apple token, encrypted; the database isn't published on
+            the internet.
+          </li>
+          <li>
+            No system is perfect. If we detect a security problem that affects your data, we'll let you know through the available
+            means.
+          </li>
+        </ul>
+      </section>
+
+      <section id="derechos">
+        <h2>11. Your rights</h2>
+        <p>At any time, you can:</p>
+        <ul>
+          <li><strong>See and correct</strong> your data: your username and your country can be changed from your Profile.</li>
+          <li>
+            <strong>Delete</strong> your account and your data from the game (<span class="ui">Profile</span> →
+            <span class="ui danger-ui">Delete account</span>) or by asking us by email. Details in
+            <a href="/en/delete-account/">Delete account and data</a>.
+          </li>
+          <li>
+            <strong>Ask for a copy</strong> of your data, object to a use or ask us to restrict it, by writing to
+            <a href="mailto:contacto@touchedblock.app">contacto@touchedblock.app</a>.
+          </li>
+        </ul>
+
+        <h3 id="retirar-consentimiento">Withdrawing your consent</h3>
+        <p>
+          You can withdraw your consent whenever you want. From the game, sign out or delete your account in
+          <span class="ui">Profile</span> → <span class="ui danger-ui">Delete account</span>: deleting it erases the account and its
+          data (see <a href="/en/delete-account/">Delete account and data</a>).
+        </p>
+        <p>You can also remove Touched Block's access from the service you sign in with:</p>
+        <ul>
+          <li>
+            <strong>Apple</strong>: on your iPhone, open <span class="ui">Settings</span> → your name →
+            <span class="ui">Sign in with Apple</span> → <span class="ui">Touched Block</span> →
+            <span class="ui">Delete</span> → <span class="ui">Stop Using</span>. You can also do it at
+            <a href="https://account.apple.com/">account.apple.com</a>, under <span class="ui">Sign-In and Security</span> →
+            <span class="ui">Sign in with Apple</span>. If you signed in from the web, it appears in that list as
+            <span class="ui">Touched Block web</span>. When you do this, Apple notifies us and we delete your account.
+          </li>
+          <li>
+            <strong>Google</strong>: at <a href="https://myaccount.google.com/connections">myaccount.google.com</a>, go to
+            <span class="ui">Security</span> → <span class="ui ui-wrap">Your connections to third-party apps &amp; services</span> →
+            <span class="ui">Touched Block</span> → <span class="ui">Delete all connections</span>. Removing Google's access
+            <strong>doesn't delete</strong> your Touched Block account: if you authorize Google again, you get into the same
+            account. To delete the account and your data, use <span class="ui danger-ui">Delete account</span> in your Profile or
+            write to us at <a href="mailto:contacto@touchedblock.app">contacto@touchedblock.app</a>.
+          </li>
+        </ul>
+        <p>
+          Withdrawing your consent doesn't affect what was done with it before. And you can keep playing as a guest.
+        </p>
+
+        <p>
+          We answer as soon as possible, within 30 days at the latest. To protect your account, we may ask you to confirm that it's
+          yours (for example, by writing from the associated email). If you believe we haven't respected your rights, you can file
+          a complaint with the data protection authority of your country.
+        </p>
+      </section>
+
+      <section id="menores">
+        <h2>12. Minors</h2>
+        <ul>
+          <li>
+            <strong>Playing as a guest is for all ages.</strong> Without an account, no personal data is requested or stored.
+          </li>
+          <li>
+            <strong>To create an account you must be at least 13 years old.</strong> In Chile, those under 14 need the
+            authorization of their mother, father or guardian to create one. If the law of your country requires an older age to use
+            services like this one without authorization, that age applies.
+          </li>
+          <li>
+            The account is created with Google or Apple, which also have their own age requirements and parental controls.
+          </li>
+          <li>
+            We don't seek to collect data from children. If a minor below that age created an account, their mother, father or
+            guardian can ask us to delete it by writing to <a href="mailto:contacto@touchedblock.app">contacto@touchedblock.app</a>,
+            and we'll delete it along with its data.
+          </li>
+        </ul>
+      </section>
+
+      <section id="no-hacemos">
+        <h2>13. What we don't do</h2>
+        <p>
+          <strong>We don't track you.</strong> We don't follow anyone across other companies' apps or websites, there are no
+          third-party ads or analytics, and we don't sell data. That's why the app doesn't ask you for the iPhone tracking
+          permission ("Allow app to track your activity").
+        </p>
+        <ul>
+          <li>We don't show ads.</li>
+          <li>We don't sell or share your data for commercial purposes.</li>
+          <li>We don't use third-party analytics tools or trackers.</li>
+          <li>
+            We don't use our own cookies (the Google button, Apple's sign-in window on the web and Cloudflare may use theirs,
+            according to their policies).
+          </li>
+          <li>There are no in-game purchases.</li>
+        </ul>
+      </section>
+
+      <section id="cambios">
+        <h2>14. Changes and contact</h2>
+        <p>
+          If we change this policy, we'll publish the new version on this same page and update the date at the top. If the change
+          is important, we'll try to announce it in the game as well.
+        </p>
+        <p>
+          Contact: <a class="mail" href="mailto:contacto@touchedblock.app">contacto@touchedblock.app</a>. You can also see the
+          <a href="/en/terms/">Terms and conditions</a> and <a href="/en/support/">Support</a>.
+        </p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="foot">
+          <div>
+            <a class="brand" href="/en/">
+              <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1c1c28"/><rect x="8" y="11" width="48" height="48" rx="11" fill="#000" opacity=".35"/><rect x="8" y="7" width="48" height="48" rx="11" fill="#0091ff"/><rect x="14" y="46" width="22" height="4" rx="2" fill="#fff" opacity=".85"/><text x="32" y="42" font-family="Roboto Variable,Roboto,system-ui,sans-serif" font-size="34" font-weight="800" fill="#fff" text-anchor="middle">3</text></svg>
+              <span>Touched Block</span>
+            </a>
+            <p>Reflex and mental math game. Free and with no ads. Made by an independent developer in Chile.</p>
+            <p class="credits"><span>Game idea: José Pinilla</span><span class="sep" aria-hidden="true"> · </span><span>Game and website development: <a href="https://sanhueza.pro" target="_blank" rel="noopener">Sebastián Sanhueza</a></span></p>
+          </div>
+          <nav aria-label="Game">
+            <h2>Game</h2>
+            <ul>
+              <li><a href="https://web.touchedblock.app/">Play on the web</a></li>
+              <li><a href="/en/#como-se-juega">How to play</a></li>
+              <li><a href="/en/#caracteristicas">Features</a></li>
+              <li><a href="/en/support/">Support</a></li>
+            </ul>
+          </nav>
+          <nav aria-label="Legal">
+            <h2>Legal</h2>
+            <ul>
+              <li><a href="/en/privacy/" aria-current="page">Privacy policy</a></li>
+              <li><a href="/en/terms/">Terms and conditions</a></li>
+              <li><a href="/en/delete-account/">Delete account and data</a></li>
+              <li><a href="mailto:contacto@touchedblock.app">contacto@touchedblock.app</a></li>
+            </ul>
+          </nav>
+        </div>
+        <div class="copy">
+          <span>© 2026 Touched Block</span>
+          <span>App Store is a trademark of Apple Inc. Google Play is a trademark of Google LLC.</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

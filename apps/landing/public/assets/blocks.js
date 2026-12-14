@@ -30,6 +30,26 @@
   var BAD = '#ff6369'; // C.bad: partículas de la trampa
   var OP_WIDTH_RATIO = 1.7;
 
+  // Textos en el idioma de la página (<html lang>): español, el original, o inglés (las páginas de /en/).
+  var EN = (document.documentElement.lang || '').slice(0, 2) === 'en';
+  var T = EN
+    ? {
+        trapRed: 'Trap! Never tap red text',
+        trapNeg: function (label, value) { return 'Trap! ' + label + ' = ' + value + ': only tap positives'; },
+        combo: function (bonus, streak) { return '+' + bonus + 's · Combo ×' + streak + '!'; },
+        escaped: function (streak) { return 'A block escaped · streak of ' + streak; },
+        pause: 'Pause the blocks',
+        resume: 'Resume the blocks',
+      }
+    : {
+        trapRed: '¡Trampa! El texto rojo no se toca',
+        trapNeg: function (label, value) { return '¡Trampa! ' + label + ' = ' + value + ': solo se tocan positivos'; },
+        combo: function (bonus, streak) { return '+' + bonus + 's · ¡Combo ×' + streak + '!'; },
+        escaped: function (streak) { return 'Se escapó un bloque · racha de ' + streak; },
+        pause: 'Pausar los bloques',
+        resume: 'Reanudar los bloques',
+      };
+
   var layer = document.getElementById('blocks');
   if (!layer || !document.body || !('requestAnimationFrame' in window)) return;
 
@@ -430,9 +450,7 @@
       updateHud();
       sfx.trap();
       notify(
-        b.red
-          ? '¡Trampa! El texto rojo no se toca'
-          : '¡Trampa! ' + b.label + ' = ' + String(b.value).replace('-', '−') + ': solo se tocan positivos',
+        b.red ? T.trapRed : T.trapNeg(b.label, String(b.value).replace('-', '−')),
         'bad',
         b
       );
@@ -457,7 +475,7 @@
     updateHud();
     var bonus = comboBonusFor(streak);
     if (bonus) sfx.combo(bonus);
-    if (bonus) notify('+' + bonus + 's · ¡Combo ×' + streak + '!', 'gold', b);
+    if (bonus) notify(T.combo(bonus, streak), 'gold', b);
   }
 
   function expire(b) {
@@ -474,7 +492,7 @@
     }, 320);
     if (!b.trap) {
       sfx.expire();
-      if (streak >= 3) notify('Se escapó un bloque · racha de ' + streak, 'bad', b);
+      if (streak >= 3) notify(T.escaped(streak), 'bad', b);
       streak = 0;
       updateHud();
     }
@@ -615,8 +633,8 @@
     save(KEY_PAUSED, value ? '1' : '0');
     if (pauseBtn) {
       pauseBtn.setAttribute('aria-pressed', value ? 'true' : 'false');
-      pauseBtn.setAttribute('aria-label', value ? 'Reanudar los bloques' : 'Pausar los bloques');
-      pauseBtn.title = value ? 'Reanudar los bloques' : 'Pausar los bloques';
+      pauseBtn.setAttribute('aria-label', value ? T.resume : T.pause);
+      pauseBtn.title = value ? T.resume : T.pause;
     }
     if (field) field.classList.toggle('paused', value);
     if (value) {

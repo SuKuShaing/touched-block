@@ -2,14 +2,16 @@
 
 Sitio estático de Touched Block: portada con bloques que se pueden tocar, y las páginas legales y de soporte que piden Google Play y la App Store. HTML, CSS y JS sin dependencias ni paso de compilación; todo está en `public/`.
 
-| Ruta | Archivo |
-|---|---|
-| `/` | `public/index.html` (bloques: `public/assets/blocks.js`; estilos: `public/assets/site.css`) |
-| `/privacidad/` | `public/privacidad/index.html` |
-| `/terminos/` | `public/terminos/index.html` |
-| `/eliminar-cuenta/` | `public/eliminar-cuenta/index.html` |
-| `/soporte/` | `public/soporte/index.html` |
-| cualquier otra | `public/404.html` |
+| Ruta (español) | Ruta (inglés) | Archivos |
+|---|---|---|
+| `/` | `/en/` | `public/index.html`, `public/en/index.html` (bloques: `public/assets/blocks.js`; estilos: `public/assets/site.css`) |
+| `/privacidad/` | `/en/privacy/` | `public/privacidad/index.html`, `public/en/privacy/index.html` |
+| `/terminos/` | `/en/terms/` | `public/terminos/index.html`, `public/en/terms/index.html` |
+| `/eliminar-cuenta/` | `/en/delete-account/` | `public/eliminar-cuenta/index.html`, `public/en/delete-account/index.html` |
+| `/soporte/` | `/en/support/` | `public/soporte/index.html`, `public/en/support/index.html` |
+| cualquier otra | cualquier otra bajo `/en/` | `public/404.html`, `public/en/404.html` |
+
+Cada página va a su versión en el otro idioma según el elegido con `ES | EN` (`localStorage` `tb_lang1`), `?lang=es|en` en la URL (lo usa el juego) o el idioma del navegador; detalle en `docs/despliegue.md`, "Idiomas de la landing".
 
 `public/_redirects` lleva los nombres antiguos (`/politica-de-privacidad`, `/condiciones-del-servicio`) a los nuevos, y `public/_headers` agrega cabeceras de seguridad y caché para las fuentes. Cloudflare los aplica; no se publican como archivos.
 
