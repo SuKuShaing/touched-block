@@ -25,7 +25,14 @@ export const CELEBRATION_CTX: PrizeContext = { accounts: features.accounts, dail
  * participación en un reto como invitado) y, con sesión, los premios por invitar, por los días
  * seguidos y por el porcentaje del reto. Lo demás que llega de la cuenta se registra sin celebrar.
  */
-export function CelebrationHost({ blocked }: { blocked: boolean }) {
+export function CelebrationHost({
+  blocked,
+  held = false,
+}: {
+  blocked: boolean;
+  /** Solo espera, sin cerrar la ventana de lo que llega tarde (el recorrido de la pantalla final). */
+  held?: boolean;
+}) {
   const queue = useCelebrationQueue();
   const focused = useIsFocused();
   const viewer = useViewer();
@@ -59,7 +66,7 @@ export function CelebrationHost({ blocked }: { blocked: boolean }) {
     const t = setTimeout(() => setTick((n) => n + 1), wait + 16);
     return () => clearTimeout(t);
   }, [wait, queue]);
-  const visible = queue.items.length > 0 && !blocked && focused && wait <= 0;
+  const visible = queue.items.length > 0 && !blocked && !held && focused && wait <= 0;
 
   const [index, setIndex] = useState(0);
   const shownKey = queue.items[index]?.key ?? null;

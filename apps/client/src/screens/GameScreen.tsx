@@ -1,6 +1,6 @@
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation, useRootNavigationState, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { type HostInstance, type LayoutChangeEvent, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type HostInstance, type LayoutChangeEvent, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -38,6 +38,10 @@ import { PrizeCard } from '@/components/PrizeCard';
 import { CELEBRATION_CTX, CelebrationHost } from '@/components/CelebrationHost';
 import { ProfileIcon } from '@/components/ProfileIcon';
 import { StageTrack } from '@/components/StageTrack';
+import { ResultsTour, type TourScroller } from '@/components/tour/ResultsTour';
+import { TourContext, createTourRegistry, measureNode } from '@/components/tour/tourTargets';
+import { shouldAutoStartTour } from '@/lib/resultsTour';
+import { markStageGuideSeen } from '@/lib/stageGuide';
 import { TierBadge } from '@/components/TierBadge';
 import { GhostButton, HistoryList, Logo, MainButton, RecordPill, SoundToggle } from '@/components/ui';
 import { UnlockHint } from '@/components/UnlockHint';
@@ -47,7 +51,7 @@ import { type CatalogItem, SETTING_KEY } from '@/cosmetics/catalog';
 import { tierName, tierStepOf } from '@/cosmetics/tiers';
 import { endTapReady } from '@/game/endGuard';
 import { type EndPrize, endPrize, endStats } from '@/game/endPrize';
-import { offerRunCelebrations } from '@/game/celebrationQueue';
+import { offerRunCelebrations, useCelebrationQueue } from '@/game/celebrationQueue';
 import { runCelebrations } from '@/game/celebrations';
 import {
   type Notice,
@@ -811,6 +815,67 @@ export function GameScreen() {
     </>
   );
 
+  // ---- recorrido guiado de la pantalla final (lib/resultsTour.ts) ----
+  // sale solo la primera vez que aparece la pantalla final con el camino de etapas en el
+  // dispositivo (marca tb_resexp1, que se guarda al empezar); después, con el "?" del camino
+  const trackShown = !!end && (end.normal || stageStart !== null);
+  const [tourRegistry] = useState(createTourRegistry);
+  const [tourOn, setTourOn] = useState(false);
+  const startTour = useCallback(() => {
+    markStageGuideSeen();
+    setTourOn(true);
+  }, []);
+  const celebrations = useCelebrationQueue();
+  const [autoTour, setAutoTour] = useState<number | null>(null);
+  const endId = end?.id ?? null;
+  useEffect(() => {
+    if (endId !== null && trackShown && shouldAutoStartTour()) setAutoTour(endId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [endId]);
+  useEffect(() => {
+    if (autoTour === null || autoTour !== endId || runner.playing || starting || !focused || celebrations.items.length) return;
+    // después del llenado del camino y del aviso de la pantalla final
+    const id = setTimeout(() => {
+      setAutoTour(null);
+      if (shouldAutoStartTour()) startTour();
+    }, 1100);
+    return () => clearTimeout(id);
+  }, [autoTour, endId, runner.playing, starting, focused, celebrations.items.length, startTour]);
+  const tourVisible = tourOn && !!end && !runner.playing && !starting && focused;
+  useEffect(() => {
+    // sin pantalla final, con otra partida o al irse a otra pestaña, se cierra (no se retoma a medias)
+    if (tourOn && (!end || runner.playing || !focused)) setTourOn(false);
+  }, [tourOn, end, runner.playing, focused]);
+  const overRef = useRef<HostInstance | null>(null);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
+  const scrollY = useRef(0);
+  const contentH = useRef(0);
+  const scroller = useMemo<TourScroller>(() => {
+    const bottomPad = Math.max(tabSpace, insets.bottom);
+    const limits = async () => {
+      const r = await measureNode(overRef.current);
+      if (!r) return null;
+      // el alto del contenido medido ahora: en la web, onContentSizeChange no avisa si solo cambia el
+      // relleno (p. ej. el espacio de la barra de pestañas), y el tope quedaba corto
+      const inner = await measureNode(scrollRef.current?.getInnerViewRef?.() as HostInstance | null | undefined);
+      const h = Math.max(contentH.current, inner?.h ?? 0);
+      return { r, max: Math.max(0, h - r.h) };
+    };
+    return {
+      state: async () => {
+        const l = await limits();
+        if (!l) return null;
+        return { y: scrollY.current, max: l.max, top: l.r.y + insets.top, bottom: l.r.y + l.r.h - bottomPad };
+      },
+      scrollBy: (dy, animated) => {
+        // dy ya viene dentro de los topes (scrollDelta)
+        const y = Math.max(0, scrollY.current + dy);
+        scrollRef.current?.scrollTo({ y, animated });
+        if (!animated) scrollY.current = y;
+      },
+    };
+  }, [tabSpace, insets.bottom, insets.top]);
+
   return (
     <View style={[styles.app, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <Header
@@ -859,8 +924,17 @@ export function GameScreen() {
       </Animated.View>
 
       {!runner.playing ? (
-        <View style={styles.over}>
+        <View ref={overRef} collapsable={false} style={styles.over}>
+          <TourContext.Provider value={end ? tourRegistry : null}>
           <ScrollView
+            ref={scrollRef}
+            scrollEventThrottle={16}
+            onScroll={(e) => {
+              scrollY.current = e.nativeEvent.contentOffset.y;
+            }}
+            onContentSizeChange={(_w, h) => {
+              contentH.current = h;
+            }}
             contentContainerStyle={[styles.overInner, { paddingTop: 24 + insets.top, paddingBottom: 24 + insets.bottom + tabSpace }]}
           >
             {end ? (
@@ -895,10 +969,10 @@ export function GameScreen() {
                   </View>
                 ) : null}
                 {end.normal ? (
-                  <StageTrack key={`stage${end.id}`} todayTicks={end.durationTicks} prevBestTicks={end.prevBestTicks} />
+                  <StageTrack key={`stage${end.id}`} todayTicks={end.durationTicks} prevBestTicks={end.prevBestTicks} onHelp={startTour} />
                 ) : stageStart !== null ? (
                   // retos (D6): sin "tu mejor" ni "¡Llegaste a…!"; con startAt, según la dificultad alcanzada
-                  <StageTrack key={`stage${end.id}`} challenge todayTicks={end.durationTicks} startAt={stageStart} />
+                  <StageTrack key={`stage${end.id}`} challenge todayTicks={end.durationTicks} startAt={stageStart} onHelp={startTour} />
                 ) : null}
                 {otherFail ? <Text style={styles.fail}>{otherFail.message}</Text> : null}
                 <MainButton title={mainTitle} onPress={onMain} />
@@ -946,6 +1020,7 @@ export function GameScreen() {
               </>
             )}
           </ScrollView>
+          </TourContext.Provider>
           <SoundToggle style={{ ...styles.cornerBtn, left: 14, top: insets.top + 10 }} />
           {features.accounts ? null : (
             <Pressable
@@ -961,7 +1036,9 @@ export function GameScreen() {
         </View>
       ) : null}
       {/* premios ganados: nunca durante la partida; en la pantalla final o al volver al inicio */}
-      <CelebrationHost blocked={runner.playing || starting} />
+      {/* el recorrido solo las retiene: no es otra partida (no cierra la ventana de lo que llega tarde) */}
+      <CelebrationHost blocked={runner.playing || starting} held={tourVisible} />
+      {tourVisible ? <ResultsTour key={`tour${end?.id}`} registry={tourRegistry} scroller={scroller} bottomSpace={tabSpace} onClose={() => setTourOn(false)} /> : null}
     </View>
   );
 }

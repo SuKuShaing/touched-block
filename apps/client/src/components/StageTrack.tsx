@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { type HostInstance, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { MILESTONES } from '@tb/engine';
+import { MILESTONES, type MilestoneKind } from '@tb/engine';
 import { useT } from '@/i18n';
 import { fmtTime } from '@/lib/format';
-import { markStageGuideSeen, stageGuideSeen } from '@/lib/stageGuide';
+import type { Rect } from '@/lib/resultsTour';
 import { milestonePos, nextMilestonePhrase, reachedNewMilestone, stagePhrase, ticksToSeconds, trackPos } from '@/lib/stagePath';
 import { C } from '@/theme';
-import { StageGuide } from './StageGuide';
+import { measureNode, useTourMeasure, useTourTarget } from './tour/tourTargets';
 
 const KNOB = 12;
 const ICON_W = 30;
@@ -25,19 +25,23 @@ const fmtPlayed = (s: number) => fmtTime(Math.floor(s));
  * el siguiente hito. Con `startAt` (segundos, modificador del reto diario) el camino usa la
  * dificultad alcanzada: el llenado parte en ese punto y llega a `startAt` + lo jugado.
  *
- * Tocar el camino abre o cierra su explicación (`StageGuide`); la primera vez que aparece en el
- * dispositivo se abre sola (marca `tb_resexp1`, que se guarda al mostrarla).
+ * Tocar el camino (o su "?") abre el recorrido guiado de la pantalla final (`onHelp`,
+ * `components/tour/ResultsTour.tsx`). Registra para el recorrido la pista entera, la barra de hoy,
+ * la marca de su mejor, cada grupo de tramos (números, sumas y restas, multiplicaciones y
+ * divisiones, etapa final) y el "?".
  */
 export function StageTrack({
   todayTicks,
   prevBestTicks = 0,
   challenge = false,
   startAt = 0,
+  onHelp,
 }: {
   todayTicks: number;
   prevBestTicks?: number;
   challenge?: boolean;
   startAt?: number;
+  onHelp?: () => void;
 }) {
   const t = useT();
   const reduced = useReducedMotion();
@@ -65,23 +69,58 @@ export function StageTrack({
 
   const bestLabel = bestP === null ? null : today > prev ? t.game.stage.prevBest : t.game.stage.best;
 
-  // la primera vez en el dispositivo, abierta; se marca al mostrarla (no hace falta tocar "Entendido")
-  const [guide, setGuide] = useState(() => !stageGuideSeen());
-  useEffect(() => {
-    if (guide) markStageGuideSeen();
-  }, [guide]);
+  // ---- elementos que señala el recorrido (medidos sobre la pista: los tramos tienen el mismo ancho) ----
+  const boxRef = useRef<HostInstance | null>(null);
+  const part = (from: number, to: number, withIcons = true) => async (): Promise<Rect | null> => {
+    const r = await measureNode(boxRef.current);
+    if (!r) return null;
+    const a = Math.max(0, Math.min(from, to));
+    const b = Math.min(1, Math.max(from, to));
+    // la pista ocupa el alto 3..11 del recuadro; los íconos, de 17 a 31
+    const x0 = r.x + a * r.w;
+    const x1 = r.x + b * r.w;
+    return withIcons
+      ? { x: x0, y: r.y, w: Math.max(2, x1 - x0), h: r.h }
+      : { x: x0, y: r.y + 1, w: Math.max(2, x1 - x0), h: 12 };
+  };
+  const group = (kind: MilestoneKind) => {
+    const first = MILESTONES.findIndex((m) => m.kind === kind);
+    let last = first;
+    while (last + 1 < MILESTONES.length && MILESTONES[last + 1].kind === kind) last++;
+    const n = MILESTONES.length;
+    // del comienzo del primer tramo al ícono del último (con su ancho)
+    return async (): Promise<Rect | null> => {
+      const r = await measureNode(boxRef.current);
+      if (!r || first < 0) return null;
+      // el primer grupo parte en el borde; los demás, después del ícono del grupo anterior
+      const x0 = first === 0 ? r.x - 2 : r.x + milestonePos(first - 1) * r.w + ICON_W / 2 - 2;
+      const x1 = r.x + milestonePos(last) * r.w + ICON_W / 2;
+      return { x: x0, y: r.y, w: x1 - x0, h: r.h };
+    };
+  };
+  useTourMeasure('track', async () => {
+    const r = await measureNode(boxRef.current);
+    return r ? { x: r.x - ICON_W / 2, y: r.y, w: r.w + ICON_W, h: r.h } : null;
+  });
+  useTourMeasure('fill', part(startP, todayP, false), { reached });
+  useTourMeasure('best', part(bestP ?? 0, bestP ?? 0, false), undefined, bestP !== null);
+  useTourMeasure('num', group('num'));
+  useTourMeasure('add', group('add'));
+  useTourMeasure('mul', group('mul'));
+  useTourMeasure('life', group('life'));
+  const helpRef = useTourTarget('help', !!onHelp);
 
   return (
     <View style={styles.wrap}>
       <Pressable
         style={({ pressed }) => [styles.group, pressed && styles.pressed]}
-        onPress={() => setGuide((g) => !g)}
+        onPress={onHelp}
+        disabled={!onHelp}
         accessibilityRole="button"
-        accessibilityState={{ expanded: guide }}
         accessibilityLabel={t.game.stage.a11y(fmtPlayed(today), bestLabel ? `${bestLabel}: ${fmtPlayed(prev)}` : '', phrase)}
         accessibilityHint={t.game.stage.hint}
       >
-        <View style={styles.trackBox}>
+        <View ref={boxRef} collapsable={false} style={styles.trackBox}>
           <View style={styles.track}>
             <Animated.View style={[styles.fill, fillStyle]} />
             {MILESTONES.slice(0, -1).map((m, i) => (
@@ -119,17 +158,18 @@ export function StageTrack({
               </Text>
             </View>
           ) : null}
-          <View style={[styles.help, guide && styles.helpOn]}>
-            <Text style={[styles.helpT, guide && styles.helpTOn]} selectable={false}>
-              ?
-            </Text>
-          </View>
+          {onHelp ? (
+            <View ref={helpRef} collapsable={false} style={styles.help}>
+              <Text style={styles.helpT} selectable={false}>
+                ?
+              </Text>
+            </View>
+          ) : null}
         </View>
         <Text style={[styles.phrase, reachedNew && styles.phraseNew]} selectable={false}>
           {phrase}
         </Text>
       </Pressable>
-      {guide ? <StageGuide reached={reached} onClose={() => setGuide(false)} /> : null}
     </View>
   );
 }
@@ -149,9 +189,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  helpOn: { backgroundColor: C.accent },
   helpT: { color: C.accent, fontSize: 12, lineHeight: 14, fontWeight: '800' },
-  helpTOn: { color: C.bg },
   trackBox: { alignSelf: 'stretch', marginHorizontal: ICON_W / 2 + 2, height: 32 },
   track: { position: 'absolute', left: 0, right: 0, top: 3, height: 8, borderRadius: 4, backgroundColor: C.barBg, overflow: 'hidden' },
   fill: { position: 'absolute', top: 0, bottom: 0, backgroundColor: C.accent },

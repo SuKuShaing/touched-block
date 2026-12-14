@@ -6,6 +6,7 @@ import { updateSettings, useSettings } from '@/lib/settings';
 import { fx } from '@/platform/fx';
 import { C } from '@/theme';
 import { silentTip } from './silentTip';
+import { useTourTarget } from './tour/tourTargets';
 
 /** Parlante dibujado con Views (sin fuentes de íconos): con ondas si suena, con ✕ si está en silencio. */
 export function SoundIcon({ on, size = 20, color = C.text }: { on: boolean; size?: number; color?: string }) {
@@ -121,8 +122,10 @@ export function Logo({ scale = 1 }: { scale?: number }) {
 }
 
 export function MainButton({ title, onPress }: { title: string; onPress: () => void }) {
+  // paso "Jugar de nuevo" del recorrido de la pantalla final
+  const tourRef = useTourTarget('again');
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
+    <Pressable ref={tourRef} collapsable={false} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
       <Text style={styles.mainT} selectable={false}>
         {title}
       </Text>
@@ -148,9 +151,10 @@ export function GhostButton({ title, onPress, small }: { title: string; onPress:
 /** Pastilla dorada "Récord: N bloques". */
 export function RecordPill({ best }: { best: number }) {
   const t = useT();
+  const tourRef = useTourTarget('record', best > 0);
   if (best <= 0) return null;
   return (
-    <View style={styles.pill}>
+    <View ref={tourRef} collapsable={false} style={styles.pill}>
       <Text style={styles.pillT} selectable={false}>
         {t.account.ui.record(best)}
       </Text>
@@ -162,9 +166,11 @@ export function RecordPill({ best }: { best: number }) {
 export function HistoryList({ hist, best, current }: { hist: HistEntry[]; best: number; current: boolean }) {
   const t = useT();
   const { height } = useWindowDimensions();
+  // el texto del paso nombra la estrella solo si alguna fila visible la tiene
+  const tourRef = useTourTarget('history', hist.length > 0, { star: best > 0 && hist.slice(0, HIST_SHOW).some((g) => g.k === best) });
   if (!hist.length) return null;
   return (
-    <View style={styles.hist}>
+    <View ref={tourRef} collapsable={false} style={styles.hist}>
       <Text style={styles.histTitle} selectable={false}>
         {t.account.ui.yourRuns}
       </Text>

@@ -1,6 +1,14 @@
 # Pendientes, riesgos e ideas
 
-Estado al **11 dic 2026**.
+Estado al **14 dic 2026**.
+
+## Recorrido guiado de la pantalla final (14 dic 2026)
+
+**Hecho en el código, sin commit ni despliegue** (`components/tour/`, `lib/resultsTour.ts`; ver `arquitectura.md`): reemplaza la tarjeta "¿Qué es esta barra?". Probado en la web con Playwright (390×844 y 360×740, español e inglés, invitado y con cuenta de desarrollo, movimiento reducido) y en el emulador `Pixel_Mi_Device` con un APK de prueba x86_64 (`TB_TEST_APK=1`): resaltados en su lugar, desplazamiento hasta "Tus partidas" y de vuelta al "?", Atrás salta y luego cierra, sin cierres de la app. Revisado y vuelto a probar por un verificador independiente (14 dic 2026, web 390×844 y 360×740 y emulador): corrigió el texto de la estrella en "Tus partidas", el retener las celebraciones sin cerrar su ventana, el cierre al cambiar de pestaña y el tope del desplazamiento en la web (`historia-y-decisiones.md`).
+
+**Falta**:
+1. Que el usuario lo pruebe y, si le gusta, publicarlo (push a `main` = despliegue de la web; la app, en la próxima versión).
+2. Probarlo en un teléfono real (posiciones del resaltado con la barra de navegación del sistema y con TalkBack).
 
 ## Google Play: formularios, fichas y prueba cerrada (11 dic 2026)
 

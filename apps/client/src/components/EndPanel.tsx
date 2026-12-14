@@ -23,6 +23,7 @@ import { ChallengeResult } from './ChallengePanel';
 import { DailyResult } from './DailyResult';
 import { SmallButton } from './form';
 import { toast } from './Toast';
+import { useTourTarget } from './tour/tourTargets';
 
 /** Partida terminada: resultado local, modo (servidor o local) y el envío en curso. */
 export interface EndRun {
@@ -193,6 +194,9 @@ export function EndPanel({
   const res = resOf(phase);
   // en el reto diario, DailyResult muestra el envío, los errores y la oferta de iniciar sesión
   const daily = !!dailyDate;
+  // pasos del recorrido de la pantalla final: la tarjeta del ranking y los botones de compartir
+  const rankRef = useTourTarget('ranking', phase.k === 'ranked' && mine && mode === 'normal' && !!phase.res.ranks);
+  const shareRef = useTourTarget('share', mode === 'normal');
 
   return (
     <View style={styles.wrap}>
@@ -265,7 +269,7 @@ export function EndPanel({
       ) : null}
 
       {phase.k === 'ranked' && mine && mode === 'normal' ? (
-        <View style={styles.box} accessibilityLabel={t.rankA11y}>
+        <View ref={rankRef} collapsable={false} style={styles.box} accessibilityLabel={t.rankA11y}>
           {phase.res.isNewBest ? (
             <Text style={styles.best}>{t.newBest}</Text>
           ) : phase.res.newBestPeriods?.includes('week') ? (
@@ -304,7 +308,7 @@ export function EndPanel({
       ) : null}
 
       {mode === 'normal' ? (
-        <View style={styles.actions}>
+        <View ref={shareRef} collapsable={false} style={styles.actions}>
           <SmallButton title={t.share} kind="ghost" onPress={onShare} />
           {challengeOffer ? <SmallButton title={t.challengeFriend} kind="ghost" onPress={() => onStart({ mode: 'duel' })} /> : null}
           {viewer.user ? <SmallButton title={t.invite} kind="ghost" onPress={onInvite} /> : null}
