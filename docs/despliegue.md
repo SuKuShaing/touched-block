@@ -446,6 +446,10 @@ TB_TEST_APK=1 EXPO_PUBLIC_UNLOCK_ALL=1 EXPO_PUBLIC_API_URL=https://api.invalid E
 
 Comprobar: paquete `app.touchedblock.prueba` (`aapt dump badging`), firma debug (`apksigner`) y `api.invalid` en el bundle (las variables del comando mandan sobre `apps/client/.env`). `lib/unlockGuard.test.ts` vigila que la bandera de desbloqueo no aparezca en los workflows, en la configuración del cliente ni en el comando del APK que se reparte (lee este documento).
 
+### App iOS (EAS Build)
+
+La app de iPhone se compila en la nube con EAS (no hay Mac): `apps/client/eas.json` (perfiles `development` y `production`, variables públicas de producción, número de build remoto) y `.easignore` en la raíz. Estrategia de pocos builds, comandos y la lista para la App Store en [`publicar-app-store.md`](publicar-app-store.md).
+
 ## 6. Sign in with Apple (app iOS y web)
 
 Qué botón de login se ve en cada plataforma:

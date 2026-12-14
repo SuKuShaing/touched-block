@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Touched Block",
+    "NSPhotoLibraryAddUsageDescription": "Touched Block guarda en tus fotos la imagen de una partida o un premio solo si eliges «Guardar imagen» al compartirla.",
+    "NSLocalNetworkUsageDescription": "Touched Block usa la red local solo en la versión de desarrollo, para conectarse al computador que sirve el código."
+  }
+}

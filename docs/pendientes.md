@@ -2,6 +2,16 @@
 
 Estado al **14 dic 2026**.
 
+## App de iPhone con EAS (14 dic 2026)
+
+**Hecho en el código, sin commit** (Claude): `apps/client/eas.json` (perfiles `development` y `production`, API de producción, número de build remoto), `.easignore` en la raíz, `app.json` (cifrado exento, manifiesto de privacidad, permiso de "Guardar imagen", `locales` es/en) y la lista [`publicar-app-store.md`](publicar-app-store.md). Comprobado sin Mac: `expo prebuild -p ios` en WSL (Info.plist, entitlements de Sign in with Apple, PrivacyInfo, InfoPlist.strings), bundle de iOS, `tsc` y tests; Android sin cambios (salvo dos `strings.xml` vacíos que `locales` hace escribir al prebuild de Android, sin efecto). Revisado por un verificador independiente (14 dic 2026): `eas.json` validado con `@expo/eas-json` 28.3.1, manifiesto de privacidad completo para las dependencias instaladas. Por qué: `historia-y-decisiones.md` (14 dic 2026).
+
+**Falta (dueño)**: fase A de `publicar-app-store.md` (cuenta de Expo, `eas init` —y commitear el `projectId`—, app en App Store Connect, `ascAppId` para `eas.json`, registrar el iPhone con tiempo: Apple puede tardar 24–72 h), después **un** build de desarrollo y las pruebas en el iPhone con Metro desde Windows (fase B).
+
+**Decidir**: si se actualizan antes las dependencias que marca `expo-doctor` (expo 58.1.x, react-native 0.88.2, expo-router 58.1, react-native-screens 4.31 y parches): es nativo, así que conviene hacerlo antes del build de iOS, pero cambia también la app Android.
+
+**Riesgos**: `pnpm install` del monorepo en EAS (pnpm 12 fijado); lo que solo se ve en el iPhone (sonido, háptica, "Guardar imagen", logins nativos, zonas seguras); razones extra del manifiesto de privacidad que Apple pida por correo.
+
 ## Recorrido guiado de la pantalla final (14 dic 2026)
 
 **Hecho en el código, sin commit ni despliegue** (`components/tour/`, `lib/resultsTour.ts`; ver `arquitectura.md`): reemplaza la tarjeta "¿Qué es esta barra?". Probado en la web con Playwright (390×844 y 360×740, español e inglés, invitado y con cuenta de desarrollo, movimiento reducido) y en el emulador `Pixel_Mi_Device` con un APK de prueba x86_64 (`TB_TEST_APK=1`): resaltados en su lugar, desplazamiento hasta "Tus partidas" y de vuelta al "?", Atrás salta y luego cierra, sin cierres de la app. Revisado y vuelto a probar por un verificador independiente (14 dic 2026, web 390×844 y 360×740 y emulador): corrigió el texto de la estrella en "Tus partidas", el retener las celebraciones sin cerrar su ventana, el cierre al cambiar de pestaña y el tope del desplazamiento en la web (`historia-y-decisiones.md`).

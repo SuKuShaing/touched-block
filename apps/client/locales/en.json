@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Touched Block",
+    "NSPhotoLibraryAddUsageDescription": "Touched Block saves the image of a game or a prize to your photos only if you choose “Save Image” when sharing it.",
+    "NSLocalNetworkUsageDescription": "Touched Block uses the local network only in the development build, to connect to the computer serving the code."
+  }
+}

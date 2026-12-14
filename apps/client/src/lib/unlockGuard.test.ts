@@ -37,8 +37,16 @@ describe('la bandera de desbloqueo no llega a lo publicado', () => {
   });
 
   it('ni la configuración del proyecto del cliente', () => {
-    for (const f of ['apps/client/package.json', 'apps/client/app.json', 'apps/client/wrangler.jsonc']) {
+    for (const f of ['apps/client/package.json', 'apps/client/app.json', 'apps/client/wrangler.jsonc', 'apps/client/eas.json']) {
       expect(read(f), f).not.toContain(FLAG);
     }
+  });
+
+  it('ningún perfil de EAS (iOS) lleva banderas de prueba o de desarrollo', () => {
+    const eas = read('apps/client/eas.json');
+    for (const flag of [FLAG, TEST_APK, 'EXPO_PUBLIC_AUTH_DEV_FAKE']) expect(eas, flag).not.toContain(flag);
+    // y la app de EAS apunta a la API de producción
+    expect(eas).toContain('"EXPO_PUBLIC_API_URL": "https://api.touchedblock.app"');
+    expect(eas).not.toContain('localhost');
   });
 });

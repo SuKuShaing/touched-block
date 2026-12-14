@@ -1,0 +1,39 @@
+# Qué NO sube `eas build` (EAS lo lee solo desde la raíz del repositorio y, si existe, reemplaza
+# a TODOS los .gitignore: por eso se repiten aquí sus reglas). Ver docs/publicar-app-store.md.
+
+# --- copia de .gitignore (raíz) ---
+node_modules/
+dist/
+coverage/
+.expo/
+web-build/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+expo-env.d.ts
+.playwright-mcp
+.wrangler/
+.claude/
+entregas/
+skills-lock.json
+Videos_publicitarios/
+
+# --- copia de apps/api/.gitignore ---
+apps/api/src/generated/
+
+# --- copia de apps/client/.gitignore (proyectos nativos: EAS corre prebuild) ---
+apps/client/android/
+apps/client/ios/
+
+# --- extra: nada de esto hace falta para compilar la app ---
+.agents/
+.impeccable/
+docs/
+legacy/
+config_logros/
+apps/landing/
+CAMBIOS-PRUEBA-CERRADA.md
+*.apk
+*.aab
+*.ipa
