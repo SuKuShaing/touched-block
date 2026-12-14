@@ -11,6 +11,21 @@ Texto para "Novedades de esta versión" (*Release notes*) de cada versión que s
 </en-US>
 ```
 
+## 0.5.7 (`versionCode` 14, 14 dic 2026)
+
+Cambios en la app desde la 0.5.6: recorrido guiado de la pantalla final la primera vez que se ve (barra de etapas, tu partida, tu mejor partida, etapas, Jugar de nuevo, ranking, Compartir, récord y tus partidas), que se repite con el botón "?" (`components/tour/ResultsTour.tsx`, commit `8908329`); y la política de privacidad y los términos se abren en el idioma del juego (`lib/legalUrl.ts`, commit `30fb641`). La subirá el dueño a "Prueba cerrada - Alpha".
+
+```
+<es-419>
+La primera vez que terminas una partida, un recorrido guiado te muestra la pantalla final paso a paso: la barra de etapas, lo que lograste en la partida, tu mejor partida, las etapas, Jugar de nuevo, tu lugar en el ranking, Compartir, tu récord y tus últimas partidas. Puedes repetirlo cuando quieras con el botón «?». Además, la política de privacidad y los términos ahora se abren en el idioma del juego (español o inglés).
+</es-419>
+<en-US>
+The first time you finish a game, a guided tour walks you through the results screen step by step: the stage bar, what you achieved this game, your best game, the stages, Play again, your place in the ranking, Share, your record and your latest games. You can replay it anytime with the "?" button. Also, the privacy policy and terms now open in the game's language (Spanish or English).
+</en-US>
+```
+
+Caracteres (sin las etiquetas): es-419 425, en-US 387.
+
 ## 0.5.6 (`versionCode` 13, 11 dic 2026)
 
 Cambios en la app desde la 0.5.5: la barra de pestañas queda solo con íconos (más grandes) cuando el jugador ya entró 5 veces a cada pestaña (`lib/navLabels.ts`; commit `18a1826` y el cambio de 3 a 5 visitas). La subirá el dueño a "Prueba cerrada - Alpha".

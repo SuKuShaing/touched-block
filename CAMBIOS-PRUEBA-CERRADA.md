@@ -96,6 +96,13 @@ Cambio hecho el 11 dic 2026; AAB compilado el 12 dic 2026; subido a "Prueba cerr
 - **Cómo se llegó a 5**: primero se probó con 3 visitas; en sus propias pruebas el dueño vio que 3 eran muy pocas y lo subió a 5.
 - **Origen**: prueba del propio desarrollador (todavía no de testers externos).
 
+### 0.5.7 (`versionCode` 14): recorrido de la pantalla final y páginas legales en el idioma del juego
+
+Cambios hechos el 14 dic 2026; APK y AAB compilados el 14 dic 2026; falta subirla a "Prueba cerrada - Alpha".
+- **Qué**: la primera vez que se ve la pantalla final, un recorrido guiado ilumina cada parte (barra de etapas, tu partida, tu mejor partida, etapas, Jugar de nuevo, ranking, Compartir, récord y tus partidas) y termina en el botón "?", que lo repite cuando se quiera. Reemplaza la tarjeta "¿Qué es esta barra?". Además, la política de privacidad y los términos se abren en el idioma del juego (español o inglés), no siempre en español.
+- **Por qué**: la primera pantalla final mostraba demasiadas cosas a la vez y no se entendía qué era cada una; recorrerla por partes la explica sin abrumar. Las páginas legales en español no servían a quien juega en inglés.
+- **Origen**: comentario del propio dueño al jugar (la pantalla final era muy densa); las páginas legales en inglés salieron de la versión en inglés de la landing.
+
 <!-- Agregar aquí cada versión nueva: número, versionCode, fecha, qué, por qué y de dónde salió (tester, dueño, datos). -->
 
 ## Comentarios de testers
