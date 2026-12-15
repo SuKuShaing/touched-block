@@ -13,3 +13,8 @@ minimumReleaseAgeExclude:
 # Nombres cortos en node_modules/.pnpm: la app Android compila C++ desde ahí y en Windows
 # las rutas no pueden pasar de 260 caracteres (ver apps/client/plugins/withShortCxxPath.js).
 virtualStoreDirMaxLength: 30
+# Par opcional de react-native que pnpm instala solo (lo pide react-native-worklets con "*").
+# Sin esto queda en la versión vieja o salta a la siguiente menor; debe ir igual que
+# "react-native" en apps/client/package.json: al subir react-native, subir también esta línea.
+overrides:
+  '@react-native/metro-config': 0.88.2
