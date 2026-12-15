@@ -168,6 +168,12 @@
           "faceIDPermission": false
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "183c5247-df11-4c46-bc46-44c190144fb8"
+      }
+    },
+    "owner": "sukushaing"
   }
 }

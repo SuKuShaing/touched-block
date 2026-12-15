@@ -710,6 +710,7 @@ Detalle (p50, país, en frío, SQL de cada consulta) en `mejoras-escalabilidad.m
 - **`NSPhotoLibraryAddUsageDescription`**: la tarjeta para compartir se pasa como archivo a la hoja de iOS, que ofrece "Guardar imagen"; sin ese texto iOS cierra la app al tocarlo. La app no lee la fototeca.
 - **Manifiesto de privacidad en `app.json`**: Apple no siempre lee los `PrivacyInfo` de los pods estáticos; se repiten en la app las razones que declaran las dependencias (React Native, expo-file-system, expo-constants, expo-localization, expo-system-ui).
 - **Sin actualizar las dependencias** (`expo-doctor`, 14 dic 2026, pide expo 58.1.x, react-native 0.88.2, expo-router 58.1 y otras de parche): no se tocaron para no cambiar también el APK/AAB en medio de la prueba cerrada de Play. Si se actualizan, que sea **antes** del build de desarrollo de iOS (es un cambio nativo).
+- **`eas init` (15 dic 2026): solo `owner` y `projectId` en `app.json`**: `eas init` también escribe en `app.json` valores que calculan los plugins (`extra.router.asyncRoutes`, `supportsRTL`, `ExpoLocalization_supportsRTL`…) y reformatea arreglos; se descartaron para que la configuración siga saliendo de los plugins y no cambie la web ni Android, y se dejaron solo `owner` y `extra.eas.projectId`.
 
 ---
 
