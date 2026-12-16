@@ -723,6 +723,16 @@ Detalle (p50, país, en frío, SQL de cada consulta) en `mejoras-escalabilidad.m
 
 ---
 
+### Ficha de la App Store (15 dic 2026)
+
+- **Versión 0.5.8 en las dos tiendas**: App Store Connect creó la versión 1.0, pero el código ya cambió (Expo 58.1) y Android sigue en 0.5.x. Decisión del dueño: la próxima versión es la **0.5.8** en Android y en iOS, y en App Store Connect la 1.0 se cambia a 0.5.8 antes del build de producción. Un solo número visible evita confusiones al comparar comentarios de las dos tiendas.
+- **Sin China continental**: publicar un juego allí exige licencia de juegos (ISBN), registro ICP y declaraciones propias que solo puede tramitar una empresa en China; el juego es gratis, sin chino y con Google Sign-In, que allí no funciona. Se excluye en la disponibilidad (Hong Kong, Macao y Taiwán quedan).
+- **Juegos › Casual y Puzle** en vez de Arcade: la App Store no tiene subcategoría Arcade (Play sí); Casual es la equivalente y Puzle ayuda a quien busca cálculo mental.
+- **Etiquetas de privacidad desde el código**, no desde la política: se revisaron el esquema de Prisma, la API y las dependencias del cliente (sin SDK de analítica, anuncios ni fallos). El país se declara como "Ubicación aproximada" (conservador, igual que en Play) y la plataforma de cada partida como "Interacción con el producto" con Analítica, porque la política dice que se usa para contar el juego por plataforma.
+- **Cuestionario de edad**: contenido generado por usuarios "Sí" (nombres de usuario) no sube la edad; el navegador integrado para las páginas legales no es "acceso web sin restricciones" (eso daría 16+). Resultado esperado 4+.
+- **Cuenta de revisión**: la misma cuenta de Google de revisión de Play, con la contraseña solo en App Store Connect; el revisor puede usar además Sign in with Apple con su propio Apple ID.
+- **Capturas en dos tamaños**: la página de Apple de diciembre de 2026 marca como obligatorio el iPhone con Dynamic Island de pantalla mediana (1206 × 2622); se hicieron esas y las de 6,9" (1320 × 2868).
+
 ## Cómo se trabajó
 
 - El usuario pidió **usar subagentes** para delegar y los MCP/skills disponibles, y avisarle si hace falta instalar alguna conexión.
