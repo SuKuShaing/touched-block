@@ -733,6 +733,16 @@ Detalle (p50, país, en frío, SQL de cada consulta) en `mejoras-escalabilidad.m
 - **Cuenta de revisión**: la misma cuenta de Google de revisión de Play, con la contraseña solo en App Store Connect; el revisor puede usar además Sign in with Apple con su propio Apple ID.
 - **Capturas en dos tamaños**: la página de Apple de diciembre de 2026 marca como obligatorio el iPhone con Dynamic Island de pantalla mediana (1206 × 2622); se hicieron esas y las de 6,9" (1320 × 2868).
 
+### Cuenta regresiva antes de cada partida (18 dic 2026)
+
+- **Qué**: al empezar una partida se ve "¡Prepárate!" y 3, 2, 1 (un segundo cada uno) en el centro del campo, con el marcador ya puesto. Vale para todas: Jugar, al terminar el tutorial, "Jugar de nuevo", retos a un amigo y reto diario. La práctica dentro del tutorial no la tiene (no es una partida).
+- **Por qué**: pedido del usuario: el juego partía de golpe, sin tiempo para prepararse.
+- **Solo del cliente**: no cambian el motor, las reglas ni `RULES_VERSION`. La partida queda creada en el tick 0 y el motor, el reloj y el registro de toques empiezan al llegar a cero; los toques durante la cuenta no hacen nada.
+- **No afecta la validación**: el servidor solo exige que la partida no dure **más** que el tiempo real desde `POST /runs` (+5 s) y que se envíe antes de 2 h. Empezar 3 s después deja más holgura, no menos.
+- **Primero `POST /runs`, después la cuenta**: al revés, una red lenta dejaría un hueco entre el "1" y el primer bloque, y un reto sin conexión fallaría después de contar. El costo es que los 3 s se suman a la espera de la red.
+- **Solo corre a la vista**: con la app en segundo plano, la pestaña oculta u otra pantalla encima se detiene, y al volver parte de nuevo desde 3 con la misma partida (no gasta otro intento del reto diario). Mientras tanto vuelven las pestañas, para poder regresar. Si la pantalla se desmonta, se cancela.
+- **Sonido**: el de inicio sigue dentro del toque (iOS solo habilita el audio en un gesto); el 2 y el 1 usan el golpe del paquete elegido, con su vibración corta y los ajustes de siempre.
+
 ## Cómo se trabajó
 
 - El usuario pidió **usar subagentes** para delegar y los MCP/skills disponibles, y avisarle si hace falta instalar alguna conexión.

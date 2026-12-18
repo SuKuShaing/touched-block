@@ -124,10 +124,14 @@ export function useGameRunner(handlers: RunnerHandlers) {
     [flush],
   );
 
-  const start = useCallback(
-    /** Empieza una partida con la configuración de POST /runs (o una semilla local si no hay API). */
+  const load = useCallback(
+    /**
+     * Deja lista una partida con la configuración de POST /runs (o una semilla local si no hay API),
+     * detenida en el tick 0: no avanza ni registra toques hasta `begin()` (cuenta regresiva).
+     */
     (cfg: StartConfig) => {
       cancelAnimationFrame(raf.current);
+      playingRef.current = false;
       gs.current = createGame({
         seed: cfg.seed ?? randomSeed(),
         maxLives: cfg.maxLives ?? BASE_LIVES,
@@ -137,15 +141,22 @@ export function useGameRunner(handlers: RunnerHandlers) {
       });
       inputs.current = [];
       spawns.current = [];
-      acc.current = 0;
-      last.current = performance.now();
-      playingRef.current = true;
-      setPlaying(true);
+      setPlaying(false);
       setFrame((f) => (f + 1) | 0);
-      raf.current = requestAnimationFrame(loop);
     },
-    [loop],
+    [],
   );
+
+  /** Echa a andar la partida que dejó lista `load()`. Sin una lista (o ya en curso) no hace nada. */
+  const begin = useCallback(() => {
+    const s = gs.current;
+    if (!s || s.over || playingRef.current) return;
+    acc.current = 0;
+    last.current = performance.now();
+    playingRef.current = true;
+    setPlaying(true);
+    raf.current = requestAnimationFrame(loop);
+  }, [loop]);
 
   /**
    * Toque en coordenadas lógicas del motor. Se redondea a 1 decimal y se limita al campo ANTES
@@ -186,5 +197,5 @@ export function useGameRunner(handlers: RunnerHandlers) {
     };
   }, []);
 
-  return { state: gs.current, playing, start, tapAt };
+  return { state: gs.current, playing, load, begin, tapAt };
 }

@@ -15,6 +15,8 @@ export const es = {
     streakA11y: (n: number) => `Racha de ${n}`,
     livesA11y: (lives: number, max: number) => `${lives} de ${max} vidas`,
   },
+  /** Cuenta regresiva antes de cada partida (arriba del 3, 2, 1). */
+  countdown: { ready: '¡Prepárate!' },
   notice: {
     num: (v: number) => `¡Aparece el ${v}!`,
     add: (mult: number) => `¡Sumas y restas! Escapar ahora resta ×${mult}`,
@@ -171,6 +173,7 @@ export const en: Dict<typeof es> = {
     streakA11y: (n) => `Streak of ${n}`,
     livesA11y: (lives, max) => `${lives} of ${max} lives`,
   },
+  countdown: { ready: 'Get ready!' },
   notice: {
     num: (v) => `Here comes ${v}!`,
     add: (mult) => `+ and −! Misses now cost ×${mult}`,

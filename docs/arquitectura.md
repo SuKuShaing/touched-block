@@ -83,6 +83,13 @@ docs/                           esta documentación
 - Al terminar o al saltar, la burbuja se encoge hacia el "?" del camino de etapas, el hueco vuela hasta él, el "?" late (anillo dorado, 4 veces) y sale "Para repetir el tutorial, presiona aquí" con "Entendido"; tocar en cualquier parte también lo cierra. Atrás (Android) y Escape (web) saltan; en ese aviso final, cierran. Con movimiento reducido no hay vuelo ni latido: el hueco cambia de lugar y la burbuja aparece con un fundido. El foco va a la burbuja en cada paso.
 - Sale solo la primera vez que aparece una pantalla final con el camino de etapas, si `tb_resexp1` no está (se guarda al empezar), después del llenado del camino y cuando no hay celebraciones en cola (mientras dura, las celebraciones esperan). Después se abre tocando el camino o su "?". No toca la partida: solo mide y desplaza la pantalla final.
 
+**Cuenta regresiva** (desde el 18 dic 2026; `game/countdown.ts`, `components/Countdown.tsx`):
+
+- `startGame` (GameScreen) pide la partida y la deja lista con `runner.load()`, detenida en el tick 0; `Countdown` muestra 3, 2, 1 y, al llegar a cero, `beginGame` llama a `runner.begin()`, que recién ahí echa a andar el motor y acepta toques. Es el único camino para empezar una partida.
+- `runCountdown` es pura (temporizadores encadenados y una función que cancela todo). Corre solo si `countdownRuns`: hay una partida por empezar, la pantalla tiene el foco y la app está visible. Si deja de cumplirse se cancela, y al volver empieza desde 3 con la misma partida.
+- Mientras cuenta (`counting`), la pantalla se comporta como en plena partida: sin inicio encima, sin celebraciones, recorrido ni tutorial automático, y `startGame` ignora otra petición.
+- Con movimiento reducido los números no cambian de escala. Se anuncia con una región activa (web y Android) o `announceForAccessibility` (iOS).
+
 **Idiomas** (`src/i18n`, desde el 8 dic 2026):
 
 - `strings/<área>.ts` (common, game, daily, onboarding, cosmetics, account, share): cada uno exporta `es` (el texto original) y `en: Dict<typeof es>`. `Dict` exige las mismas claves y, donde el español tiene una función (números, plurales, constantes del motor), una función con los mismos parámetros: si falta una traducción, `tsc` falla. `i18n.test.ts` además compara las claves de los dos diccionarios en ejecución.

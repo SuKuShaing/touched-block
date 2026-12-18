@@ -26,6 +26,7 @@ import { useChallenge, useFetchFriendsWeek, useMeRefresh, useViewer } from '@/ap
 import { session } from '@/api/session';
 import { Block } from '@/components/Block';
 import { ChallengeInvite, type InviteState } from '@/components/ChallengePanel';
+import { Countdown } from '@/components/Countdown';
 import { DailyCard } from '@/components/DailyCard';
 import { type EndRun, EndPanel } from '@/components/EndPanel';
 import { FieldBackground } from '@/components/FieldBackground';
@@ -49,6 +50,7 @@ import { config, features } from '@/config';
 import { type Strings, tr, useT } from '@/i18n';
 import { type CatalogItem, SETTING_KEY } from '@/cosmetics/catalog';
 import { tierName, tierStepOf } from '@/cosmetics/tiers';
+import { COUNTDOWN_FROM, countdownRuns } from '@/game/countdown';
 import { endTapReady } from '@/game/endGuard';
 import { type EndPrize, endPrize, endStats } from '@/game/endPrize';
 import { offerRunCelebrations, useCelebrationQueue } from '@/game/celebrationQueue';
@@ -116,6 +118,7 @@ import {
 } from '@/lib/stagePath';
 import { useTabBarSpace } from '@/lib/tabBar';
 import { useFieldTaps } from '@/platform/fieldTaps';
+import { lifecycle } from '@/platform/lifecycle';
 import { HEART } from '@/components/heart';
 import { C, LOW_TIME } from '@/theme';
 import { silentTipOnce } from '@/components/silentTip';
@@ -205,6 +208,9 @@ type StartFail = RunStartFailure & { challenge: string | null };
  * Los retos usan el campo del servidor dibujado con escala única (`game/playArea.ts`) y no tocan
  * el récord ni el historial local (D6). Si un reto no se puede empezar, el motivo queda en
  * `startFail` y se muestra en el inicio o en la pantalla final.
+ *
+ * Toda partida parte con la cuenta regresiva (`counting`): `startGame` la deja lista con la respuesta
+ * del servidor y `beginGame` la echa a andar al llegar a cero.
  */
 export function GameScreen() {
   const router = useRouter();
@@ -244,6 +250,11 @@ export function GameScreen() {
   const [starting, setStarting] = useState(false);
   const [startFail, setStartFail] = useState<StartFail | null>(null);
   const startingRef = useRef(false);
+  // cuenta regresiva: la partida ya está lista (semilla pedida) pero todavía no empieza
+  const [counting, setCounting] = useState(false);
+  const countingRef = useRef(false);
+  const [visible, setVisible] = useState(true);
+  useEffect(() => lifecycle.onVisibility(setVisible), []);
   // modo de la partida en curso (semilla del servidor o local; normal o reto)
   const runMode = useRef<RunMode>({ kind: 'local', reason: 'off' });
   const runSeq = useRef(0);
@@ -566,7 +577,8 @@ export function GameScreen() {
         pendingStart.current = opts; // se empieza apenas se mida el campo
         return;
       }
-      if (startingRef.current) return;
+      // con una cuenta en espera (salió de la pantalla y volvió), sigue esa: ya gastó su partida
+      if (startingRef.current || countingRef.current) return;
       pendingStart.current = null;
       const w = Math.round(f.w);
       const h = Math.round(f.h);
@@ -634,7 +646,7 @@ export function GameScreen() {
         // con startAt los hitos ya cruzados no se avisan al empezar
         track.current.milestone = milestoneIndexAt(mods?.startAt ?? 0);
         // en la partida normal el campo es el enviado (la respuesta lo repite); en los retos, el del servidor
-        runnerRef.current.start({ fieldW: prep.fieldW, fieldH: prep.fieldH, maxLives: prep.maxLives, seed: prep.seed, mods });
+        runnerRef.current.load({ fieldW: prep.fieldW, fieldH: prep.fieldH, maxLives: prep.maxLives, seed: prep.seed, mods });
         if (prep.mode === 'duel') {
           offerNotice(modeNotice(duelStartText(prep.challenge?.creator ?? null, !prep.created)));
           // el enlace ya se usó: recargar no repite el reto
@@ -644,27 +656,39 @@ export function GameScreen() {
         }
       } else {
         letterbox.current = false;
-        runnerRef.current.start({ fieldW: w, fieldH: h, maxLives: BASE_LIVES });
+        runnerRef.current.load({ fieldW: w, fieldH: h, maxLives: BASE_LIVES });
       }
+      countingRef.current = true;
+      setCounting(true);
     },
     [clearFx, clearNotices, offerNotice, fetchFriendsWeek, invalidateDaily],
   );
+
+  /** Terminó la cuenta regresiva: recién ahora corre el motor y cuentan los toques. */
+  const beginGame = () => {
+    countingRef.current = false;
+    setCounting(false);
+    runnerRef.current.begin();
+  };
+  /** Partida en curso o por empezar: sin inicio ni pantalla final encima. */
+  const inGame = runner.playing || counting;
 
   useEffect(() => {
     if (pendingStart.current && field.w > 0) void startGame(pendingStart.current);
   }, [field, startGame]);
 
-  // Durante la partida se esconden las pestañas (sin toques accidentales).
+  // Durante la partida se esconden las pestañas (sin toques accidentales). Si se sale en plena cuenta
+  // regresiva (botón atrás), la partida queda esperando y las pestañas vuelven, para poder regresar.
   useEffect(() => {
-    setPlaying(runner.playing || starting);
-  }, [runner.playing, starting]);
+    setPlaying(runner.playing || starting || (counting && focused));
+  }, [runner.playing, starting, counting, focused]);
   useEffect(() => () => setPlaying(false), []);
 
   // Tutoriales automáticos: el básico en la 1.ª visita y el avanzado en la 3.ª (lib/onboarding.ts).
   const navigation = useNavigation();
   const openDueOnboarding = useCallback(() => {
     // nunca encima de otra pantalla ni en medio de una partida
-    if (!navigation.isFocused() || runnerRef.current.playing || startingRef.current) return;
+    if (!navigation.isFocused() || runnerRef.current.playing || startingRef.current || countingRef.current) return;
     const level = dueOnboarding();
     if (level) router.push({ pathname: '/como-jugar', params: { nivel: level } });
   }, [router, navigation]);
@@ -757,7 +781,7 @@ export function GameScreen() {
   const barRatio = s ? s.timeLeft / s.barMax : 1;
   // corazones en reposo: los de la cuenta (5 + invitados, máx. 8)
   const restLives = features.accounts && viewer.user ? viewer.user.maxLives : BASE_LIVES;
-  const prog = s && runner.playing ? milestoneProgress(difficultyTime(s)) : milestoneProgress(0);
+  const prog = s && inGame ? milestoneProgress(difficultyTime(s)) : milestoneProgress(0);
   // camino de etapas de una partida de reto: dónde parte según sus modificadores (null: se omite)
   const stageStart = end && !end.normal ? challengeTrackStart(end.mods) : null;
   // después del reto diario: "Otro intento (quedan N)" mientras queden; sin intentos, "Jugar" (normal)
@@ -841,7 +865,7 @@ export function GameScreen() {
     }, 1100);
     return () => clearTimeout(id);
   }, [autoTour, endId, runner.playing, starting, focused, celebrations.items.length, startTour]);
-  const tourVisible = tourOn && !!end && !runner.playing && !starting && focused;
+  const tourVisible = tourOn && !!end && !inGame && !starting && focused;
   useEffect(() => {
     // sin pantalla final, con otra partida o al irse a otra pestaña, se cierra (no se retoma a medias)
     if (tourOn && (!end || runner.playing || !focused)) setTourOn(false);
@@ -881,8 +905,8 @@ export function GameScreen() {
       <Header
         killed={s ? s.killed : 0}
         seconds={seconds}
-        lives={s && (runner.playing || end) ? s.lives : restLives}
-        maxLives={s && (runner.playing || end) ? s.config.maxLives : restLives}
+        lives={s && (inGame || end) ? s.lives : restLives}
+        maxLives={s && (inGame || end) ? s.config.maxLives : restLives}
         popKey={pop.key}
         popKind={pop.kind}
         streak={s && runner.playing ? s.streak : 0}
@@ -921,9 +945,16 @@ export function GameScreen() {
           <FxLayer items={fxl.items} />
         </View>
         <Flash style={hurt.flashStyle} />
+        <Countdown
+          pending={counting}
+          running={countdownRuns({ pending: counting, focused, visible })}
+          // el primer número coincide con el sonido de inicio, que va dentro del toque
+          onNumber={(n) => n < COUNTDOWN_FROM && sounds.play('hit', COUNTDOWN_FROM - n)}
+          onDone={beginGame}
+        />
       </Animated.View>
 
-      {!runner.playing ? (
+      {!inGame ? (
         <View ref={overRef} collapsable={false} style={styles.over}>
           <TourContext.Provider value={end ? tourRegistry : null}>
           <ScrollView
@@ -1037,7 +1068,7 @@ export function GameScreen() {
       ) : null}
       {/* premios ganados: nunca durante la partida; en la pantalla final o al volver al inicio */}
       {/* el recorrido solo las retiene: no es otra partida (no cierra la ventana de lo que llega tarde) */}
-      <CelebrationHost blocked={runner.playing || starting} held={tourVisible} />
+      <CelebrationHost blocked={inGame || starting} held={tourVisible} />
       {tourVisible ? <ResultsTour key={`tour${end?.id}`} registry={tourRegistry} scroller={scroller} bottomSpace={tabSpace} onClose={() => setTourOn(false)} /> : null}
     </View>
   );
