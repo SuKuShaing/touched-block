@@ -234,7 +234,7 @@ Igual a la de Play en inglés, con "If you sign in with your Google account" →
 
 ## Capturas de pantalla con título (18 dic 2026, las vigentes)
 
-Reemplazan a las del 15 dic, que se conservan más abajo como registro. **Falta subirlas a App Store Connect.**
+Reemplazan a las del 15 dic, que se conservan más abajo como registro. **Subidas a App Store Connect el 18 dic 2026** en la versión 0.5.8 (sin enviar a revisión): es-MX y en-US, 01 a 08 en orden, en los dos tamaños (`61/` en "pantalla mediana" y `69/` en "pantalla grande").
 
 Archivos en `docs/app-store/capturas-con-titulo/{es,en}/{61,69}/`: 8 por idioma y tamaño, PNG RGB de 8 bits sin alfa. `61/` = 1206 × 2622 (obligatorio) y `69/` = 1320 × 2868. Se suben en el orden de su número.
 

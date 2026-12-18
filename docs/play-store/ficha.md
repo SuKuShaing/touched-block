@@ -92,7 +92,7 @@ Sugeridas, por orden: **Arcade**, **Casual**, **Un jugador**, **Juegos mentales 
 
 ## Capturas con título y gráfico nuevo (18 dic 2026, las vigentes)
 
-Reemplazan a las capturas sin título, que se conservan más abajo como registro. **Falta subirlas a Play Console.**
+Reemplazan a las capturas sin título, que se conservan más abajo como registro. **Subidas a Play Console el 18 dic 2026** en es-419 y en-US (01 a 08 en orden, 2160 × 3840 aceptado) y enviadas a revisión ese día; falta que Google las apruebe (mientras tanto la tienda muestra las anteriores). El editor de la ficha no ofreció campo de texto alternativo, así que los textos de abajo no están cargados.
 
 Archivos en `docs/play-store/capturas-con-titulo/{es-419,en-US}/`: 8 por idioma (el máximo), 2160 × 3840 (9:16, el mayor tamaño que acepta Play para teléfono), PNG RGB de 8 bits sin alfa. Se suben en el orden de su número. Son las mismas escenas y títulos que las de la App Store, con la pantalla y el título ajustados a 9:16.
 
