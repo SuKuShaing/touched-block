@@ -8,7 +8,7 @@ Preparado el 15 dic 2026. Va en App Store Connect → la app → la versión →
 |---|---|---|
 | **5.1.1(v)**: si se puede crear una cuenta, se tiene que poder **eliminar dentro de la app** | **Cumple** | Perfil → sección "Sesión" → "Eliminar cuenta" → confirmar (`apps/client/src/screens/ProfileScreen.tsx`, `deleteAccount()` → `DELETE /me`). Borra la cuenta y todos sus datos al instante (`apps/api/src/users/users.service.ts`, `deleteMe`) y, si se entró con Apple, **revoca el token de Sign in with Apple** (`appleTokens.revokeForUser`), como pide Apple. También existe la página `https://touchedblock.app/en/delete-account/` (`/eliminar-cuenta/`). Probado en la web el 19 nov 2026 (la app desaparece de "Iniciar sesión con Apple"); falta probarlo en el iPhone (fase B, paso 5). |
 | **4.8**: si hay login con Google, ofrecer también un login equivalente que proteja la privacidad (Sign in with Apple) | **Cumple** | `apps/client/src/components/AppleSignInButton.ios.tsx` (botón oficial de `expo-apple-authentication`), en `LoginOptions.tsx`: en iPhone, Apple va **primero**, arriba del de Google. El prebuild de iOS genera el *entitlement* de Sign in with Apple (`publicar-app-store.md`, "Comprobado sin Mac"). API: `POST /auth/apple`. Falta probarlo en el iPhone (fase B). |
-| **1.2** (contenido generado por usuarios): filtro, reporte, bloqueo y contacto | **Cumple** | Filtro de nombres (`apps/api/src/users/username-filter.ts`), reportar y bloquear con toque sostenido en una fila del ranking o en la insignia de un perfil público, reportes revisados por el desarrollador, contacto `contacto@touchedblock.app` en el soporte. |
+| **1.2** (contenido generado por usuarios): filtro, reporte, bloqueo y contacto | **Cumple** | Filtro de nombres (`apps/api/src/users/username-filter.ts`), reportar y bloquear con toque sostenido (500 ms; el menú se abre al soltar) en el nombre o la fila de un jugador en los rankings, o en la cabecera de un perfil público (nombre o insignia), reportes revisados por el desarrollador, contacto `contacto@touchedblock.app` en el soporte. |
 | **2.1**: acceso completo para el revisor | Cumple con la cuenta de prueba (abajo) | |
 | Cifrado (exportación) | Listo | `ITSAppUsesNonExemptEncryption = false` (`app.json`, `ios.config.usesNonExemptEncryption`): App Store Connect no pide documentos. |
 
@@ -38,19 +38,31 @@ NO ACCOUNT NEEDED TO PLAY
 The whole game works as a guest, without signing in: tap "Play" on the home screen. The first launch shows a short interactive tutorial (it can be replayed from Profile > "Watch tutorial again"). Rankings, the daily challenge, friend challenges and public profiles can also be viewed as a guest. The app follows the device language (English or Spanish); it can be changed in Profile > Language.
 
 SIGNING IN (OPTIONAL)
-Open the "Profile" tab. You can sign in with Apple (with your own Apple ID; "Hide My Email" works) or with Google, using the demo Google account provided in the sign-in fields. The first sign-in creates the game account automatically; no other codes, payments or invitations are needed. Signing in adds: saving scores to the world, country and friends rankings, choosing a username and country, following players, daily missions, and reporting/blocking players. Sign in with Apple is offered because the app also offers Google sign-in (Guideline 4.8).
+Open the "Profile" tab. You can sign in with Google, using the demo account provided in the sign-in fields (it is a Google account), or with Apple, using your own Apple Account ("Hide My Email" works). One demo account is enough: every account has the same features. The first sign-in creates the game account automatically; no other codes, payments or invitations are needed. Signing in adds: saving scores to the world, country and friends rankings, choosing a username and country, following players, daily missions, and reporting/blocking players. Sign in with Apple is offered because the app also offers Google sign-in (Guideline 4.8).
 
 ACCOUNT DELETION (Guideline 5.1.1(v))
 Profile tab > "Session" section > "Delete account" > confirm. Deletion is immediate and permanent and removes all account data from our server; for Apple accounts we also revoke the Sign in with Apple token. Signing in again afterwards creates a new, empty account. Web alternative: https://touchedblock.app/en/delete-account/
 
 USER-GENERATED CONTENT (Guideline 1.2)
-The only user-generated content is the username shown in rankings and public profiles. There is no chat or messaging. Usernames go through an offensive-word filter. To report or block a player: in "Rankings", long-press a player's row (about half a second), or open a player's profile and long-press the badge at the top, then choose "Report name" or "Block player". Reports are reviewed by the developer within 24 hours. Contact: contacto@touchedblock.app
+The only user-generated content is the username shown in rankings and public profiles. There is no chat or messaging. Usernames go through an offensive-word filter.
+
+HOW TO REPORT OR BLOCK A PLAYER
+There is no visible button: the menu opens with a LONG PRESS (touch and hold) on a player's name.
+From the rankings:
+1. Open the "Rankings" tab (it opens on "World"; if the list is empty, choose "All-time").
+2. Touch and hold another player's name for about one second, until the iPhone vibrates, then lift your finger. A short tap opens the profile instead.
+3. A menu appears with "Report name" and "Block player".
+4. "Report name": choose a reason and tap "Send report". "Block player": tap "Block" to confirm.
+From a profile:
+1. In "Rankings", tap a player's name to open their profile.
+2. Touch and hold the name or the badge at the top of the profile, then lift your finger. The same menu appears.
+The menu does not open on your own name. Guests can open it too, and are asked to sign in before reporting or blocking. To unblock: Profile tab > "Blocked players". Reports are reviewed by the developer within 24 hours. Contact: contacto@touchedblock.app
 
 OTHER
 No ads, no in-app purchases, no tracking. The game is free. iPhone only (on iPad it runs in iPhone compatibility mode). An internet connection is used to validate scores on our server and show rankings.
 ```
 
-**Comprobar antes de enviar** (dueño o Claude con el build de TestFlight): que los rótulos en inglés sigan iguales en la versión que se envía: "Play", "Profile", "Session", "Delete account", "Watch tutorial again", "Language", "Rankings", "Report name", "Block player" (de `apps/client/src/i18n/strings/*.ts`; si cambian, corregir las notas). El revisor suele tener el iPhone en inglés.
+**Comprobar antes de enviar** (dueño o Claude con el build de TestFlight): que los rótulos en inglés sigan iguales en la versión que se envía: "Play", "Profile", "Session", "Delete account", "Watch tutorial again", "Language", "Rankings", "World", "All-time", "Report name", "Block player", "Send report", "Block", "Blocked players" (de `apps/client/src/i18n/strings/*.ts`; si cambian, corregir las notas). El revisor suele tener el iPhone en inglés.
 
 Archivo adjunto (opcional): un video corto de una partida ayuda poco aquí; no hace falta.
 

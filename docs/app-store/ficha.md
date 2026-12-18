@@ -232,7 +232,42 @@ Igual a la de Play en inglés, con "If you sign in with your Google account" →
 
 ---
 
-## Capturas de pantalla
+## Capturas de pantalla con título (18 dic 2026, las vigentes)
+
+Reemplazan a las del 15 dic, que se conservan más abajo como registro. **Falta subirlas a App Store Connect.**
+
+Archivos en `docs/app-store/capturas-con-titulo/{es,en}/{61,69}/`: 8 por idioma y tamaño, PNG RGB de 8 bits sin alfa. `61/` = 1206 × 2622 (obligatorio) y `69/` = 1320 × 2868. Se suben en el orden de su número.
+
+| # | es-MX | Título | en-US | Título | Qué muestra |
+|---|---|---|---|---|---|
+| 1 | `01-un-4-se-toca-4-veces.png` | Un 4 se toca 4 veces | `01-a-4-takes-4-taps.png` | A 4 takes 4 taps | Partida en la etapa de números |
+| 2 | `02-calculo-contra-el-reloj.png` | Cálculo mental contra el reloj | `02-math-against-the-clock.png` | Mental math against the clock | Partida con operaciones |
+| 3 | `03-numero-rojo-trampa.png` | ¿Número rojo? ¡Es una trampa! | `03-red-number-trap.png` | A red number? It’s a trap! | Partida con trampa roja |
+| 4 | `04-combos-y-segundos.png` | Arma combos y gana segundos | `04-combos-and-seconds.png` | Build combos, gain seconds | Racha con el fondo Galaxia |
+| 5 | `05-reto-del-dia.png` | Cada día, un reto distinto | `05-daily-challenge.png` | A different challenge every day | Inicio con el reto del día |
+| 6 | `06-rankings.png` | Compite en tu país y en el mundo | `06-rankings.png` | Compete nationwide and worldwide | Ranking mundial de 7 días, nombres inventados |
+| 7 | `07-insignias.png` | Gana insignias, de Papel a Diamante | `07-badges.png` | Earn badges, Paper to Diamond | Colección: insignia, nivel y logros |
+| 8 | `08-fondos-y-efectos.png` | Desbloquea fondos y efectos | `08-backgrounds-and-effects.png` | Unlock backgrounds and effects | Partida con el fondo Océano y la paleta Cristal |
+
+**Reglas de Apple** (leídas el 18 dic 2026):
+- Una captura como mínimo y 10 como máximo por tamaño; `.png` o `.jpg`, sin transparencias. Es obligatorio el tamaño del iPhone con Dynamic Island mediano (1206 × 2622 sirve); el grande (1320 × 2868) es aparte. ([Screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/screenshot-specifications))
+- Deben mostrar la app en uso, no solo el título, el login o la pantalla de carga; **pueden llevar texto e imágenes encima** (2.3.3). Sin precios (2.3.7), aptas para 4+ aunque la app tenga otra edad (2.3.8), con datos de cuenta ficticios y no de una persona real (2.3.9) y sin nombrar otras plataformas (2.3.10). ([App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/))
+- En los resultados de búsqueda salen de una a tres capturas, según su orientación: ahí va lo esencial; cada una de las siguientes, un beneficio. Conviene traducirlas. ([Product page](https://developer.apple.com/app-store/product-page/))
+- Los marcos de dispositivos de Apple solo se pueden usar con sus imágenes oficiales y sin modificarlas ([Marketing guidelines](https://developer.apple.com/app-store/marketing/guidelines/)): no se usa ninguno. La pantalla va en un marco liso redondeado que no imita un iPhone.
+
+**Opinión de especialistas (no son reglas)**:
+- Las tres primeras pesan más, porque pocos pasan de ahí: según AppsFlyer, desliza el 9 % en apps y el 17 % en juegos. Por eso van primero el qué es, el cálculo contra el reloj y la trampa, las tres con partidas en marcha. ([AppTweak](https://www.apptweak.com/en/aso-blog/how-to-optimize-your-app-screenshots), [AppsFlyer](https://www.appsflyer.com/blog/tips-strategy/app-store-screenshots/))
+- Títulos cortos, de un beneficio por imagen, legibles sin ampliar y de no más de 4 o 5 palabras por línea; traducidos a cada idioma. (Las mismas fuentes.)
+
+Cómo se hacen (repetible, sin dependencias nuevas en el proyecto; pasos en la cabecera de [`../tienda/componer.mjs`](../tienda/componer.mjs)):
+- `docs/tienda/capturar.mjs` abre el juego publicado (`web.touchedblock.app`) en el Chromium de Playwright y guarda las pantallas base en `docs/tienda/base/`. La interfaz es la real, sin retoques. **Toda la API se responde dentro del script**: ninguna petición llega a `api.touchedblock.app`, así que no se crea ninguna cuenta ni puntaje.
+- La cuenta de ejemplo (`nube.veloz`, uno de los 9 nombres inventados que aprobó el dueño el 7 dic 2026), su insignia, su nivel, sus misiones y las filas del ranking son inventados. El reto y las misiones salen del motor para el 19 dic 2026.
+- Las partidas las juega un bot con un ritmo parecido al de una persona (el reloj ya no marca 12 minutos, como en las capturas del 15 dic). Para no jugar 5 minutos, cada una empieza en su etapa con el modificador `startAt` del motor, el mismo de los retos diarios. Con la misma semilla sale casi siempre la misma partida en los dos idiomas; si una captura no convence, se repite solo esa (opciones --tienda, --idioma y --escena).
+- La pantalla se dibuja más baja que la de un teléfono real para que quepa **entera** bajo el título, sin cortarla.
+- Las banderas usan Noto Color Emoji (licencia OFL), porque Chrome en Windows las dibuja como letras.
+- `docs/tienda/componer.mjs` pone el título (textos en `docs/tienda/textos.mjs`) con la Roboto del juego (`apps/client/src/assets/fonts`, licencia SIL OFL 1.1, que permite usarla en imágenes comerciales), los colores de `COLORS` del motor (algunos más oscuros, para que el texto blanco se lea) y la palabra clave dentro de un bloque inclinado, como en el logo. Falla si un título no cabe o si un PNG no tiene la medida exacta en RGB sin alfa.
+
+## Capturas anteriores, sin título (15 dic 2026)
 
 Hechas el 15 dic 2026, en `docs/app-store/capturas/`. Medidas y formato comprobados en la cabecera de cada PNG: todas **RGB de 8 bits sin canal alfa** (tipo de color 2), de 64 a 366 KB.
 

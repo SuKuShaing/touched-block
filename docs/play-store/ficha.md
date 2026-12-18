@@ -90,9 +90,60 @@ Todo lo que dice se comprobó contra `docs/reglas-y-balance.md` (reglas v6) y la
 
 Sugeridas, por orden: **Arcade**, **Casual**, **Un jugador**, **Juegos mentales / Entrenamiento mental** (si aparece en la lista), **Números / Matemáticas** (si aparece). La lista exacta la muestra la consola en "Etiquetas de la tienda"; elegir las que existan más cerca de estas. No usar "Sin conexión": el modo invitado juega en el dispositivo, pero no está comprobado que la app arranque y funcione entera sin red.
 
-## Imágenes
+## Capturas con título y gráfico nuevo (18 dic 2026, las vigentes)
 
-Todas en `docs/play-store/`. Medidas y formato comprobados leyendo la cabecera de cada PNG.
+Reemplazan a las capturas sin título, que se conservan más abajo como registro. **Falta subirlas a Play Console.**
+
+Archivos en `docs/play-store/capturas-con-titulo/{es-419,en-US}/`: 8 por idioma (el máximo), 2160 × 3840 (9:16, el mayor tamaño que acepta Play para teléfono), PNG RGB de 8 bits sin alfa. Se suben en el orden de su número. Son las mismas escenas y títulos que las de la App Store, con la pantalla y el título ajustados a 9:16.
+
+| # | es-419 | Título | en-US | Título | Qué muestra |
+|---|---|---|---|---|---|
+| 1 | `01-un-4-se-toca-4-veces.png` | Un 4 se toca 4 veces | `01-a-4-takes-4-taps.png` | A 4 takes 4 taps | Partida en la etapa de números |
+| 2 | `02-calculo-contra-el-reloj.png` | Cálculo mental contra el reloj | `02-math-against-the-clock.png` | Mental math against the clock | Partida con operaciones |
+| 3 | `03-numero-rojo-trampa.png` | ¿Número rojo? ¡Es una trampa! | `03-red-number-trap.png` | A red number? It’s a trap! | Partida con trampa roja |
+| 4 | `04-combos-y-segundos.png` | Arma combos y gana segundos | `04-combos-and-seconds.png` | Build combos, gain seconds | Racha con el fondo Galaxia |
+| 5 | `05-reto-del-dia.png` | Cada día, un reto distinto | `05-daily-challenge.png` | A different challenge every day | Inicio con el reto del día |
+| 6 | `06-rankings.png` | Compite en tu país y en el mundo | `06-rankings.png` | Compete nationwide and worldwide | Ranking mundial de 7 días, nombres inventados |
+| 7 | `07-insignias.png` | Gana insignias, de Papel a Diamante | `07-badges.png` | Earn badges, Paper to Diamond | Colección: insignia, nivel y logros |
+| 8 | `08-fondos-y-efectos.png` | Desbloquea fondos y efectos | `08-backgrounds-and-effects.png` | Unlock backgrounds and effects | Partida con el fondo Océano y la paleta Cristal |
+
+**Texto alternativo** (Play lo pide por imagen; máx. 140 caracteres, sin empezar con "imagen de"; todos medidos):
+
+| # | es-419 | en-US |
+|---|---|---|
+| 1 | Partida con bloques de números de colores; arriba, el tiempo, los bloques destruidos y las vidas | Gameplay with colored number blocks; time, destroyed blocks and lives at the top |
+| 2 | Partida con operaciones en los bloques (sumas, restas, multiplicaciones o divisiones) y el reloj corriendo | Gameplay with math operations on the blocks and the clock running |
+| 3 | Partida con un bloque trampa de número rojo entre bloques normales | Gameplay with a trap block showing a red number among regular blocks |
+| 4 | Partida con fondo de galaxia y una racha de bloques destruidos que suma segundos | Gameplay on a galaxy background with a streak of destroyed blocks adding seconds |
+| 5 | Inicio del juego con el reto de hoy: multiplicaciones con 3 vidas, y la racha de 4 días | Home screen with today’s challenge, multiplications with 3 lives, and a 4-day streak |
+| 6 | Ranking mundial de los últimos 7 días, con banderas, insignias y la posición del jugador | World ranking for the last 7 days with flags, badges and the player’s position |
+| 7 | Colección con la insignia Plata, el avance hacia Oro y el nivel 10 del jugador | Collection screen with the Silver badge, progress toward Gold and level 10 |
+| 8 | Partida con fondo de océano, bloques de cristal y efecto de burbujas | Gameplay on an ocean background with glass blocks and a bubble effect |
+
+**Gráfico de funciones** (propuesta, en `docs/play-store/grafico-funciones-v2/`, 1024 × 500, PNG RGB sin alfa): `grafico-funciones-es.png` y `feature-graphic-en.png`. Conviene cambiarlo: el actual tiene el texto en español también en la ficha en inglés, no usa la Roboto del juego, pone el logo pegado a la izquierda (Play puede recortar los bordes) y lleva etiquetas en mayúsculas. El nuevo lleva el logo del inicio al centro y una sola frase. Texto alternativo: "Logo de Touched Block rodeado de bloques con números y operaciones" / "Touched Block logo surrounded by blocks with numbers and operations".
+
+**Tabletas**: no hace falta nada. La ficha solo tiene capturas de teléfono, y las de tableta y Chromebook son opcionales. Si algún día se agregan, van **sin títulos**: para esos tamaños Google pide no poner texto ajeno a la app.
+
+**Reglas y recomendaciones de Google** (leídas el 18 dic 2026):
+- Entre 2 y 8 capturas de teléfono, PNG o JPEG, hasta 8 MB cada una y lados de 320 a 3840 px. Para que Play pueda **destacar un juego** hacen falta al menos 3 capturas 9:16 de 1080 × 1920 o más (o 16:9 de 1920 × 1080) que muestren el juego en marcha. ([Recursos de vista previa](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en))
+- Recomendaciones de la misma página: frases solo si hacen falta y **en no más del 20 % de la imagen** (aquí la franja del título es el 19 % del alto); sin llamadas a la acción ("descarga ahora", "juega ahora"), sin "mejor", "n.º 1", "top", "nuevo", premios, precios ni promociones; sin dedos ni personas tocando la pantalla; sin marcos de dispositivos, que envejecen; sin contenido que caduque pronto; texto traducido en cada ficha.
+- La política de metadatos prohíbe las imágenes o textos que hablen de posición en la tienda, precio o promociones. ([Metadatos](https://support.google.com/googleplay/android-developer/answer/9898842?hl=en))
+
+**Opinión de especialistas (no son reglas)**:
+- Las tres primeras pesan más, porque pocos pasan de ahí: según AppsFlyer, desliza el 9 % en apps y el 17 % en juegos. Por eso van primero el qué es, el cálculo contra el reloj y la trampa, las tres con partidas en marcha. ([AppTweak](https://www.apptweak.com/en/aso-blog/how-to-optimize-your-app-screenshots), [AppsFlyer](https://www.appsflyer.com/blog/tips-strategy/app-store-screenshots/))
+- Títulos cortos, de un beneficio por imagen, legibles sin ampliar y de no más de 4 o 5 palabras por línea; traducidos a cada idioma. (Las mismas fuentes.)
+
+Cómo se hacen (repetible, sin dependencias nuevas en el proyecto; pasos en la cabecera de [`../tienda/componer.mjs`](../tienda/componer.mjs)):
+- `docs/tienda/capturar.mjs` abre el juego publicado (`web.touchedblock.app`) en el Chromium de Playwright y guarda las pantallas base en `docs/tienda/base/`. La interfaz es la real, sin retoques. **Toda la API se responde dentro del script**: ninguna petición llega a `api.touchedblock.app`, así que no se crea ninguna cuenta ni puntaje.
+- La cuenta de ejemplo (`nube.veloz`, uno de los 9 nombres inventados que aprobó el dueño el 7 dic 2026), su insignia, su nivel, sus misiones y las filas del ranking son inventados. El reto y las misiones salen del motor para el 19 dic 2026.
+- Las partidas las juega un bot con un ritmo parecido al de una persona (el reloj ya no marca 12 minutos, como en las capturas del 15 dic). Para no jugar 5 minutos, cada una empieza en su etapa con el modificador `startAt` del motor, el mismo de los retos diarios. Con la misma semilla sale casi siempre la misma partida en los dos idiomas; si una captura no convence, se repite solo esa (opciones --tienda, --idioma y --escena).
+- La pantalla se dibuja más baja que la de un teléfono real para que quepa **entera** bajo el título, sin cortarla.
+- Las banderas usan Noto Color Emoji (licencia OFL), porque Chrome en Windows las dibuja como letras.
+- `docs/tienda/componer.mjs` pone el título (textos en `docs/tienda/textos.mjs`) con la Roboto del juego (`apps/client/src/assets/fonts`, licencia SIL OFL 1.1, que permite usarla en imágenes comerciales), los colores de `COLORS` del motor (algunos más oscuros, para que el texto blanco se lea) y la palabra clave dentro de un bloque inclinado, como en el logo. Falla si un título no cabe o si un PNG no tiene la medida exacta en RGB sin alfa.
+
+## Imágenes anteriores (7 y 8 dic 2026)
+
+El ícono sigue vigente. Todas en `docs/play-store/`. Medidas y formato comprobados leyendo la cabecera de cada PNG.
 
 | Archivo | Uso | Medidas | Formato | Peso |
 |---|---|---|---|---|
